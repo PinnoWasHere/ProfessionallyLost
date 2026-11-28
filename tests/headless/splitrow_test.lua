@@ -173,8 +173,9 @@ T.test("a saved plan's old cut shows as one row", function()
 end)
 
 T.test("a locked part of a saved cut keeps its row", function()
-    -- Wool Cloth in the bags starts the first bolt step (decision 0007), which locks it.
-    T.eq(savedCut({ [WOOL] = 6 }), "73-75, 75-84", "the saved plan holds the cut")
+    -- Wool Cloth in the bags starts the first bolt step (decision 0007), which locks it. The held
+    -- wool makes two bolts free, so the bolts start at 55.
+    T.eq(savedCut({ [WOOL] = 6 }), "55-75, 75-80", "the saved plan holds the cut")
     local text = layout()
     print("SPLITROW|tailoring 50, 2 bolts, saved cut|" .. text)
     local c = CP.Plan.Committed(TAILORING)
@@ -183,8 +184,8 @@ T.test("a locked part of a saved cut keeps its row", function()
     for i in pairs(locks) do
         if c.steps[i][3] == BOLT then locked = ("%d-%d"):format(c.steps[i][1], c.steps[i][2]) end
     end
-    T.eq(locked, "73-75", "the first part is locked")
-    T.ok(text:find("Bolt of Woolen Cloth 73%-75 x%d+; Bolt of Woolen Cloth 75%-84") ~= nil, "both rows stay: " .. text)
+    T.eq(locked, "55-75", "the first part is locked")
+    T.ok(text:find("Bolt of Woolen Cloth 55%-75 x%d+; Bolt of Woolen Cloth 75%-80") ~= nil, "both rows stay: " .. text)
 end)
 
 local function step(spell, from, to, crafts, extra)
