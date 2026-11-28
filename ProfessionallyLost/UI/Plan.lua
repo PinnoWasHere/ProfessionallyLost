@@ -685,7 +685,8 @@ local offered = {}
 -- Crafts of the current step since it became current: each successful cast of its recipe
 -- (or the player's own spell for it) counts once. A cast of another of the profession's recipes
 -- (a supplement) marks the skill it was cast at (`c.other`), so the points it gives count the
--- step's crafts left again (Plan.Commit).
+-- step's crafts left again (Plan.Commit). A craft of the step itself clears the mark, so a later
+-- skill-up is that craft's.
 CP:On("UNIT_SPELLCAST_SUCCEEDED", function(_, unit, _, spell)
     if unit ~= "player" or not spell then return end
     for id in pairs(CP.charDB and CP.charDB.committed or {}) do
@@ -696,6 +697,7 @@ CP:On("UNIT_SPELLCAST_SUCCEEDED", function(_, unit, _, spell)
             and (guide and guide.recipes[spell] or offered[id] and offered[id][spell])
         if other and not c.other then c.other = c.skill end
         if cur and (cur[3] == spell or c.alias == spell) then
+            c.other = nil
             c.made = (c.made or 0) + 1
             Plan.Corrected[id] = nil
             -- Out of crafts before the step's end: its rest is counted again at once.
@@ -1156,10 +1158,13 @@ function Plan.Commit(guide, p, learned, dead, plan, plain, costs, c, locks, base
                 if rest < math.huge then f[9] = (c.made or 0) + math.max(1, rest) end
             end
             -- Points from another recipe (a supplement): the crafts left are counted again from the
-            -- skill, never up. The step's range holds.
+            -- skill, never up and never below what later steps keep. The step's range holds.
             if c.other and skill > c.other and r then
                 local rest = CP.Guide.Crafts(r, skill, f[2])
-                if rest < math.huge then f[9] = math.min(f[9] or math.huge, (c.made or 0) + math.max(1, rest)) end
+                local keep = CP.Guide.KeepCrafts(r, f[6])
+                if rest < math.huge then
+                    f[9] = math.min(f[9] or math.huge, math.max((c.made or 0) + math.max(1, rest), keep))
+                end
                 c.other = nil
             end
             break
