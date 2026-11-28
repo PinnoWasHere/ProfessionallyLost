@@ -170,9 +170,13 @@ end)
 T.test("a fish files under Fishing when it's caught here", function()
     local rows = G.ForZone(BARRENS, { [G.COOKING] = 1, [G.FISHING] = 300 })
     for _, r in ipairs(rows) do
-        local caught
-        for _, s in ipairs(r.sources) do caught = caught or s.kind == "water" end
-        if caught and r.best >= 20 then T.eq(r.prof, G.FISHING, tostring(r.itemID)) end
+        -- A fish only the water gives. One a creature drops too (Raw Rainbow Fin from Sand Sharks) files
+        -- under whichever source scores best.
+        local caught, other
+        for _, s in ipairs(r.sources) do
+            if s.kind == "water" then caught = true else other = true end
+        end
+        if caught and not other and r.best >= 20 then T.eq(r.prof, G.FISHING, tostring(r.itemID)) end
     end
 end)
 
