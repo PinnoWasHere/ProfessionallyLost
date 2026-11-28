@@ -679,13 +679,22 @@ function Plan.Committed(id)
     return all and all[Plan.Context(id)] or nil
 end
 
+-- The spells each profession's last supplements offered (Plan.Supplement), by profession id.
+local offered = {}
+
 -- Crafts of the current step since it became current: each successful cast of its recipe
--- (or the player's own spell for it) counts once.
+-- (or the player's own spell for it) counts once. A cast of another of the profession's recipes
+-- (a supplement) marks the skill it was cast at (`c.other`), so the points it gives count the
+-- step's crafts left again (Plan.Commit).
 CP:On("UNIT_SPELLCAST_SUCCEEDED", function(_, unit, _, spell)
     if unit ~= "player" or not spell then return end
     for id in pairs(CP.charDB and CP.charDB.committed or {}) do
         local c = Plan.Committed(id)
         local cur = c and c.steps and c.steps[c.current or 1]
+        local guide = CP.Guides and CP.Guides[id]
+        local other = cur and cur[3] ~= spell and c.alias ~= spell
+            and (guide and guide.recipes[spell] or offered[id] and offered[id][spell])
+        if other and not c.other then c.other = c.skill end
         if cur and (cur[3] == spell or c.alias == spell) then
             c.made = (c.made or 0) + 1
             Plan.Corrected[id] = nil
@@ -1122,7 +1131,8 @@ function Plan.Commit(guide, p, learned, dead, plan, plain, costs, c, locks, base
         ors = out
         local was = c
         c = { version = Plan.COMMIT_VERSION, ctx = ctx, steps = steps, plain = plain and freeze(guide, plain) or nil,
-              made = was and was.made or 0, curKey = was and was.curKey, alias = was and was.alias, reach = true,
+              made = was and was.made or 0, curKey = was and was.curKey, alias = was and was.alias,
+              other = was and was.other, reach = true,
               costfix = true }
         all[ctx] = c
 
@@ -1138,12 +1148,19 @@ function Plan.Commit(guide, p, learned, dead, plan, plain, costs, c, locks, base
         if f[2] > skill then
             c.current = i
             local key = Plan.StepKey(f)
-            if key ~= c.curKey then c.curKey, c.made = key, 0 end
+            if key ~= c.curKey then c.curKey, c.made, c.other = key, 0, nil end
             -- Its crafts used up before its end: the rest is counted again from the skill.
             local r = guide.recipes[f[3]]
             if (c.made or 0) >= (f[9] or 0) and r then
                 local rest = CP.Guide.Crafts(r, skill, f[2])
                 if rest < math.huge then f[9] = (c.made or 0) + math.max(1, rest) end
+            end
+            -- Points from another recipe (a supplement): the crafts left are counted again from the
+            -- skill, never up. The step's range holds.
+            if c.other and skill > c.other and r then
+                local rest = CP.Guide.Crafts(r, skill, f[2])
+                if rest < math.huge then f[9] = math.min(f[9] or math.huge, (c.made or 0) + math.max(1, rest)) end
+                c.other = nil
             end
             break
         end
@@ -1168,6 +1185,188 @@ function Plan.StepCrafts(st)
     local c = st and st.committed
     if not (c and st.first) then return st and st.crafts end
     return math.max(1, (st.full or st.crafts) - (c.made or 0))
+end
+
+-- Supplements ---------------------------------------------------------------------
+-- Owner, 2026-11-28 (docs/specs/supplement-rows.md): under the current step, other recipes that held
+-- stock makes now. A supplement never changes the plan. Crafting it gives points, and the current
+-- step's crafts left are counted again from the skill (Plan.Commit). It uses only stock beyond what
+-- every plan still needs (Impromptu.Needs), so no later step loses a material, and only raw loot and
+-- vendor goods, so the held counts the solve reads (Plan.HeldKey) never move. Held stock is already
+-- gathered, so a supplement costs only its vendor goods, as prep in the bags costs the solve nothing.
+Plan.SUPPLEMENT_MAX = 2       -- offers under the current step, most points first
+Plan.SUPPLEMENT_HARD = 10     -- loots per unit the step's hardest material takes at least (a low drop chance)
+
+-- Loots one unit of `item` takes (Pricing.GetCollect), through the guide's prep makers to their
+-- hardest material. Vendor goods take almost none.
+local function effortOf(guide, item, depth)
+    local maker = guide.prep and guide.prep[item] and guide.recipes[guide.prep[item]]
+    if maker and depth < Plan.PREP_DEPTH then
+        local most = 0
+        for _, pair in ipairs(maker.reagents or {}) do most = math.max(most, effortOf(guide, pair[1], depth + 1)) end
+        return most
+    end
+    return (CP.Pricing.GetCollect(item, guide.items and guide.items[item]))
+end
+
+-- The loots per unit of recipe `r`'s hardest material.
+function Plan.Hardest(guide, r)
+    local most = 0
+    for _, pair in ipairs(r and r.reagents or {}) do most = math.max(most, effortOf(guide, pair[1], 0)) end
+    return most
+end
+
+-- What one craft of the step's recipe `id` costs at the prices the plan was solved with: the solve's
+-- own number when it priced the recipe, else Solver.CraftCost with the same prices and credit. Nil
+-- when a material has no price.
+local function craftCost(live, id, r)
+    local known = live.costs and live.costs[id]
+    if known then return known end
+    local cost, missing = CP.Solver.CraftCost(live.guide, r, priceFor())
+    if missing then return nil end
+    if live.credit then cost = live.credit(id, r, cost) end
+    return cost
+end
+
+-- What one craft of supplement `id` costs: its vendor goods `vendor` at the plan's prices, the
+-- disenchant credit taken off. Held stock costs nothing.
+local function vendorCost(live, id, r, vendor)
+    local price, total = priceFor(), 0
+    for _, pair in ipairs(vendor) do
+        total = total + pair[2] * ((price(pair[1], live.guide.items[pair[1]])) or 0)
+    end
+    if live.credit then total = live.credit(id, r, total) end
+    return math.max(0, total)
+end
+
+-- Recipe `r`'s crafts from `skill` toward `to`, at most `cover`, while it is orange or yellow, and
+-- the points they are expected to give (Guide.Chance, the skill rising as they land).
+local function supplementPlay(r, skill, to, cover)
+    local stop = math.min(to, CP.Solver.GreenFrom(r))
+    local s, pts, n = skill, 0, 0
+    while n < cover and s < stop do
+        local p = CP.Guide.Chance(r, math.floor(s)) * (r.ups or 1)
+        if p <= 0 then break end
+        pts, s, n = pts + p, s + p, n + 1
+    end
+    return n, math.min(pts, to - skill)
+end
+
+-- The cost of a point of recipe `r` from `skill` up to `to`, each point its craft cost over its chance.
+local function perPoint(r, cost, skill, to)
+    local total, n = 0, 0
+    for s = skill, math.max(skill + 1, to) - 1 do
+        local p = CP.Guide.Chance(r, s) * (r.ups or 1)
+        if p <= 0 then return math.huge end
+        total, n = total + cost / p, n + 1
+    end
+    return total / n
+end
+
+-- The key a supplement keeps while it shows: the current step's saved key and the recipe.
+function Plan.SupplementKey(step, id)
+    local f = step and step.entry
+    local stepKey = f and Plan.StepKey(f) or ("%d:%d:%d"):format(step.spell, step.from, step.to)
+    return stepKey .. ">" .. id
+end
+
+-- The current step of `live`: the first plan step that ends above the skill.
+local function currentStep(live)
+    local skill = live.prof.skill
+    for _, st in ipairs(live.plan or {}) do
+        if st.spell and st.to > skill then return st end
+    end
+end
+
+-- Supplements for the current step of `live` (Plan.Current or Plan.Shut), at most SUPPLEMENT_MAX, most
+-- points first. `step` (optional) must be that step; `held` (optional) is { [item] = count } of the bags
+-- and bank, else read from them. Each:
+--   { key, spell, guideID, recipe, name, crafts, points, covers, now, uses, buy, perPoint, stepPerPoint }
+-- `spell` is the player's own spell, `crafts` what the stock covers toward the step's end, `covers` true
+-- when those reach it, `now` the crafts the bags alone cover, `uses` { { itemID, count } } of held stock
+-- and `buy` { { itemID, count } } of vendor goods the bags lack.
+-- A recipe qualifies when the player knows it, it is not the step's, it is orange or yellow now, held
+-- raw loot beyond every plan's needs covers a craft, and a point of it costs at least BETTER_BY less
+-- than a point of the step's recipe over the same points. Only while the step's hardest material takes
+-- at least SUPPLEMENT_HARD loots a unit.
+function Plan.Supplement(live, step, held)
+    local guide, p = live and live.guide, live and live.prof
+    if not (guide and p and live.plan) then return {} end
+    local cur = currentStep(live)
+    if not cur or (step and step ~= cur and not (step.spell == cur.spell and step.to == cur.to)) then return {} end
+    local main = guide.recipes[cur.spell]
+    if not main or main.deskill or (CP.Deskill and CP.Deskill.Is(main)) then return {} end
+    local skill = p.skill
+    local hard = Plan.Hardest(guide, main)
+    if hard < Plan.SUPPLEMENT_HARD then return {} end
+    local mainCost = craftCost(live, cur.spell, main)
+    if not mainCost then return {} end
+    local needs = CP.Impromptu.Needs()
+    local function have(item)
+        if held then return held[item] or 0 end
+        return C_Item.GetItemCount(item, true) or 0
+    end
+    local learned, dead = live.learned or {}, live.dead or {}
+    local out = {}
+    for id, r in pairs(guide.recipes) do
+        local ok = id ~= cur.spell and learned[id] and not dead[id] and r.reagents and #r.reagents > 0
+            and not (CP.Deskill and CP.Deskill.Is(r)) and not CP.Solver.IsGreen(r, skill)
+            and CP.Guide.Chance(r, skill) > 0 and not CP.Guide.MissingTool(guide, r)
+        local cover, bagCover, stock, vendor = math.huge, math.huge, {}, {}
+        for _, pair in ipairs(ok and r.reagents or {}) do
+            local item = guide.items and guide.items[pair[1]]
+            if item and item[2] then
+                vendor[#vendor + 1] = pair
+            elseif CP.Impromptu.IsRaw(guide, pair[1]) then
+                local spare = math.max(0, have(pair[1]) - (needs[pair[1]] or 0))
+                local bags = math.min(spare, C_Item.GetItemCount(pair[1]) or 0)
+                cover = math.min(cover, math.floor(spare / pair[2]))
+                bagCover = math.min(bagCover, math.floor(bags / pair[2]))
+                stock[#stock + 1] = pair
+            else
+                ok = false
+                break
+            end
+        end
+        if ok and #stock > 0 and cover >= 1 then
+            local cost = vendorCost(live, id, r, vendor)
+            local n, pts = supplementPlay(r, skill, cur.to, cover)
+            local mine = n > 0 and pts > 0 and n * cost / pts
+            local theirs = mine and perPoint(main, mainCost, skill, math.min(cur.to, math.ceil(skill + pts)))
+            if mine and mine <= theirs * (1 - Plan.BETTER_BY) then
+                local uses, buy, now = {}, {}, math.min(n, bagCover)
+                for _, pair in ipairs(stock) do uses[#uses + 1] = { itemID = pair[1], count = n * pair[2] } end
+                for _, pair in ipairs(vendor) do
+                    local bags = C_Item.GetItemCount(pair[1]) or 0
+                    now = math.min(now, math.floor(bags / pair[2]))
+                    if n * pair[2] > bags then buy[#buy + 1] = { itemID = pair[1], count = n * pair[2] - bags } end
+                end
+                out[#out + 1] = { key = Plan.SupplementKey(cur, id), spell = live.alias and live.alias[id] or id,
+                                  guideID = id, recipe = r, name = r.name, crafts = n, points = pts,
+                                  covers = skill + pts >= cur.to - 1e-9, now = now, uses = uses, buy = buy,
+                                  perPoint = mine, stepPerPoint = theirs }
+            end
+        end
+    end
+    table.sort(out, function(a, b)
+        if a.points ~= b.points then return a.points > b.points end
+        if a.perPoint ~= b.perPoint then return a.perPoint < b.perPoint end
+        return a.guideID < b.guideID
+    end)
+    for i = #out, Plan.SUPPLEMENT_MAX + 1, -1 do out[i] = nil end
+    local spells = {}
+    for _, s in ipairs(out) do spells[s.spell], spells[s.guideID] = true, true end
+    offered[p.id] = spells
+    return out
+end
+
+-- The held stock `list` (Plan.Supplement's answer) uses: { [itemID] = count }, for "Guide Required".
+function Plan.SupplementUses(list)
+    local out = {}
+    for _, s in ipairs(list or {}) do
+        for _, u in ipairs(s.uses) do out[u.itemID] = math.max(out[u.itemID] or 0, u.count) end
+    end
+    return out
 end
 
 -- One-time re-solve ---------------------------------------------------------------

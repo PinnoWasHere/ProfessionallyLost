@@ -3,7 +3,8 @@
 -- efficient, but not reactionary"). Look by look (cast by cast, and in pair runs), with the
 -- profession's window open, the guide's main craft rows as drawn from Plan.Current:
 --   * a row locked at the last look and still locked now keeps its recipe, range and count; the
---     current one counts down by the crafts of it (once they run out, its rest is counted again);
+--     current one counts down by the crafts of it (once they run out, its rest is counted again), and
+--     after points from a craft of another of the guide's recipes (a supplement) by at most its count;
 --   * when the unlocked rows changed, the rows that changed cost at least Plan.BETTER_BY less than
 --     the ones they replaced at this look's costs (Plan.RouteCost), unless those can't be done or
 --     an upgrade gave them up (Plan.Dropped); the locked rows hold through an upgrade too;
@@ -190,6 +191,15 @@ function Rules.Locked(ctx)
         -- counts down by exactly those; one that became current since by at most those, as its count
         -- starts once it is current.
         local function isNow(r) return r.spell == cur.spell and r.to == cur.to end
+        -- Casts since the last look of the guide's other recipes (supplements, Plan.Commit's recount).
+        local own = {}
+        for id, spell in pairs(live.alias or {}) do own[spell] = id end
+        local others = 0
+        for spell, n in pairs(casts) do
+            local id = guide.recipes[spell] and spell or own[spell]
+            if id and id ~= last.cur.spell then others = others + n - (last.castsAll[spell] or 0) end
+        end
+        local recounted = others > 0 and skill > last.skill
         local held = {}
         for i, row in ipairs(last.rows) do
             if last.locks[i] and still[i] and row.to > skill then
@@ -199,6 +209,7 @@ function Rules.Locked(ctx)
                 if isNow(row) then
                     lo = math.max(1, row.crafts - made)
                     hi = wasCur and lo or row.crafts
+                    if recounted then lo = 1 end
                 end
                 local spent = isNow(row) and made >= row.crafts
                 local want = lo
