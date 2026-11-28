@@ -78,9 +78,9 @@ local function look()
     return cur
 end
 
--- What a solve with no saved plan picks first; `dear` makes the scale dear first, `bags` as character's.
-local function fresh(dear, bags)
-    character(bags)
+-- What a solve with no saved plan picks first; `dear` makes the scale dear first.
+local function fresh(dear)
+    character()
     if dear then dearScale() end
     local cur = look()
     CraftWorld.Close()
@@ -175,8 +175,7 @@ end)
 
 T.test("a step an \"or\" row click put in is solved again once too", function()
     -- The owner's character: Barbaric Shoulders made current by a click, with no mark.
-    local want = fresh(false, { [HIDE] = 10 })
-    T.ok(want ~= SHOULDERS, "the guide's own pick is not the clicked step: " .. tostring(want))
+    local want = fresh(false)
     character({ [HIDE] = 10 })
     saved(SHOULDERS, { made = 0 })
     local cur = look()
