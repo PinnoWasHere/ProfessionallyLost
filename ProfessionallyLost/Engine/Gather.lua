@@ -799,7 +799,11 @@ function Gather.BuildZone(zone, skills, opts)
         local n = D.nodes[entry]
         local prof, rank = n and n[4], n and skills[n[4]]
         local need = n and math.max(1, n[2] or 1)
-        local ok = rank and (prof == Gather.FISHING and (not z.fish or land > 0) or rank >= need)
+        local ok = rank
+        if ok then
+            -- A pool needs only water where some bites land; other nodes need their skill.
+            if prof == Gather.FISHING then ok = not z.fish or land > 0 else ok = rank >= need end
+        end
         if ok and here("nodes", entry) then
             local pool = prof == Gather.FISHING
             each(n[3], function(item, chance, avg)
