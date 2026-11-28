@@ -1115,10 +1115,41 @@ function Style.Urge(b, on)
     Style.Pulse(b, on)
 end
 
-function Style.Pulsing(region) return region.profLostPulse ~= nil end
+function Style.Pulsing(region) return region.profLostPulse ~= nil or region.profLostGlow == true end
+
+Style.GLOW_API = 9   -- the Daylight UI API minor that has API.GlowAround
+
+-- Daylight UI's API when it has GlowAround (API 1.9), else nil.
+local function glowAPI()
+    local API = Style.Daylight()
+    if API and (API.minor or 0) >= Style.GLOW_API and type(API.GlowAround) == "function" then return API end
+end
+
+-- True while Daylight UI can run a glow round a frame.
+function Style.GlowReady() return glowAPI() ~= nil end
+
+-- Runs Daylight UI's glow `style` ("shine", "circle"...) round `frame` while `on`, in `color`
+-- ({ r, g, b }) or the accent's two ends when it is left out. Without GlowAround the frame
+-- pulses through Style.Pulse instead. Off stops both. Answers true when a glow ran.
+function Style.Glow(frame, on, style, color)
+    on = on and true or false
+    local API = glowAPI()
+    if not API then
+        Style.Pulse(frame, on)
+        return false
+    end
+    if not on and not frame.profLostGlow then return false end
+    frame.profLostGlow = on or nil
+    Style.Pulse(frame, false)
+    local opts = { style = style }
+    if color then opts.r, opts.g, opts.b = color[1], color[2], color[3] end
+    API.GlowAround(frame, on, opts)
+    return on
+end
 
 -- A green tint over a row whose recipe pattern the player holds but has not learned.
--- Every tinted row breathes from one shared ticker, which stops when none is left.
+-- With Daylight UI's glow the tint stays still and the row shines green. Without it, every
+-- tinted row breathes from one shared ticker, which stops when none is left.
 Style.OWNED = { alpha = 0.2 }
 Style.ownedRows = setmetatable({}, { __mode = "k" })   -- row -> true while it pulses
 Style.ownedDriver = nil
@@ -1156,11 +1187,20 @@ function Style.OwnedRow(row, on)
     end
     on = on and true or false
     row.owned = on
+    if not on and row.ownGlow then
+        row.ownGlow = nil
+        Style.Glow(row, false, "shine")
+    end
     if not row.ownTint then return end
     row.ownTint:SetShown(on)
     row.ownTint:SetAlpha(1)
     if not on then
         Style.ownedRows[row] = nil
+        return
+    end
+    if Style.GlowReady() then
+        row.ownGlow = true
+        Style.Glow(row, true, "shine", Style.color.good)
         return
     end
     if not motionOn() then return end

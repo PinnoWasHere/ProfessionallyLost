@@ -1147,18 +1147,25 @@ local function setLine(r, line)
     r.line = line
     r:UnlockHighlight()
     r.badge:SetText("")
-    -- A new patterns header breathes in the accent through Style.Pulse (API.Fade).
-    if line.pulse then
+    -- A pooled row may still wear a pattern's green shine from its last use.
+    S.OwnedRow(r, false)
+    -- A new patterns header shines in the accent through Daylight UI's glow, else its fill
+    -- breathes through Style.Pulse (API.Fade).
+    if line.pulse and S.GlowReady() then
+        S.Pulse(r.pulse, false)
+        r.pulse:Hide()
+        S.Glow(r, true, "shine")
+    elseif line.pulse then
+        S.Glow(r, false, "shine")
         local a = S.color.accent
         r.pulse:SetVertexColor(a[1], a[2], a[3], PULSE_ALPHA)
         r.pulse:Show()
         S.Pulse(r.pulse, true)
     else
+        S.Glow(r, false, "shine")
         S.Pulse(r.pulse, false)
         r.pulse:Hide()
     end
-    -- A pattern the player can learn now wears the guide's green pulse (Style.OwnedRow).
-    S.OwnedRow(r, false)
     r.toggle:Hide()
     r.arrow:Hide()
     r.icon:Hide()

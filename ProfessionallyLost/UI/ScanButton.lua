@@ -159,7 +159,7 @@ end
 
 function ScanButton.Click()
     clicked = true
-    S.Pulse(button, false)
+    S.Glow(button, false, "circle")
     local mode, key = ScanButton.Mode()
     if mode == "mogul" then
         local fn = mogulCommand()
@@ -200,7 +200,7 @@ function ScanButton.Update()
     if not h then
         host = nil
         if button then
-            S.Pulse(button, false)
+            S.Glow(button, false, "circle")
             button:Hide()
         end
         return
@@ -219,7 +219,7 @@ function ScanButton.Update()
         place(b, h)
         S.FadeIn(b)
     end
-    S.Pulse(b, ScanButton.Wants())
+    S.Glow(b, ScanButton.Wants(), "circle")
     if GameTooltip:GetOwner() == b then tooltip(b) end
 end
 
