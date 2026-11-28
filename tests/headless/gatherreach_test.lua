@@ -107,14 +107,15 @@ end)
 
 -- Mining: Coarse Stone comes from Tin Veins, which take Mining 65 (Lock skill, db2); Copper Veins give
 -- Rough Stone only. Fishing: Raw Slitherskin Mackerel lands in Durotar's water (base -70) at any
--- skill; Raw Rockscale Cod's waters (Tanaris, base 205) land a bite from 201.
+-- skill; Raw Rockscale Cod's lowest water (Stranglethorn Vale and Dustwallow Marsh, base 130, where
+-- ItemTree's players recorded it) lands a bite from 126.
 T.test("Mining and Fishing reach by node skill and water", function()
     local F, MINING, FISHING = CP.Farm, 186, 356
     T.ok(not F.Reaches(2836, MINING, 64, 60), "Coarse Stone at Mining 64")
     T.ok(F.Reaches(2836, MINING, 65, 60), "Coarse Stone at Mining 65")
     T.ok(F.Reaches(6303, FISHING, 1, 5), "Raw Slitherskin Mackerel at Fishing 1")
-    T.ok(not F.Reaches(6362, FISHING, 200, 60), "Raw Rockscale Cod at Fishing 200")
-    T.ok(F.Reaches(6362, FISHING, 201, 60), "Raw Rockscale Cod at Fishing 201")
+    T.ok(not F.Reaches(6362, FISHING, 125, 60), "Raw Rockscale Cod at Fishing 125")
+    T.ok(F.Reaches(6362, FISHING, 126, 60), "Raw Rockscale Cod at Fishing 126")
     T.eq(F.Reach(2840, MINING), nil, "no node gives a Copper Bar")
 end)
 

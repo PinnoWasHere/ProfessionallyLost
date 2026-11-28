@@ -108,7 +108,7 @@ end)
 
 -- Follow the guide: the checklist's fishing rows count as rows, and Farm routes none of them.
 T.test("/proflost zones says why a zone with rows has no grind spot", function()
-    scene({ others = true, fish = 150, needs = { [LIGHT] = 40 } }, function()
+    scene({ others = true, fish = 225, needs = { [LIGHT] = 40 } }, function()
         GL.RouteOnly()
         T.advance(5)
         local before = #T.prints()

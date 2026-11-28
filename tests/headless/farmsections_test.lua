@@ -1,7 +1,7 @@
 -- Farm shows every gathering and cooking profession the character has: Cooking's meat and
 -- eggs as grind spots, Fishing's catches as rows, none of it weighed by a guide need.
 -- Shown grind spots are numbered 1..n within their profession's section. Scene: the owner's
--- Stranglethorn Vale character, level 38, Skinning 248, Cooking 5, Fishing 5.
+-- Stranglethorn Vale character, level 38, Skinning 248, Cooking 5, Fishing 150 (water lands there from 125).
 
 local CP = ProfLost
 local G, GL, RM = CP.Gather, CP.GatherList, CP.RouteMap
@@ -18,7 +18,7 @@ local function scene(mode, act)
     World.set(CP.db, "farmClosed", nil)
     World.set(CP.charDB, "gatherNeeds", nil)
     World.set(CP.charDB, "gatherSoon", nil)
-    local ranks = { [SKIN] = 248, [COOK] = 5, [FISH] = 5 }
+    local ranks = { [SKIN] = 248, [COOK] = 5, [FISH] = 150 }
     World.set(C_SkillInfo, "GetSkillLineInfoByID", function(id)
         local rank = ranks[id]
         return rank and { skillID = id, rank = rank, modifier = 0, maxRank = 300 } or nil
