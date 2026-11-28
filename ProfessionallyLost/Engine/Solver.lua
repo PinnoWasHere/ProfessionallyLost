@@ -112,13 +112,15 @@ function Solver.CraftCost(guide, recipe, priceFn)
     return billSum(bill), missing
 end
 
--- The prices and credit each per-craft cost table came from (Solver.Priced), weak by table.
+-- The prices, credit and held prep materials each per-craft cost table came from (Solver.Priced),
+-- weak by table.
 local pricing = setmetatable({}, { __mode = "k" })
 
 -- Marks `cost` (recipe -> cost of one craft) as priced by `priceFn`, with `credit` (as Solver.Plan's
--- opts.credit) applied, so Solver.RouteTotal can price a route item by item. Returns `cost`.
-function Solver.Priced(cost, priceFn, credit)
-    pricing[cost] = { price = priceFn, credit = credit }
+-- opts.credit) applied, so Solver.RouteTotal can price a route item by item. `inputs` (as
+-- Solver.Plan's opts.inputs) are the prep materials held. Returns `cost`.
+function Solver.Priced(cost, priceFn, credit, inputs)
+    pricing[cost] = { price = priceFn, credit = credit, inputs = inputs }
     return cost
 end
 
@@ -134,30 +136,42 @@ end
 -- What a route costs with each item counted once, at the prices `cost` came from. `list` holds the
 -- route's steps in order, each { spell, crafts, paid }. A step pays its own materials. A prep or
 -- craft-only product comes first from what earlier steps made, and the rest costs what making it
--- takes. A step with `paid` false (a locked one) adds its output and takes its share but costs
--- nothing. A credit (Enchanting's) is sized on the step's whole materials, as the solve sizes it,
--- and taken off what the step pays. Nil when `cost` carries no prices (Solver.Priced).
+-- takes, less the held materials it is made from (Heavy Hide for Cured Heavy Hide). A step uses
+-- those held materials directly at full cost. A step with `paid` false (a locked one) adds its
+-- output and takes its share but costs nothing. A credit (Enchanting's) is sized on the step's whole
+-- materials, as the solve sizes it, and taken off what the step pays. Nil when `cost` carries no
+-- prices (Solver.Priced).
 function Solver.RouteTotal(guide, list, cost)
     local how = pricing[cost]
     if not how then return nil end
     local priceFn, credit = how.price, how.credit
     local prep, craftOnly = guide.prep or {}, guide.craftOnly or {}
     local supply, total, own, whole = {}, 0, newBill(), newBill()
+    local pool = {}
+    for item, n in pairs(how.inputs or {}) do pool[item] = n end
 
     -- Adds `n` of `item` to `bill`; with `take`, what earlier steps made comes first and free.
-    local function add(bill, item, n, depth, take)
+    -- With `net`, the use spends the held prep materials: free inside a prep item ("prep"), at
+    -- full cost elsewhere ("direct").
+    local function add(bill, item, n, depth, take, net)
         local made = prep[item] or craftOnly[item]
         if made and take then
             local got = math.min(supply[item] or 0, n)
             supply[item] = (supply[item] or 0) - got
             n = n - got
         end
+        if net and pool[item] then
+            local got = math.min(pool[item], n)
+            pool[item] = pool[item] - got
+            if net == "prep" then n = n - got end
+        end
         if n <= 1e-9 then return end
         local maker = made and depth < PREP_DEPTH
             and (prep[item] and guide.recipes[prep[item]] or craftOnly[item] and gearMaker(guide, item))
         if maker then
             local runs = n / (maker.yield or 1)
-            for _, pair in ipairs(maker.reagents) do add(bill, pair[1], pair[2] * runs, depth + 1) end
+            local inner = net and (prep[item] and "prep" or "direct")
+            for _, pair in ipairs(maker.reagents) do add(bill, pair[1], pair[2] * runs, depth + 1, nil, inner) end
             return
         end
         local info = guide.items and guide.items[item]
@@ -168,7 +182,7 @@ function Solver.RouteTotal(guide, list, cost)
     for _, st in ipairs(list) do
         local r = guide.recipes[st.spell]
         billClear(own)
-        for _, pair in ipairs(r.reagents) do add(own, pair[1], pair[2] * st.crafts, 0, true) end
+        for _, pair in ipairs(r.reagents) do add(own, pair[1], pair[2] * st.crafts, 0, true, "direct") end
         if st.paid and st.crafts > 0 then
             local pays = billSum(own)
             if credit then
@@ -564,6 +578,9 @@ end
 -- `opts.cuts` (a set of skills) starts a new step at each, so a locked step keeps its own range.
 -- `opts.maker(id, recipe)`, when given, lets in a maker `allow` drops: one the player can craft
 -- though its own materials fall outside the filter (the settle pass).
+-- `opts.inputs` (item -> count held) are the materials prep items are made from (Heavy Hide for
+-- Cured Heavy Hide). A prep item made for a pick spends them first, free; a recipe that uses one
+-- directly pays for it in full.
 local function solve(guide, skill, learned, priceFn, allow, prefer, held, opts, credit, skip)
     local G = CP.Guide
 
@@ -638,6 +655,13 @@ local function solve(guide, skill, learned, priceFn, allow, prefer, held, opts, 
         if prep[item] then stock[item] = n end
     end
 
+    -- The held materials prep items are made from (opts.inputs: Heavy Hide, Salt), less what
+    -- earlier picks use.
+    local inputs = {}
+    for item, n in pairs(opts and opts.inputs or {}) do
+        if not rare(item) then inputs[item] = n end
+    end
+
     -- The current step: the last plan's recipe at `skill`, through the end of its run.
     -- Prep in the bags is free only after it, so bolts made for later steps don't hand
     -- the step to the cloak they feed. Once the player has gained a point on it (its run
@@ -683,14 +707,17 @@ local function solve(guide, skill, learned, priceFn, allow, prefer, held, opts, 
     end
 
     -- Adds making `count` of a prep material (a Cured Heavy Hide) at skill `s` to `bill`;
-    -- false when its recipe isn't usable yet or the rare materials on hand fall short.
+    -- false when its recipe isn't usable yet or the rare materials on hand fall short. Held
+    -- materials it is made from (Heavy Hide) are free past the current step, as held prep is.
     local function prepCost(item, s, count, bill)
         local maker = guide.recipes[prep[item]]
         if not maker or not (learned[prep[item]] or maker.learn <= s) then return false end
         local runs = count / (maker.yield or 1)
         for _, pair in ipairs(maker.reagents) do
-            if rare(pair[1]) and (made[pair[1]] or 0) + 1e-9 < pair[2] * runs then return false end
-            billAdd(bill, pair[2] * runs * priceOf(pair[1]), kindOf(pair[1]))
+            local need = pair[2] * runs
+            if rare(pair[1]) and (made[pair[1]] or 0) + 1e-9 < need then return false end
+            local buy = need - (s < reserveEnd and 0 or (inputs[pair[1]] or 0))
+            if buy > 0 then billAdd(bill, buy * priceOf(pair[1]), kindOf(pair[1])) end
         end
         return true
     end
@@ -826,9 +853,11 @@ local function solve(guide, skill, learned, priceFn, allow, prefer, held, opts, 
                     local maker = guide.recipes[prep[item]]
                     if short > 0 and maker then
                         for _, raw in ipairs(maker.reagents) do
+                            local spent = raw[2] * short / (maker.yield or 1)
                             if rare(raw[1]) then
-                                made[raw[1]] = math.max(0, (made[raw[1]] or 0) - raw[2] * short / (maker.yield or 1))
+                                made[raw[1]] = math.max(0, (made[raw[1]] or 0) - spent)
                             end
+                            if inputs[raw[1]] then inputs[raw[1]] = math.max(0, inputs[raw[1]] - spent) end
                         end
                     end
                 end
@@ -836,6 +865,7 @@ local function solve(guide, skill, learned, priceFn, allow, prefer, held, opts, 
                     made[item] = math.max(0, (made[item] or 0) - use)
                 end
                 if stock[item] then stock[item] = math.max(0, stock[item] - use) end
+                if inputs[item] then inputs[item] = math.max(0, inputs[item] - use) end
             end
             if r.makes and (craftOnly[r.makes] or prep[r.makes]) then
                 made[r.makes] = (made[r.makes] or 0) + (r.yield or 1) / bestP
@@ -961,7 +991,7 @@ local function solve(guide, skill, learned, priceFn, allow, prefer, held, opts, 
     if Solver.SETTLE ~= false then madeFirst(guide, steps, held, fixed) end
     -- Guide.SplitAtCaps reads it to place the trainer visits.
     steps.learned = learned
-    return steps, Solver.Priced(cost, priceFn, credit), picked
+    return steps, Solver.Priced(cost, priceFn, credit, opts and opts.inputs), picked
 end
 
 function Solver.Plan(guide, skill, learned, priceFn, allow, prefer, held, opts)

@@ -97,11 +97,25 @@ end
 
 -- Crafted gear, prep materials and rare byproducts (hides) the player holds, bags and
 -- bank and mail (as the Shop counts): the supply later steps draw on before anything is made.
-function Plan.Held(guide)
+-- With `inputs`, what it holds of the materials prep items are made from instead (Heavy Hide and
+-- Salt for Cured Heavy Hide, no rare byproduct), which the solve spends on them first
+-- (Solver.Plan's `opts.inputs`).
+function Plan.Held(guide, inputs)
     local held = {}
     local function count(item)
         local n = CP.Purchases.Have(item)
         if n and n > 0 then held[item] = n end
+    end
+    if inputs then
+        local prep, craftOnly = guide.prep or {}, guide.craftOnly or {}
+        for _, id in pairs(prep) do
+            local r = guide.recipes[id]
+            for _, pair in ipairs(r and r.reagents or {}) do
+                local item, info = pair[1], guide.items and guide.items[pair[1]]
+                if not (info and info[5] or prep[item] or craftOnly[item]) then count(item) end
+            end
+        end
+        return held
     end
     for _, set in ipairs({ guide.craftOnly or {}, guide.prep or {} }) do
         for item in pairs(set) do count(item) end
@@ -134,7 +148,7 @@ local function solverOpts(guide)
     end
     return { rareFromStock = CP.db.collect, fees = not CP.db.collect, fillGaps = CP.db.collect,
              credit = needs and CP.Shared.CreditFor(key, CP.db.collect, skills, needs) or nil,
-             deNeeds = needs, deShapedBy = by,
+             deNeeds = needs, deShapedBy = by, inputs = Plan.Held(guide, true),
              lastResort = fish and function(_, r) return fish(r) end or nil,
              locked = Plan.Locked }
 end
@@ -1366,6 +1380,14 @@ function Plan.HeldKey(guide, withRare)
         for item in pairs(set) do
             local info = guide.items and guide.items[item]
             if withRare or not (info and info[5]) then add(item) end
+        end
+    end
+    -- The materials prep items are made from, which the solve spends first (Plan.Held's `inputs`).
+    for _, id in pairs(guide.prep or {}) do
+        local r = guide.recipes[id]
+        for _, pair in ipairs(r and r.reagents or {}) do
+            local info = guide.items and guide.items[pair[1]]
+            if not (info and info[5]) then add(pair[1]) end
         end
     end
     if withRare then
