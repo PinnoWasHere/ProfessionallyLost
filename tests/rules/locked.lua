@@ -40,10 +40,27 @@ function Rules.PlanSettings(ctx)
     return table.concat(parts, ",")
 end
 
+-- A plan step that Guide.WithStops draws cut at a rank's cap (Guide.DrawnCut) is one step: its tail
+-- (no planIndex, keyed by the cap it starts at) joins the head before it, with no trainer visit
+-- between. Whether the rank rides a trainer visit or sits at its cap moves no step of the plan.
 local function mainRows(CP, live)
-    local out = {}
+    local out, visit = {}, false
     for _, row in ipairs(CP.GuideTab.RowsOf(live)) do
-        if row.spell and row.recipe and not row.side and not (row.rank or row.train) then out[#out + 1] = row end
+        if row.spell and row.recipe and not row.side and not (row.rank or row.train) then
+            local head = out[#out]
+            if head and not visit and row.planIndex == nil and row.key == row.from and head.spell == row.spell
+                and head.to == row.from then
+                local joined = {}
+                for k, v in pairs(head) do joined[k] = v end
+                joined.to, joined.crafts = row.to, (head.crafts or 0) + (row.crafts or 0)
+                out[#out] = joined
+            else
+                out[#out + 1] = row
+            end
+            visit = false
+        elseif row.train then
+            visit = true
+        end
     end
     return out
 end
