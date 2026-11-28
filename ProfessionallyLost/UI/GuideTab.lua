@@ -2458,7 +2458,13 @@ function CP.GuideTab.Follow(recipeID)
     local alias = ui.live and ui.live.alias or {}
     local found
     local picked = pickOf(profID)
-    for _, row in ipairs(ui.drawn or ui.rows or {}) do
+    -- The extras come after every step row: a step of the recipe wins, but a picked extra holds.
+    local rows = {}
+    for _, row in ipairs(ui.rows or {}) do rows[#rows + 1] = row end
+    for _, row in ipairs(ui.drawn or {}) do
+        if row.supplement then rows[#rows + 1] = row end
+    end
+    for _, row in ipairs(rows) do
         if row.spell and (row.spell == recipeID or alias[row.spell] == recipeID) then
             if row.key == picked then return false end
             if not row.side then found = found and not found.side and found or row end
