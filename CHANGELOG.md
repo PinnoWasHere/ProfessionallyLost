@@ -1,5 +1,15 @@
 # Professionally Lost (DaylightUI Plugin) changelog
 
+## 1.7.1
+Shining patterns, fishing chances from Forever's own catches, and fishing pools only where your bites land.
+
+### Changed
+- Gathering: New patterns and patterns you can learn shine until you open them; the auction house Scan button circles
+
+### Fixed
+- Gathering: Fishing chances follow Forever's own drops
+- Gathering: Fishing pools come from water you can land in
+
 ## 1.7.0
 Farm and gathering overhaul: Profit and Best farm with waypoints, honest material costs in every guide, a price addon choice, and Glowey's Recipes hand-offs.
 
