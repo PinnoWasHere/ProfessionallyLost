@@ -143,7 +143,14 @@ function Host.UseDaylight(me, api)
     -- A recipe picked in their list: the guide follows to its step. Just after an Open
     -- landed there, a pick their window made on its own goes back to ours.
     me.On("CraftRecipeSelected", function(recipeID)
-        if CP.Window then CP.Window.DaylightSelected(recipeID) end
+        if CP.Window then
+            CP.Window.DaylightSelected(recipeID)
+            if Host.DaylightWindow() then
+                CP.Window.SetSelected(CP.Window.OpenID(), recipeID)
+                -- An extra's card reads Open or Craft by the selection.
+                if CP.Panel then CP.Panel.Changed() end
+            end
+        end
         if Host.DaylightWindow() and CP.GuideTab and CP.GuideTab.Follow then CP.GuideTab.Follow(recipeID) end
     end)
     return true

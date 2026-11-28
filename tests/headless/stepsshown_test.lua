@@ -101,7 +101,7 @@ T.test("the step list shows exactly the chosen rows and the window's height foll
     n, peek = rowsShown()
     T.eq({ n, peek }, { 3, false }, "3 rows")
     T.eq(P.frame:GetHeight(), h4 - GT.RowHeight(), "one row shorter")
-    T.ok(GT.ui.details:IsShown() and GT.ui.impromptu:IsShown(), "the card and Available Skill Ups still show")
+    T.ok(GT.ui.details:IsShown(), "the card still shows")
     T.ok(GT.ui.details:GetBottom() >= P.frame:GetBottom() - 0.5, "the card ends inside the window")
     T.eq(GP.sheet:GetHeight(), P.frame:GetHeight(), "the attached gathering panel matches")
     Visual.Check("3 steps")

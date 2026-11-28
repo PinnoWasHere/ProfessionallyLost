@@ -711,7 +711,30 @@ local function daylightBehind()
     return not (cur and Host.CraftProfession() == cur.id)
 end
 
+-- The recipe the guide last selected in the open profession window, or Daylight UI's window
+-- reported: { id = profession, recipe = guide id or player's spell }. The game's own window says
+-- nothing of the player's own clicks, so this holds the last selection ProfLost knows of.
+local selected
+
+-- The recipe selected in profession `id`'s open window, as far as ProfLost knows, or nil.
+function Window.Selected(id)
+    if not (selected and id) or Window.OpenID() ~= id or selected.id ~= id then return nil end
+    return selected.recipe
+end
+
+-- True when guide recipe `guideID` (the player's own spell `spell`) is the one selected in
+-- profession `id`'s open window.
+function Window.IsSelected(id, guideID, spell)
+    local r = Window.Selected(id)
+    return r ~= nil and (r == guideID or r == spell)
+end
+
+function Window.SetSelected(id, recipe)
+    selected = id and recipe and { id = id, recipe = recipe } or nil
+end
+
 local function spend(p)
+    if p.recipe then Window.SetSelected(p.id, p.recipe) end
     pick = nil
     stopPoll()
     traceUntil = GetTime() + Window.TRACE_AFTER
@@ -876,6 +899,7 @@ Window.follow = follow
 -- between scenes.
 function Window.ForgetFollow()
     follow.seen, override = nil, nil
+    selected = nil
 end
 
 -- The guide takes the open window's profession, once each time that window's profession
@@ -902,6 +926,7 @@ for _, event in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_DATA_SOURCE_CHANGED", 
 end
 CP:On("TRADE_SKILL_CLOSE", function()
     follow.seen, override = nil, nil
+    selected = nil
 end)
 
 -- Combat greys or frees Open when OPEN_IN_COMBAT is off.

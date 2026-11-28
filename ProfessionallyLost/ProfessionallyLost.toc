@@ -85,6 +85,7 @@ UI\ItemTooltip.lua
 UI\NeededMarks.lua
 UI\Launcher.lua
 UI\EnchantAgain.lua
+UI\Supplements.lua
 UI\GuideTab.lua
 UI\ShopTab.lua
 UI\ScanButton.lua

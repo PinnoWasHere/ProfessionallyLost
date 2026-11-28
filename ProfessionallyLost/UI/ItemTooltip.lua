@@ -2,7 +2,8 @@ local _, CP = ...
 if CP.stopped then return end
 
 -- Item tooltips name what the player's guides still need of the item, how many are in
--- the bags, bank and mail, and the best zone to farm it. An ore names the guides' need of
+-- the bags, bank and mail, and the best zone to farm it. Stock an extra under a current step
+-- uses reads "Guide Required". An ore names the guides' need of
 -- the bar it smelts into and how much ore is left to mine after the ore held.
 
 local ItemTooltip = {}
@@ -128,6 +129,10 @@ function ItemTooltip.Lines(item)
     local needs = ItemTooltip.Needs(item)
     local c = S.color
     local lines, total = {}, 0
+    -- Stock an extra under a current step uses (CP.Supplements): "Guide Required  x48 for Dusky Bracers".
+    for _, u in ipairs(CP.Supplements and CP.Supplements.Uses(item) or {}) do
+        lines[#lines + 1] = { CP.Supplements.REQUIRED, CP.Supplements.REQUIRED_FOR:format(u.n, u.name), c.good, c.label }
+    end
     for _, n in ipairs(needs) do
         if not n.made then total = total + n.need end
         lines[#lines + 1] = { ("%s needs x%d"):format(n.name, n.need), nil, c.label }

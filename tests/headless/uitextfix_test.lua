@@ -1,6 +1,5 @@
--- Five text and visibility fixes from the 1.3.0 screenshots: the All card's skill-up line, the
--- Gather card's in-zone note, the side setting's short words, the source line's skill number
--- kept with its line, and Plan for Enchanting always on the page, greyed without its professions.
+-- Text and visibility fixes from the 1.3.0 screenshots: the Gather card's in-zone note, the side
+-- setting's short words, the source line's skill number kept with its line, and Plan for Enchanting always on the page, greyed without its professions.
 
 local CP = ProfLost
 local GT, S, GG = CP.GuideTab, CP.Style, CP.GatherGuide
@@ -10,14 +9,6 @@ local SKIN, BADLANDS, ELWYNN, DUROTAR = 393, 1418, 1429, 1411
 local function plain(text)
     return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
 end
-
-T.test("the All card's skill-up line uses the Available Skill Ups wording and stays short", function()
-    local line = CP.Impromptu.Info({ name = "Heavy Silk Bandage", crafts = 23, points = 7.2, buy = { { count = 4, name = "Coarse Thread" } } }, true)
-    T.eq(line, "Heavy Silk Bandage x23 · ~7.2 pts")
-    T.ok(not line:find("Impromptu", 1, true), "no Impromptu: " .. line)
-    T.ok(#line <= 48, "short enough for the card: " .. line)
-    T.eq(CP.Impromptu.Info({ name = "Linen Bandage", crafts = 5, points = 3 }, true), "Linen Bandage x5 · ~3 pts")
-end)
 
 -- A level 60 Skinning 295 in the Badlands whose next stretch is the Badlands.
 local function skinCard(zone)

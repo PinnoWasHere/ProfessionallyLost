@@ -290,13 +290,9 @@ T.test(("at the gathering panel's width every part of the guide lays out without
         end
     end
 
-    -- The step rows, the card and Available Skill Ups.
+    -- The step rows and the card.
     inside(GT.ui.scroll, "the step list")
     inside(GT.ui.details, "the card")
-    if GT.ui.impromptu:IsShown() then
-        inside(GT.ui.impromptu, "Available Skill Ups")
-        apart(GT.ui.impromptu, GT.ui.details, "Available Skill Ups clear of the card")
-    end
     apart(GT.ui.scroll, GT.ui.details, "the list clear of the card")
 
     W.SetMode("all")

@@ -68,9 +68,6 @@ Tour.WORDS = {
     steps = { title = "The steps",
         text = "What to craft from your skill up to the cap, in order. Click a step to see it in full below.",
         key = "Click a step to see it in full below" },
-    skillups = { title = "Available Skill Ups",
-        text = "Crafts your spare loot can make right now for skill points. It never uses materials your guide needs, so your steps stay covered. %s makes one.",
-        key = "never uses materials your guide needs" },
     details = { title = "The step card",
         text = "The picked step: its materials, what you have and what you still need, and the button to craft it or open the profession.",
         key = "what you still need" },
@@ -183,10 +180,6 @@ Tour.STEPS = {
           if not CP.GuideTab.ui.live then return nil end
           return shown(CP.GuideTab.ui.scroll)
       end },
-    { id = "skillups", title = W.skillups.title,
-      text = function() return mark(W.skillups, W.skillups.text):format(pop("Craft")) end,
-      enter = guideStop, settle = Tour.SETTLE,
-      part = function() return shown(CP.GuideTab.ui.impromptu) end },
     { id = "details", title = W.details.title,
       text = function() return mark(W.details, W.details.text) end,
       enter = guideStop, settle = Tour.SETTLE,

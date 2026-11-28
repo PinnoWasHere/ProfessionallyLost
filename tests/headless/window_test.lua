@@ -143,8 +143,8 @@ T.test("folding keeps the Guide header and the current step's card, and the wind
     T.ok(ui.details:IsShown(), "the current step's card")
     T.ok(ui.details.title:GetText() ~= nil and ui.details.title:GetText() ~= "", "with its step")
     T.ok(ui.details.craftAll:IsShown(), "and its Craft button")
-    local want = P.FOLD_TOP + 44 + ui.impromptu:GetHeight() + 8 + 198 + P.BODY_PAD
-    T.eq(P.FoldedHeight(), want, "title bar, header, impromptu area, card")
+    local want = P.FOLD_TOP + 44 + 198 + P.BODY_PAD
+    T.eq(P.FoldedHeight(), want, "title bar, header, card")
     T.eq(P.frame:GetHeight(), want, "the window shrinks to fit")
     local point, rel, relPoint = P.frame:GetPoint(1)
     T.eq({ point, rel, relPoint }, { "TOPLEFT", W.anchor, "TOPLEFT" }, "its top stays on the anchor's top")
@@ -197,10 +197,8 @@ T.test("the unfolded One view fits Steps shown rows and the card, whatever the s
     W.Pick(TAILOR)
     local ui = CP.GuideTab.ui
     T.ok(#ui.rows > 6)
-    -- The impromptu area (heading and rows) stands between the rows and the card at a fixed height.
-    local area = CP.GuideTab.IMPROMPTU_HEAD_H + CP.Impromptu.ROWS * 24 + 8
-    local want = P.TITLE_H + 24 + 8 + 44 + 6 * 24 + 8 + area + 198 + P.BODY_PAD
-    T.eq(P.frame:GetHeight(), want, "header, six rows, the impromptu area, the card: no space under them")
+    local want = P.TITLE_H + 24 + 8 + 44 + 6 * 24 + 8 + 198 + P.BODY_PAD
+    T.eq(P.frame:GetHeight(), want, "header, six rows, the card: no space under them")
     CP.db.windowHeight = 300
     P:Refresh()
     T.eq(P.frame:GetHeight(), want, "the saved height leaves the One view alone; the rest of the list scrolls")

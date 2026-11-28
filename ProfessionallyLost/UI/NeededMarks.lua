@@ -25,12 +25,16 @@ NeededMarks.ICONS = ICONS
 -- What reached us so far, for the trace's summary.
 NeededMarks.stats = { daylight = nil, paints = 0, hooks = 0, refreshes = 0 }
 
--- The profession that needs the most of `item`, or nil.
+-- The profession that needs the most of `item`, or nil. Stock an extra under a current step uses
+-- (CP.Supplements, "Guide Required") counts as that profession's need.
 function NeededMarks.Needed(item)
     local best, most
     for key, needs in pairs(CP.charDB and CP.charDB.gatherNeeds or {}) do
         local n = needs[item] or 0
         if n > 0 and (not most or n > most) then best, most = key, n end
+    end
+    for _, u in ipairs(CP.Supplements and CP.Supplements.Uses(item) or {}) do
+        if not most or u.n > most then best, most = u.prof, u.n end
     end
     return best
 end

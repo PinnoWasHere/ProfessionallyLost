@@ -18,7 +18,9 @@ local BAR_TOP = -26
 local LIST_GAP = 8   -- between the step list and the details box
 
 local ui = {}
-CP.GuideTab = { ui = ui }  -- read by other tabs and tests: `ui.rows` holds the last rows drawn
+-- Read by other tabs and tests: `ui.rows` holds the last step rows drawn, `ui.drawn` those rows with
+-- the extras under the current step (the list's own rows).
+CP.GuideTab = { ui = ui }
 
 -- px between a step card material's tag and the have / need count right of it.
 CP.GuideTab.COUNT_GAP = 6
@@ -55,7 +57,7 @@ local difficultyAt = Prof.DifficultyAt
 
 local button, setEnabled = S.Button, S.SetEnabled
 
--- A plain container that draws nothing: the One and All views, the impromptu area and its rows.
+-- A plain container that draws nothing: the One and All views.
 local function container(parent) return CreateFrame("Frame", nil, parent) end
 local layoutCard   -- the step card's stacking, with its layout below
 
@@ -175,7 +177,7 @@ CP.GuideTab.CRAFT_W = { 56, 100, CP.GuideTab.CRAFT_ALL_W }   -- Craft 1, Availab
 
 local function craftReset(d)
     for i, b in ipairs({ d.craftOne, d.craftAvail, d.craftAll }) do
-        b.openTo, b.learnTo, b.tip, b.usePattern = nil, nil, nil, nil
+        b.openTo, b.selectIn, b.learnTo, b.tip, b.usePattern = nil, nil, nil, nil, nil
         b:SetWidth(CP.GuideTab.CRAFT_W[i])
     end
 end
@@ -610,6 +612,11 @@ local function buildDetails(c)
             return
         end
         if self.learnTo then return CP.Waypoint.ToRecipe(ui.guide, self.learnTo) end
+        -- An extra's Open with its profession's window up: select its recipe there.
+        if self.selectIn then
+            CP.Window.SelectIn(self.selectIn, self.recipeID)
+            return CP.Panel:Refresh()
+        end
         if self.openTo then
             -- Not a tail call, so the open trace's stack keeps this caller.
             local opened = CP.Window.OpenTo(self.openTo, self.recipeID)
@@ -637,154 +644,6 @@ local function buildDetails(c)
     d.making:SetPoint("BOTTOMRIGHT", -8, 8)
     d.craftOne.label:SetText("Craft 1")
 end
-
--- Impromptu area -------------------------------------------------------------
-
--- A fixed area between the step list and the step card: crafts that spare raw loot in the bags
--- makes now for points (CP.Impromptu). It holds Impromptu.ROWS step rows and keeps that height
--- when empty. Its rows pick nothing in the plan.
-CP.GuideTab.IMPROMPTU_EMPTY = "Nothing to craft from your bags right now."
-CP.GuideTab.IMPROMPTU_TIP = "Spare loot in your bags makes %d. Your guides don't need these materials."
-CP.GuideTab.IMPROMPTU_BUY_TIP = "Buy first: %s."
-CP.GuideTab.IMPROMPTU_CRAFT_W = 64
-CP.GuideTab.IMPROMPTU_TITLE = "Available Skill Ups"
-
--- The least room a row keeps for its recipe name; the info column gives way first.
-CP.GuideTab.IMPROMPTU_NAME_MIN = 110
-
--- The divider and the heading above the rows, with room above the divider.
-local IMPROMPTU_HEAD_H = 28
-CP.GuideTab.IMPROMPTU_HEAD_H = IMPROMPTU_HEAD_H
-
-local function impromptuTip(self)
-    local it = self.item
-    if not it then return end
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetText(it.name, 1, 1, 1)
-    GameTooltip:AddLine(CP.GuideTab.IMPROMPTU_TIP:format(it.crafts), nil, nil, nil, true)
-    local buy = {}
-    for _, b in ipairs(it.buy or {}) do buy[#buy + 1] = ("%d %s"):format(b.count, b.name) end
-    if #buy > 0 then GameTooltip:AddLine(CP.GuideTab.IMPROMPTU_BUY_TIP:format(table.concat(buy, ", ")), nil, nil, nil, true) end
-    GameTooltip:Show()
-end
-
--- Craft crafts the row's count, as the card's buttons do; with the window shut it is Open.
-local function impromptuClick(self)
-    if self.openTo then
-        -- Not a tail call, so the open trace's stack keeps this caller.
-        local opened = CP.Window.OpenTo(self.openTo, self.recipeID)
-        return opened
-    end
-    CP.Crafting.Start(self.recipeID, self.count)
-end
-
-local function impromptuRow(area, i)
-    local C = CP.GuideTab.COLUMNS
-    local r = container(area)
-    r:SetHeight(ROW_H)
-    r:SetPoint("TOPLEFT", 0, -IMPROMPTU_HEAD_H - (i - 1) * ROW_H)
-    r:SetPoint("RIGHT")
-    r:EnableMouse(true)
-    S.Rule(r)
-    r.craft = button(r, CP.GuideTab.IMPROMPTU_CRAFT_W)
-    r.craft:SetPoint("RIGHT", -C.edge, 0)
-    r.craft:SetScript("OnClick", impromptuClick)
-    r.craft:SetMotionScriptsWhileDisabled(true)
-    r.craft:SetScript("OnEnter", craftTip)
-    r.craft:SetScript("OnLeave", GameTooltip_Hide)
-    r.info = S.Column(S.Text(r, "small", S.color.muted))
-    r.info:SetPoint("RIGHT", r.craft, "LEFT", -C.edge * 2, 0)
-    r.info:SetJustifyH("RIGHT")
-    r.name = S.OneLine(S.Text(r, "body"))
-    r.name:SetPoint("LEFT", C.left, 0)
-    r.name:SetPoint("RIGHT", r.info, "LEFT", -C.edge, 0)
-    r.name:SetJustifyH("LEFT")
-    r:SetScript("OnEnter", impromptuTip)
-    r:SetScript("OnLeave", GameTooltip_Hide)
-    r:Hide()
-    return r
-end
-
-local function buildImpromptu(c)
-    local area = container(c)
-    area.max = CP.Impromptu.ROWS
-    area:SetHeight(IMPROMPTU_HEAD_H + area.max * ROW_H)
-    area:SetPoint("BOTTOMLEFT", ui.details, "TOPLEFT", 0, LIST_GAP)
-    area:SetPoint("BOTTOMRIGHT", ui.details, "TOPRIGHT", -12, LIST_GAP)
-    area.divider = S.Divider(area)
-    area.divider:SetPoint("TOPLEFT", 0, -6)
-    area.divider:SetPoint("TOPRIGHT", 0, -6)
-    area.heading = S.Text(area, "small", S.color.label)
-    area.heading:SetPoint("TOPLEFT", CP.GuideTab.COLUMNS.left, -12)
-    area.heading:SetJustifyH("LEFT")
-    area.heading:SetText(CP.GuideTab.IMPROMPTU_TITLE)
-    area.empty = S.Text(area, "small", S.color.muted)
-    area.empty:SetPoint("LEFT", area, "TOPLEFT", CP.GuideTab.COLUMNS.left, -IMPROMPTU_HEAD_H - ROW_H / 2)
-    area.empty:SetPoint("RIGHT")
-    area.empty:SetJustifyH("LEFT")
-    area.empty:SetText(CP.GuideTab.IMPROMPTU_EMPTY)
-    area.rows = {}
-    for i = 1, area.max do area.rows[i] = impromptuRow(area, i) end
-    ui.impromptu = area
-end
-
--- The widest info column row `r` allows beside `name`: the row less its edges, the Craft
--- button and the gaps, less the name's own width up to IMPROMPTU_NAME_MIN. Nil before layout.
-local function infoRoom(r, name)
-    local left, right = r:GetLeft(), r:GetRight()
-    if not (left and right) or right <= left then return nil end
-    local C = CP.GuideTab.COLUMNS
-    local free = right - left - C.left - C.edge * 4 - (r.craft:GetWidth() or CP.GuideTab.IMPROMPTU_CRAFT_W)
-    return free - math.min(S.Measure(name, "body"), CP.GuideTab.IMPROMPTU_NAME_MIN)
-end
-
--- An impromptu craft's buy list as reagent rows for GuideTab.MissingText.
-local function buyRows(it)
-    local out = {}
-    for _, b in ipairs(it.buy or {}) do out[#out + 1] = { itemID = b.itemID, name = b.name, need = b.count, have = 0 } end
-    return out
-end
-
--- Shows the area for `live` (nil hides it) and stands the step list above it or the card.
-local function fillImpromptu(live)
-    local area = ui.impromptu
-    local shown = live ~= nil and live.guide ~= nil and not ui.line
-    area:SetShown(shown)
-    ui.scroll:SetPoint("BOTTOMRIGHT", shown and area or ui.details, "TOPRIGHT", shown and 0 or -12, LIST_GAP)
-    if not shown then return end
-    local list = CP.Impromptu.List(live, area.max)
-    local spell = CP.Window.KeyOf(live)
-    local busy, why = CP.Crafting.Busy(), live.offline and CP.Window.OpenBlocked()
-    for i, r in ipairs(area.rows) do
-        local it = list[i]
-        r.item = it
-        r:SetShown(it ~= nil)
-        if it then
-            r.name:SetText(it.name)
-            r.name:SetTextColor(unpack(diffColor(difficultyAt(it.recipe, skill))))
-            local room = infoRoom(r, it.name)
-            r.info:SetText(CP.Impromptu.Info(it, false, room and function(text)
-                return S.Measure(text, "small") <= room
-            end))
-            r.info:SetWidth(S.Measure(r.info:GetText(), "small") + 2)
-            local b = r.craft
-            -- Craft makes what the bags hold the vendor goods for; greyed, it says what to buy.
-            b.recipeID, b.count = it.spell, it.now or it.crafts
-            if live.offline then
-                b.openTo, b.tip = spell, why or nil
-                b.label:SetText("Open")
-                setEnabled(b, not why)
-            else
-                local short = b.count <= 0 and CP.GuideTab.MissingText(buyRows(it), 1) or nil
-                b.openTo, b.tip = nil, short
-                b.label:SetText("Craft")
-                setEnabled(b, not busy and short == nil and b.count > 0)
-            end
-        end
-    end
-    area.empty:SetShown(#list == 0)
-end
-CP.GuideTab.FillImpromptu = fillImpromptu
 
 local GOOD_HEX = "|cff8cd98c"
 
@@ -1338,6 +1197,204 @@ local function watchName(id, tries)
     end)
 end
 
+-- Extras ----------------------------------------------------------------------
+
+-- Rows under the current step for other recipes that held stock makes now (Plan.Supplement,
+-- CP.Supplements; docs/specs/supplement-rows.md). A click shows the extra's card and changes nothing
+-- in the plan. The card's one button reads Open until the profession window has the extra's recipe
+-- selected, then Craft.
+CP.GuideTab.EXTRA_INFO = "x%d · %s"
+CP.GuideTab.EXTRA_YOUR = "your %s"
+CP.GuideTab.EXTRA_YOUR_N = "your %d %s"
+CP.GuideTab.EXTRA_REST = "covers the rest of this step"
+CP.GuideTab.EXTRA_STATUS = "Extra for this step"
+CP.GuideTab.EXTRA_POINTS = "~%d points"
+CP.GuideTab.EXTRA_POINT = "~1 point"
+CP.GuideTab.EXTRA_FREE = "no new spend"
+CP.GuideTab.EXTRA_BUY = "buy %s"
+CP.GuideTab.EXTRA_NOTE = "Each craft takes a %s off this step. The step's end and every later step stay as they are."
+
+-- px between an extra row's arrow, item icon and name, and the icon's size.
+CP.GuideTab.EXTRA_ICON, CP.GuideTab.EXTRA_GAP = 14, 4
+
+local function itemText(id)
+    local name = CP.ItemName(id)
+    if not name or name == "" then return "item " .. tostring(id) end
+    return name
+end
+
+-- "x3 · your 3 Heavy Hide", "x1 · your Cured Heavy Hide", or "x8 · covers the rest of this step"
+-- for extra `s` (Plan.Supplement's).
+function CP.GuideTab.ExtraInfo(s)
+    local G = CP.GuideTab
+    local what
+    local u = s.uses and s.uses[1]
+    if s.covers then
+        what = G.EXTRA_REST
+    elseif u then
+        what = u.count == 1 and G.EXTRA_YOUR:format(itemText(u.itemID)) or G.EXTRA_YOUR_N:format(u.count, itemText(u.itemID))
+    end
+    return what and G.EXTRA_INFO:format(s.crafts, what) or ("x%d"):format(s.crafts)
+end
+
+-- "Extra for this step · x3 · ~3 points · no new spend": the card's status line for extra `s`.
+-- Vendor goods the bags lack read "buy 3 Black Dye, 6 Rune Thread" in place of "no new spend".
+function CP.GuideTab.ExtraStatus(s)
+    local G = CP.GuideTab
+    local pts = math.floor(s.points + 0.5)
+    local parts = { G.EXTRA_STATUS, ("x%d"):format(s.crafts) }
+    parts[#parts + 1] = s.covers and G.EXTRA_REST or (pts <= 1 and G.EXTRA_POINT or G.EXTRA_POINTS:format(pts))
+    local buy = {}
+    for _, b in ipairs(s.buy or {}) do buy[#buy + 1] = ("%d %s"):format(b.count, itemText(b.itemID)) end
+    parts[#parts + 1] = #buy > 0 and G.EXTRA_BUY:format(table.concat(buy, ", ")) or G.EXTRA_FREE
+    return table.concat(parts, "  ·  ")
+end
+
+-- What the extra card's one button does for extra `s` of `live`: { label, enabled, tip, count,
+-- openTo, selectIn }. Craft only while the open window of this profession has the extra's recipe
+-- selected, for what the bags make now; else Open, which selects it there (`selectIn`) or opens the
+-- window on it (`openTo`). A greyed Craft never stands for a recipe the window has not selected.
+function CP.GuideTab.ExtraAction(live, s, reagents)
+    local id = CP.Window.KeyOf(live)
+    local here = not live.offline and CP.Window.OpenID() == id
+    if here and CP.Window.IsSelected(id, s.guideID, s.spell) then
+        local count = math.min(s.now or 0, s.crafts)
+        local short = count <= 0 and CP.GuideTab.MissingText(reagents, 1) or nil
+        local busy = CP.Crafting.Busy()
+        return { label = "Craft", count = count, enabled = count > 0 and not busy, tip = short }
+    end
+    local why = CP.Window.OpenBlocked()
+    return { label = "Open", openTo = not here and id or nil, selectIn = here and id or nil,
+             enabled = why == nil, tip = why }
+end
+
+-- The rows for `list` (Plan.Supplement's answer) under main row `cur`.
+local function extraRows(list, cur)
+    local out = {}
+    for _, s in ipairs(list) do
+        out[#out + 1] = { supplement = s, key = s.key, spell = s.guideID, recipe = s.recipe, crafts = s.crafts,
+                          from = cur.from, to = cur.to, learned = true, stepName = cur.recipe and cur.recipe.name }
+    end
+    return out
+end
+
+-- `rows` with the extras of `live` right under the current step, and the extras.
+local function withExtras(live, rows)
+    local list = CP.Supplements.For(live)
+    if #list == 0 then return rows, list end
+    local out = {}
+    for _, row in ipairs(rows) do
+        out[#out + 1] = row
+        if row.current and not row.side and row.spell and not (row.rank or row.train) then
+            for _, x in ipairs(extraRows(list, row)) do out[#out + 1] = x end
+        end
+    end
+    return out, list
+end
+
+-- The extra row's own parts, made once per pooled row: the item icon, the grey info after the name,
+-- and the frame Daylight UI's circle runs round.
+local function extraParts(btn)
+    if btn.extraIcon then return end
+    local G = CP.GuideTab
+    btn.extraIcon = btn:CreateTexture(nil, "ARTWORK")
+    btn.extraIcon:SetSize(G.EXTRA_ICON, G.EXTRA_ICON)
+    btn.extraIcon:SetPoint("LEFT", btn.arrow, "RIGHT", G.EXTRA_GAP, 0)
+    btn.extraIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    btn.extraInfo = S.OneLine(S.Text(btn, "small", S.color.muted))
+    btn.extraInfo:SetJustifyH("LEFT")
+    btn.spawn = container(btn)
+    btn.spawn:SetAllPoints()
+end
+
+-- Lays row `btn` out as an extra (`row`) or as a plain step row (nil).
+local function extraLayout(btn, row)
+    local C, G = CP.GuideTab.COLUMNS, CP.GuideTab
+    if not (row or btn.extraLaid) then return end
+    extraParts(btn)
+    btn.name:ClearAllPoints()
+    btn.extraIcon:SetShown(row ~= nil)
+    btn.extraInfo:SetShown(row ~= nil)
+    btn.extraLaid = row ~= nil or nil
+    if not row then
+        btn.name:SetPoint("LEFT", btn.range, "RIGHT", C.gap, 0)
+        btn.name:SetPoint("RIGHT", btn.info, "LEFT", -C.edge, 0)
+        return
+    end
+    local s = row.supplement
+    local made = s.recipe and s.recipe.makes
+    btn.extraIcon:SetTexture(made and C_Item.GetItemIconByID(made) or 134400)
+    local info = G.ExtraInfo(s)
+    btn.extraInfo:SetText(info)
+    -- The name takes its own width up to what the row leaves beside the info; the info gives way after.
+    local P = CP.Panel
+    local room = P.WIDTH - 2 * P.BODY_PAD - C.list - C.arrowX - C.arrow - 2 * G.EXTRA_GAP - G.EXTRA_ICON - 2 * C.edge
+    local nameW = S.Measure(s.name, "body") + 2
+    local least = math.min(nameW, math.ceil(G.NAME_MIN * S.TextScale()))
+    btn.name:SetPoint("LEFT", btn.extraIcon, "RIGHT", G.EXTRA_GAP, 0)
+    btn.name:SetWidth(math.max(least, math.min(nameW, room - S.Measure(info, "small") - C.gap)))
+    btn.extraInfo:ClearAllPoints()
+    btn.extraInfo:SetPoint("LEFT", btn.name, "RIGHT", C.gap, 0)
+    btn.extraInfo:SetPoint("RIGHT", -C.edge, 0)
+end
+
+-- The extra's card: its materials for the crafts the stock covers, what it gives this step, and one
+-- button (CP.GuideTab.ExtraAction).
+local function fillExtraDetails(row)
+    local d, s, G = ui.details, row.supplement, CP.GuideTab
+    local r = s.recipe
+    d.title:SetText(s.name)
+    d.title:SetTextColor(unpack(diffColor(difficultyAt(r, skill))))
+    d.status:SetText(G.ExtraStatus(s))
+    d.status:SetTextColor(unpack(S.color.label))
+    d.pin:Hide()
+    local reagents = Prof.Reagents(s.spell, r.reagents)
+    local buyFor = {}
+    for _, b in ipairs(s.buy or {}) do buyFor[b.itemID] = b.count end
+    for i = #d.rows + 1, #reagents do reagentRow(d, i) end
+    for i, line in ipairs(d.rows) do
+        local m = reagents[i]
+        line:SetShown(m ~= nil)
+        if m then
+            local need = m.need * s.crafts
+            local held = math.max(m.have, CP.Purchases.Have(m.itemID))
+            line.itemID = m.itemID
+            line.icon:SetTexture(m.icon)
+            line.name:SetText(m.name)
+            if not C_Item.GetItemNameByID(m.itemID) then watchName(m.itemID) end
+            line.count:SetText(("%d / %d"):format(held, need))
+            local color = held >= need and S.color.good or held >= m.need and S.color.warn or S.color.bad
+            line.count:SetTextColor(unpack(color))
+            local tag = buyFor[m.itemID] and ("buy " .. buyFor[m.itemID]) or ""
+            line.tag:SetText(tag)
+            line.done:SetShown(tag == "" and held >= need)
+        end
+    end
+    d.fish:SetText("")
+    d.fish:Hide()
+    d.sale:SetText(G.EXTRA_NOTE:format(row.stepName or "craft"))
+    d.sale:SetTextColor(unpack(S.color.label))
+    craftReset(d)
+    d.craftOne:Hide()
+    d.craftAvail:Hide()
+    local strip = CP.Crafting.ShowStrip()
+    d.making:SetShown(strip)
+    d.craftAll:SetShown(not strip)
+    if strip then
+        d.making:Update()
+    else
+        local a = G.ExtraAction(ui.live, s, reagents)
+        local b = d.craftAll
+        b.enchantRow, b.recipeID, b.count = nil, a.openTo and s.guideID or a.selectIn and s.guideID or s.spell, a.count or 0
+        b.openTo, b.selectIn, b.tip = a.openTo, a.selectIn, a.tip
+        b.label:SetText(a.label)
+        setEnabled(b, a.enabled)
+    end
+    layoutCard()
+    d:Show()
+end
+CP.GuideTab.FillExtra = fillExtraDetails
+
 local function fillDetails(row)
     ui.details.pin.gatherRow = nil
     for _, line in ipairs(ui.details.rows) do
@@ -1346,6 +1403,7 @@ local function fillDetails(row)
     end
     if isGatherRow(row) then return fillGatherDetails(row) end
     setCraftShown(true)
+    if row.supplement then return fillExtraDetails(row) end
     if row.rank or row.train then return fillStopDetails(row) end
     if CP.Deskill.Is(row.recipe) then return fillDeskillDetails(row) end
     local d = ui.details
@@ -1568,6 +1626,8 @@ local function pick(row)
     if own and own.prof then profID = own.prof.id end
     setPick(profID, row.key)
     if CP.Buying then CP.Buying.Changed() end
+    -- An extra's row shows its card only; its card's Open selects the recipe.
+    if row.supplement then return CP.Panel:Refresh() end
     local recipe = row.spell and not (row.rank or row.train or isGatherRow(row))
     if recipe and row.learned and ui.live then
         local id = CP.Window.KeyOf(ui.live)
@@ -1586,6 +1646,7 @@ CP.GuideTab.Pick = pick
 function CP.GuideTab.Forget()
     profID, memo = nil, {}
     CP.GuideTab.waitingZones = false
+    CP.Supplements.Forget()
 end
 
 local function pinClick(self)
@@ -1623,6 +1684,7 @@ end
 -- row's range is empty; its arrow and "or" stand in the range column.
 local function rowTexts(row)
     if isGatherRow(row) then return gatherTexts(row) end
+    if row.supplement then return "", row.supplement.name, CP.GuideTab.ExtraInfo(row.supplement) end
     local words = row.cause and CP.GuideTab.CauseWords(row.cause) or ""
     local mark = words ~= "" and (" · " .. words) or ""
     if row.rank or row.train then
@@ -1837,9 +1899,18 @@ local function initRow(btn, row)
     btn.name:SetText(name)
     btn.info:SetText(info)
 
-    -- Rows are reused: only an "or" row keeps its arrow and "or" in the range column.
-    btn.arrow:SetShown(row.side == true)
+    -- Rows are reused: only an "or" row keeps its arrow and "or" in the range column, and only an
+    -- extra its arrow, item icon and the info after its name.
+    btn.arrow:SetShown(row.side == true or row.supplement ~= nil)
     btn.orText:SetShown(row.side == true)
+    extraLayout(btn, row.supplement and row or nil)
+    if row.supplement then
+        btn.info:SetText("")
+        btn.pin:Hide()
+        btn.mark:Hide()
+        btn.name:SetTextColor(unpack(diffColor(difficultyAt(row.recipe, skill))))
+        return
+    end
     if isGatherRow(row) then
         btn.mark:SetShown(row.current == true)
         return initGatherRow(btn, row)
@@ -1873,10 +1944,13 @@ CP.GuideTab.NAME_MIN = 120
 function CP.GuideTab.Measure(rows)
     local C = CP.GuideTab.COLUMNS
     local ranges, infos, words = {}, {}, {}
-    for i, row in ipairs(rows) do
-        local name
-        ranges[i], name, infos[i] = rowTexts(row)
-        for word in tostring(name or ""):gmatch("%S+") do words[#words + 1] = word end
+    for _, row in ipairs(rows) do
+        -- An extra's info follows its name and its name gives way, so it widens nothing.
+        if not row.supplement then
+            local i, name = #ranges + 1, nil
+            ranges[i], name, infos[i] = rowTexts(row)
+            for word in tostring(name or ""):gmatch("%S+") do words[#words + 1] = word end
+        end
     end
     local orRight = C.arrowX + C.arrow + C.orGap + S.Measure("or", "small") - C.left
     ui.rangeW = math.max(S.Widest(ranges, "small"), orRight)
@@ -1948,6 +2022,8 @@ function CP.GuideTab.PaintRow(btn, row)
     initRow(btn, row)
     S.PickRow(btn, row.key == pickOf(profID))
     S.OwnedRow(btn, CP.GuideTab.PatternOwned(row.recipe, row.learned, row.rank or row.train))
+    -- A new extra circles; a pooled row drawn for anything else drops the circle it had.
+    if row.supplement or btn.spawn then CP.Supplements.Paint(btn.spawn or btn, btn, row.supplement and row.key) end
 
     -- Unlearned recipes can't be picked in the profession window: their name is muted, their range dimmed.
     local alpha = row.spell and row.learned == false and not (row.rank or row.train) and S.UNLEARNED_ALPHA or 1
@@ -1976,11 +2052,10 @@ local function buildOne(c)
     ui.empty:SetPoint("RIGHT")
 
     buildDetails(c)
-    buildImpromptu(c)
 
     ui.scroll = CreateFrame("Frame", nil, c, "WowScrollBoxList")
     ui.scroll:SetPoint("TOPLEFT", 0, LIST_TOP)
-    ui.scroll:SetPoint("BOTTOMRIGHT", ui.impromptu, "TOPRIGHT", 0, LIST_GAP)
+    ui.scroll:SetPoint("BOTTOMRIGHT", ui.details, "TOPRIGHT", -12, LIST_GAP)
     local view = CreateScrollBoxListLinearView()
     view:SetElementExtent(ROW_H)
     if view.SetElementExtentCalculator then
@@ -2294,10 +2369,9 @@ local function refreshOne()
         ui.bar:SetValue(0)
         ui.empty:SetText("No profession to guide yet. Learn one at a trainer.")
         ui.empty:Show()
-        ui.rows = {}
+        ui.rows, ui.drawn, ui.extraCount = {}, {}, 0
         CP.Panel.SetNeed("guide", nil)
         ui.details:Hide()
-        fillImpromptu(nil)
         ui.scroll:SetDataProvider(CreateDataProvider({}), true)
         return
     end
@@ -2334,8 +2408,11 @@ local function refreshOne()
         ui.empty:SetText("Guide complete. No more steps above your skill.")
     end
     ui.empty:SetShown(#rows == 0)
-    ui.rows = rows
     if CP.CraftRows and not live.offline then CP.CraftRows.Set(stepMarks(rows, live.alias)) end
+    ui.rows = rows
+    local extraList = {}
+    if guide and not ui.line then rows, extraList = withExtras(live, rows) end
+    ui.drawn, ui.extraCount = rows, #extraList
 
     local chosen
     local picked = pickOf(p.id)
@@ -2369,7 +2446,6 @@ local function refreshOne()
         ui.details:Hide()
     end
     if not (ui.details:IsShown() and ui.details.craftAll.usePattern) then CP.PatternLearn.Release() end
-    fillImpromptu(live)
 
     -- Second argument keeps the scroll position across refreshes.
     ui.scroll:SetDataProvider(CreateDataProvider(rows), true)
@@ -2382,7 +2458,7 @@ function CP.GuideTab.Follow(recipeID)
     local alias = ui.live and ui.live.alias or {}
     local found
     local picked = pickOf(profID)
-    for _, row in ipairs(ui.rows or {}) do
+    for _, row in ipairs(ui.drawn or ui.rows or {}) do
         if row.spell and (row.spell == recipeID or alias[row.spell] == recipeID) then
             if row.key == picked then return false end
             if not row.side then found = found and not found.side and found or row end
@@ -2515,14 +2591,21 @@ local function baseCard(live)
     return card
 end
 
--- The All card's impromptu line: the best craft the spare loot in the bags makes (CP.Impromptu),
--- on the Single view's rules. Gathering professions have no guide and so no line.
+-- The All card's extras: one line each under the card's step, as the Single view's rows read
+-- (Plan.Supplement). Gathering professions have no guide and so none. `extraKey` names them for
+-- sameCards.
 function CP.GuideTab.Card(live)
     local card = baseCard(live)
-    local best = live.guide and CP.Impromptu.List(live, 1)[1]
-    if best then
-        card.impLine = CP.Impromptu.Info(best, true)
-        card.impSpell, card.impCount, card.impItem = best.spell, best.crafts, best
+    local list = live.guide and not card.deskill and card.spell and CP.Supplements.For(live) or {}
+    if #list > 0 then
+        card.extras = {}
+        local keys = {}
+        for i, s in ipairs(list) do
+            card.extras[i] = { key = s.key, name = s.name, info = CP.GuideTab.ExtraInfo(s), recipe = s.recipe,
+                               color = diffColor(difficultyAt(s.recipe, live.prof.skill)) }
+            keys[i] = s.key .. "=" .. card.extras[i].info
+        end
+        card.extraKey = table.concat(keys, ";")
     end
     return card
 end
@@ -2532,9 +2615,9 @@ end
 CP.GuideTab.CARD_LABELS = { one = "Craft 1", avail = "Avail %d", availNone = "Avail", all = "All %d" }
 local CARD_BTN_H, CARD_BTN_PAD, CARD_BTN_GAP = 18, 14, 4
 
--- The room the impromptu line takes at the foot of a card that has one.
-local IMPROMPTU_H = CARD_BTN_H + 4
-function CP.GuideTab.ImpromptuHeight() return IMPROMPTU_H end
+-- The room each extra's line takes at the foot of a card.
+local EXTRA_H = CARD_BTN_H + 2
+function CP.GuideTab.ExtraHeight() return EXTRA_H end
 
 -- The making strip on the open profession's card while a batch of ours runs: the step
 -- card's strip at the card buttons' height.
@@ -2619,10 +2702,62 @@ function CP.GuideTab.CardHeight(card)
     end
     local need = labels.making and 1 or #S.Lines(card.need or "", "small", math.max(1, w - buttons - 6))
     return CARD_H + math.max(0, need - 1) * S.LineHeight("small") + (step - 1) * S.LineHeight("body")
-        + (card.impLine and IMPROMPTU_H or 0)
+        + #(card.extras or {}) * EXTRA_H
 end
 
 local function allCardHeight(card) return card and card.height or CARD_H end
+
+-- An All card's extra line `i`: the arrow, the item icon, the name in its colour and the grey info.
+local function extraLine(btn, i)
+    local G, C = CP.GuideTab, CP.GuideTab.COLUMNS
+    local l = btn.extras[i]
+    if l then return l end
+    l = container(btn)
+    l:SetHeight(EXTRA_H)
+    l.arrow = l:CreateTexture(nil, "ARTWORK")
+    l.arrow:SetTexture(CP.MEDIA .. "SideArrow")
+    l.arrow:SetSize(C.arrow, C.arrow)
+    l.arrow:SetPoint("LEFT")
+    l.arrow:SetVertexColor(unpack(S.color.muted))
+    l.icon = l:CreateTexture(nil, "ARTWORK")
+    l.icon:SetSize(G.EXTRA_ICON, G.EXTRA_ICON)
+    l.icon:SetPoint("LEFT", l.arrow, "RIGHT", G.EXTRA_GAP, 0)
+    l.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    l.name = S.OneLine(S.Text(l, "small"))
+    l.name:SetPoint("LEFT", l.icon, "RIGHT", G.EXTRA_GAP, 0)
+    l.name:SetJustifyH("LEFT")
+    l.info = S.OneLine(S.Text(l, "small", S.color.muted))
+    l.info:SetPoint("LEFT", l.name, "RIGHT", C.gap, 0)
+    l.info:SetPoint("RIGHT")
+    l.info:SetJustifyH("LEFT")
+    btn.extras[i] = l
+    return l
+end
+
+-- Shows `extras` (Card's) at the foot of card `btn`, each circling while new. Returns the room they take.
+local function cardExtras(btn, extras)
+    extras = extras or {}
+    local n = #extras
+    for i = 1, math.max(n, #btn.extras) do
+        local x = extras[i]
+        local l = x and extraLine(btn, i) or btn.extras[i]
+        l:SetShown(x ~= nil)
+        if x then
+            l:ClearAllPoints()
+            l:SetPoint("BOTTOMLEFT", 8, 2 + (n - i) * EXTRA_H)
+            l:SetPoint("RIGHT", -8, 0)
+            local made = x.recipe and x.recipe.makes
+            l.icon:SetTexture(made and C_Item.GetItemIconByID(made) or 134400)
+            l.name:SetText(x.name)
+            l.name:SetTextColor(unpack(x.color))
+            -- The name takes its own width, at most half the card; the info gives way first.
+            l.name:SetWidth(math.min(S.Measure(x.name, "small") + 2, math.max(60, (CP.Panel.WIDTH - 2 * CP.Panel.BODY_PAD) / 2)))
+            l.info:SetText(x.info)
+        end
+        CP.Supplements.Paint(l, l, x and x.key)
+    end
+    return n * EXTRA_H
+end
 
 local function initCard(btn, card)
     if not btn.name then
@@ -2647,13 +2782,7 @@ local function initCard(btn, card)
         btn.one:SetPoint("RIGHT", btn.avail, "LEFT", -CARD_BTN_GAP, 0)
         btn.need = S.Text(btn, "small")
         btn.need:SetWordWrap(true)
-        -- The impromptu line sits at the card's foot, its button at the right.
-        btn.impBtn = cardButton(btn)
-        btn.impBtn:SetPoint("BOTTOMRIGHT", -8, 4)
-        btn.impLine = S.OneLine(S.Text(btn, "small", S.color.muted))
-        btn.impLine:SetPoint("BOTTOMLEFT", 8, 8)
-        btn.impLine:SetPoint("RIGHT", btn.impBtn, "LEFT", -6, 0)
-        btn.impLine:SetJustifyH("LEFT")
+        btn.extras = {}
         btn:SetScript("OnClick", function(self) CP.Window.Pick(self.card.key) end)
     end
     btn.card = card
@@ -2664,37 +2793,8 @@ local function initCard(btn, card)
     btn.step:SetTextColor(unpack(card.stepColor or S.color.text))
     btn.need:SetText(card.need or "")
     btn.need:SetTextColor(unpack(card.needColor or S.color.muted))
-    -- The impromptu line and its button, on the card's craft rules: Craft with this profession's
-    -- window open, else Open. The card's own buttons stand above it.
-    local lift = card.impLine and IMPROMPTU_H or 0
-    btn.impLine:SetShown(card.impLine ~= nil)
-    btn.impBtn:SetShown(card.impLine ~= nil)
-    if card.impLine then
-        btn.impLine:SetText(card.impLine)
-        local ib = btn.impBtn
-        local now = card.impItem and card.impItem.now or card.impCount
-        ib.spell, ib.count, ib.learnTo, ib.enchantRow, ib.usePattern = card.impSpell, now, nil, nil, nil
-        if card.open and CP.Window.OpenID() == card.key then
-            local short = now <= 0 and card.impItem and CP.GuideTab.MissingText(buyRows(card.impItem), 1) or nil
-            ib.openTo, ib.tip = nil, short
-            ib.label:SetText("Craft")
-            S.SetEnabled(ib, not CP.Crafting.Busy() and now > 0)
-        else
-            local why = CP.Window.OpenBlocked()
-            ib.openTo, ib.tip = card.key, why
-            ib.label:SetText("Open")
-            S.SetEnabled(ib, why == nil)
-        end
-        fitCard(ib)
-        -- Room for the line: the card's width less its edges and the button. The name gives way first.
-        local room = (btn:GetWidth() or 0) - 8 - 6 - (ib:GetWidth() or 0) - 8
-        if card.impItem and room > 0 then
-            btn.impLine:SetText(CP.Impromptu.Info(card.impItem, true, function(text)
-                btn.impLine:SetText(text)
-                return btn.impLine:GetStringWidth() <= room
-            end))
-        end
-    end
+    -- The extras' lines stand at the card's foot; the card's own buttons stand above them.
+    local lift = cardExtras(btn, card.extras)
     -- Craft only while this profession's window is open: the game crafts from it. Then
     -- the card has the step card's three buttons, on by the same rules. Shut, or on
     -- another profession, one button reads Open. A step not learned yet reads Learn
@@ -2809,7 +2909,7 @@ local function buildAll(c)
 end
 
 local CARD_FIELDS = { "key", "name", "skill", "step", "need", "needColor", "spell", "learned", "unread", "open", "ready", "learn", "gateLabel",
-                      "crafts", "craftable", "reagentKey", "owned", "inBags", "height", "impLine", "impSpell", "impCount", "impItem" }
+                      "crafts", "craftable", "reagentKey", "owned", "inBags", "height", "extraKey" }
 
 local function sameCards(a, b)
     if not a or #a ~= #b then return false end
@@ -2861,8 +2961,8 @@ local function refresh()
     refreshOne()
 end
 
--- The body height the folded window needs. One mode: the header, the impromptu area, then the details box
--- (or the empty line). All mode: the cards.
+-- The body height the folded window needs. One mode: the header, then the details box (or the empty
+-- line). All mode: the cards.
 local EMPTY_H = 24
 
 function CP.GuideTab.FoldedHeight()
@@ -2871,12 +2971,11 @@ function CP.GuideTab.FoldedHeight()
         for _, card in ipairs(ui.cardList or {}) do h = h + allCardHeight(card) end
         return h > 0 and h or EMPTY_H
     end
-    local area = ui.impromptu and ui.impromptu:IsShown() and ui.impromptu:GetHeight() + LIST_GAP or 0
-    return -LIST_TOP + (ui.headerExtra or 0) + area + (ui.details and ui.details:IsShown() and cardHeight() or EMPTY_H)
+    return -LIST_TOP + (ui.headerExtra or 0) + (ui.details and ui.details:IsShown() and cardHeight() or EMPTY_H)
 end
 
 -- The steps the One view lists: the "Steps shown" setting. A step is a main row and the
--- "or" rows under it.
+-- "or" rows and extras under it.
 function CP.GuideTab.Steps()
     local v = CP.db and CP.db.guideSteps
     return CP.Settings.Bound("guideSteps", type(v) == "number" and v or CP.DEFAULTS.guideSteps)
@@ -2893,6 +2992,8 @@ local function stepsHeight(n)
         end
         h = h + CP.GuideTab.RowHeight(row)
     end
+    -- The extras stand under the current step, the first one shown.
+    if steps > 0 then h = h + (ui.extraCount or 0) * ROW_H end
     return h, steps
 end
 
@@ -2909,13 +3010,12 @@ function CP.GuideTab.GripHeight(n)
     return h + (n - steps) * CP.GuideTab.RowHeight()
 end
 
--- The body height the unfolded Guide view needs. One mode: the header, the step list,
--- the impromptu area, then the details box. All mode: the cards.
+-- The body height the unfolded Guide view needs. One mode: the header, the step list, then the
+-- details box. All mode: the cards.
 function CP.GuideTab.OpenHeight()
     if CP.Window.Mode() == "all" then return CP.GuideTab.FoldedHeight() end
     local list = CP.GuideTab.ListHeight()
-    local area = ui.impromptu and ui.impromptu:IsShown() and ui.impromptu:GetHeight() + LIST_GAP or 0
-    return -LIST_TOP + (ui.headerExtra or 0) + list + LIST_GAP + area + (ui.details and ui.details:IsShown() and cardHeight() or 0)
+    return -LIST_TOP + (ui.headerExtra or 0) + list + LIST_GAP + (ui.details and ui.details:IsShown() and cardHeight() or 0)
 end
 
 CP.Panel:AddTab("guide", "Guide", build, refresh)
