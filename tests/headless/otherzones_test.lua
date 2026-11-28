@@ -78,6 +78,15 @@ end
 local function update()
     CP.GatherList.RouteOnly()
     T.advance(5)
+
+    -- A guide warm job a scene starts finishes later and redraws the pins once it does, so the
+    -- tests below wait for it, the solves and the draw queue to end.
+    local frames = 0
+    repeat
+        T.advance(0.05, 0.05)
+        frames = frames + 1
+    until not (CP.GatherGuide.Warming() or RM.Solving() or RM.Passing()) or frames > 8000
+    T.advance(2)
 end
 
 T.test("the continent's zones are its outdoor zones with gathering data", function()
