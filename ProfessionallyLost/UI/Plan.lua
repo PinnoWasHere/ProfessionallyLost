@@ -1200,7 +1200,7 @@ end
 -- vendor goods, so the held counts the solve reads (Plan.HeldKey) never move. Held stock is already
 -- gathered, so a supplement costs only its vendor goods, as prep in the bags costs the solve nothing.
 Plan.SUPPLEMENT_MAX = 2       -- offers under the current step, most points first
-Plan.SUPPLEMENT_HARD = 10     -- loots per unit the step's hardest material takes at least (a low drop chance)
+Plan.SUPPLEMENT_HARD = 5      -- loots per unit the step's hardest material takes at least: a drop chance of 20% or less (owner)
 
 -- Loots one unit of `item` takes (Pricing.GetCollect), through the guide's prep makers to their
 -- hardest material. Vendor goods take almost none.
