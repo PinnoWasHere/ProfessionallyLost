@@ -134,6 +134,7 @@ local function solverOpts(guide)
     end
     return { rareFromStock = CP.db.collect, fees = not CP.db.collect, fillGaps = CP.db.collect,
              credit = needs and CP.Shared.CreditFor(key, CP.db.collect, skills, needs) or nil,
+             creditTake = CP.Shared.CreditTake,
              deNeeds = needs, deShapedBy = by,
              lastResort = fish and function(_, r) return fish(r) end or nil,
              locked = Plan.Locked }

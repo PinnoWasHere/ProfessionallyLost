@@ -702,6 +702,8 @@ local function solve(guide, skill, learned, priceFn, allow, prefer, held, opts, 
     -- earlier pick made them, so a bolt and the cloak that uses it don't trade points one by one.
     -- One bill, cleared for each point's cost: this runs per skill point per recipe.
     local bill = newBill()
+    -- Dust the picks so far make (`opts.creditTake` adds to it), so a credit stops once the need is met.
+    local spent = credit and opts.creditTake and {} or nil
     local function pointCost(r, p, s)
         billClear(bill)
         for _, pair in ipairs(r.reagents) do
@@ -718,7 +720,7 @@ local function solve(guide, skill, learned, priceFn, allow, prefer, held, opts, 
         end
         local total = billSum(bill)
         -- What the output saves another guide, per craft, spread over the expected point.
-        if credit then return credit(nil, r, total * p) / p end
+        if credit then return credit(nil, r, total * p, spent) / p end
         return total
     end
 
@@ -818,6 +820,7 @@ local function solve(guide, skill, learned, priceFn, allow, prefer, held, opts, 
         end
         if best then
             local r = guide.recipes[best]
+            if spent then opts.creditTake(spent, r, 1 / bestP) end
             for _, pair in ipairs(r.reagents) do
                 local item, use = pair[1], pair[2] / bestP
                 if prep[item] then

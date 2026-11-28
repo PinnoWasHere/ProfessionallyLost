@@ -101,15 +101,15 @@ function Shared.Disenchants(guide)
     return v
 end
 
--- Worth of disenchanting one craft of `recipe` for the Enchanting guide: materials it
--- still needs at steps its disenchant skill reaches, at `value(item, enchantingGuideItem)`.
--- Zero without Enchanting.
-function Shared.DECredit(recipe, value, needs, steps)
+-- What disenchanting one craft of `recipe` gives Enchanting: { { item, count, want, worth } }, one per
+-- material it still needs at steps its disenchant skill reaches (`want` is the need at those steps),
+-- at `worth` each, `value(item, enchantingGuideItem)`. Empty without Enchanting.
+function Shared.DETerms(recipe, value, needs, steps)
+    local out = {}
     local guide = CP.Guides and CP.Guides[Shared.ENCHANTING]
-    if not guide or not needs then return 0 end
+    if not guide or not needs then return out end
     local group = recipe.makes and CP.DisenchantData and CP.DisenchantData.items[recipe.makes]
     local skill = group and CP.Disenchant.Skill(nil, nil, group) or 0
-    local total = 0
     for _, y in ipairs(Shared.DEYield(recipe)) do
         -- What Enchanting's steps still need of this dust: those that end above `skill` when
         -- `steps` ({ [item] = { { to, need } } }) are known, else the flat needs.
@@ -121,8 +121,20 @@ function Shared.DECredit(recipe, value, needs, steps)
             end
         end
         if want > 0 then
-            total = total + y.count * (value(y.item, guide.items and guide.items[y.item]) or 0)
+            out[#out + 1] = { item = y.item, count = y.count, want = want,
+                              worth = value(y.item, guide.items and guide.items[y.item]) or 0 }
         end
+    end
+    return out
+end
+
+-- Worth of disenchanting one craft of `recipe` for the Enchanting guide, at `value(item,
+-- enchantingGuideItem)`. `spent` ({ [item] = count }), when given, is the dust earlier crafts of
+-- the plan already make, and a material whose need that covers adds nothing. Zero without Enchanting.
+function Shared.DECredit(recipe, value, needs, steps, spent)
+    local total = 0
+    for _, t in ipairs(Shared.DETerms(recipe, value, needs, steps)) do
+        if t.want - (spent and spent[t.item] or 0) > 0 then total = total + t.count * t.worth end
     end
     return total
 end
@@ -220,15 +232,28 @@ function Shared.CreditFor(guideKey, collect, skills, needs, steps)
             end
             return p or nil
         end
-    local credits = {}
-    return function(_, recipe, cost)
-        local credit = credits[recipe]
-        if not credit then
-            credit = Shared.DECredit(recipe, value, needs, steps)
-            credits[recipe] = credit
+    local terms = {}
+    -- credit(id, recipe, cost, spent): `spent` is the solve's running dust tally (Shared.CreditTake).
+    -- With it, dust that earlier crafts already cover earns nothing.
+    return function(_, recipe, cost, spent)
+        local t = terms[recipe]
+        if not t then
+            t = Shared.DETerms(recipe, value, needs, steps)
+            terms[recipe] = t
+        end
+        local credit = 0
+        for _, term in ipairs(t) do
+            if term.want - (spent and spent[term.item] or 0) > 0 then credit = credit + term.count * term.worth end
         end
         if credit <= 0 then return cost end
         return math.max(cost * MIN_SHARE, cost - credit)
+    end
+end
+
+-- Adds the dust `crafts` crafts of `recipe` make to `spent`, the tally CreditFor's function reads.
+function Shared.CreditTake(spent, recipe, crafts)
+    for _, y in ipairs(Shared.DEYield(recipe)) do
+        spent[y.item] = (spent[y.item] or 0) + y.count * crafts
     end
 end
 

@@ -206,7 +206,7 @@ end)
 
 -- Work inside one solve ---------------------------------------------------------------
 
--- Counts calls inside each Solver.Plan call: Disenchant.Yield by group, Shared.DECredit
+-- Counts calls inside each Solver.Plan call: Disenchant.Yield by group, Shared.DETerms
 -- by recipe, Sourcing.PlayerSkills, Scan.RealmKey, and the items each price function asked.
 local function inside()
     local n = { solves = {} }
@@ -227,8 +227,8 @@ local function inside()
         end
         return yield(group)
     end)
-    local credit = CP.Shared.DECredit
-    World.set(CP.Shared, "DECredit", function(recipe, ...)
+    local credit = CP.Shared.DETerms
+    World.set(CP.Shared, "DETerms", function(recipe, ...)
         if cur then
             cur.credits[recipe] = (cur.credits[recipe] or 0) + 1
             cur.maxCredit = math.max(cur.maxCredit, cur.credits[recipe])
@@ -290,7 +290,7 @@ for _, collect in ipairs({ true, false }) do
             local w = worst(n)
             T.ok(#n.solves > 0, "solves ran")
             if line == TAILOR then T.ok(w.credits > 0, "Tailoring's greens are credited") end
-            local seen = ("%d solves; per solve at most %d Disenchant.Yield of one group, %d DECredit of one "
+            local seen = ("%d solves; per solve at most %d Disenchant.Yield of one group, %d DETerms of one "
                 .. "recipe, %d PlayerSkills, %d RealmKey over the items priced"):format(#n.solves, w.yield, w.credit,
                 w.skills, w.realmOver)
             T.ok(w.yield <= 1 and w.credit <= 1 and w.skills <= 1 and w.realmOver <= 0, seen)
@@ -338,13 +338,15 @@ local SCENES = {
       -- was read as, so the woolen shoulders cost more than the silk bolts. The silk shirts disenchant
       -- for Enchanting's credit (STABLE-01). The "or" row is Crimson Silk Vest
       -- (8791) because Long Silken Cloak's Mana Potion is limited stock (FDBSTOCK-01).
-      want = "100-120:3839:40:416;120-134:8760:15:79.125;134-140:8762:8:62.800000000000004;140-175:8786:41:323.90000000000003|8764:47:8791+8799;175-187:8799:14:287.17500000000007;187-205:12053:20:521.25;205-215:18401:17:136;215-240:18402:31:186.77500000000001;240-255:18409:21:208.42500000000001|18402:100:;255-260:18419:9:664.08749999999998;260-265:18423:9:497.70000000000005;265-295:18450:42:5984.9999999999991;295-300:18457:5:2891" },
+      -- The credit stops once the dust is covered (DUSTCAP): Azure Silk Cloak ends at 151 (11 crafts, not 41)
+      -- and Crimson Silk Vest, Pantaloons, Gloves and a Headband take 151-205.
+      want = "100-120:3839:40:416;120-134:8760:15:79.125;134-140:8762:8:62.800000000000004;140-151:8786:11:86.900000000000006|8764:11:;151-173:8791:23:471.78750000000014;173-187:8799:16:328.2000000000001;187-201:12053:15:390.9375;201-205:12072:4:375.35000000000002;205-215:18401:17:136;215-240:18402:31:186.77500000000001;240-255:18409:21:208.42500000000001|18402:100:;255-260:18419:9:664.08749999999998;260-265:18423:9:497.70000000000005;265-295:18450:42:5984.9999999999991;295-300:18457:5:2891" },
     { name = "Tailoring 100 with Enchanting, buy", line = TAILOR, profs = { [ENCHANTING] = 60, [TAILOR] = 100 }, collect = false, first = ENCHANTING,
       want = "100-127:3848:33:46200;127-140:3852:19:43700;140-150:3865:17:85000;150-172:8786:25:187500|8489:30:8764+8791;172-180:8799:8:85600;180-190:12061:12:96000;190-194:12048:6:69000;194-205:12053:13:182000;205-215:18401:17:136000;215-218:12072:5:95000;218-238:18402:24:696000;238-260:18417:28:1260000|18402:104:;260-295:18450:47:3431188;295-300:18457:5:861000" },
     { name = "Tailoring 100 with Enchanting, buy at Mogul prices", line = TAILOR, profs = { [ENCHANTING] = 60, [TAILOR] = 100 }, collect = false, first = ENCHANTING,
       prices = { [10940] = 300, [10938] = 900, [10939] = 2500, [10998] = 1800, [11082] = 3000, [11083] = 600, [2589] = 20, [2996] = 150 },
       -- Double-stitched Woolen Shoulders (3848) as above (STABLE-01).
-      want = "100-127:3848:33:11550;127-140:3852:19:30875;140-150:3865:17:85000;150-175:8786:31:183675|8764:37:8791+8799;175-180:8799:5:53500;180-190:12061:12:96000;190-194:12048:6:69000;194-205:12053:13:182000;205-215:18401:17:136000;215-218:12072:5:95000;218-238:18402:24:696000;238-260:18417:28:1260000|18402:104:;260-295:18450:47:3431188;295-300:18457:5:861000" },
+      want = "100-126:3848:31:10850;126-140:3852:20:32500;140-150:3865:17:85000;150-172:8786:25:148125|8764:30:8791;172-180:8799:8:85600;180-190:12061:12:96000;190-194:12048:6:69000;194-205:12053:13:182000;205-215:18401:17:136000;215-218:12072:5:95000;218-238:18402:24:696000;238-260:18417:28:1260000|18402:104:;260-295:18450:47:3431188;295-300:18457:5:861000" },
 }
 
 for _, sc in ipairs(SCENES) do
