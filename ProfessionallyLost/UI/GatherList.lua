@@ -1149,9 +1149,10 @@ local function setLine(r, line)
     r.badge:SetText("")
     -- A pooled row may still wear a pattern's green shine from its last use.
     S.OwnedRow(r, false)
-    -- A new patterns header shines in the accent through Daylight UI's glow, else its fill
-    -- breathes through Style.Pulse (API.Fade).
-    if line.pulse and S.GlowReady() then
+    -- A header with new patterns shines in the accent through Daylight UI's glow, beside the
+    -- red count too, until the player opens it. Without the glow its fill breathes through
+    -- Style.Pulse (API.Fade) for the announcement only.
+    if (line.pulse or line.badge) and S.GlowReady() then
         S.Pulse(r.pulse, false)
         r.pulse:Hide()
         S.Glow(r, true, "shine")

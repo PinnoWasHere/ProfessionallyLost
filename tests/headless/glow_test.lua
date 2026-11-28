@@ -130,7 +130,7 @@ T.test("a learnable pattern still breathes without Daylight's glow", function()
     T.ok(not r.profLostGlow)
 end)
 
-T.test("the new patterns header shines in the accent for the window, then stops; a reused row stops too", function()
+T.test("the new patterns header shines while patterns are new, beside the red count too; it stops once seen", function()
     scene(80, 175)
     local calls = daylight(9, true)
     local now = 1000
@@ -147,7 +147,13 @@ T.test("the new patterns header shines in the accent for the window, then stops;
     now = now + 21
     r = drawn("section")
     T.ok(not r.line.pulse)
-    T.eq(calls[#calls].on, false, "the glow ends with the window")
+    T.eq(r.line.badge, "1", "the red count shows")
+    T.eq(calls[#calls].frame, r)
+    T.eq(calls[#calls].on, true, "the glow goes on beside the count")
+    GL.unseen = 0
+    r = drawn("section")
+    T.ok(not r.line.badge)
+    T.eq(calls[#calls].on, false, "seen: the glow stops")
 end)
 
 T.test("the new patterns header pulses its fill without Daylight's glow", function()
