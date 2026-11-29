@@ -368,25 +368,58 @@ local function headRoom()
     return GL.width - i.left - i.right - GL.headRoom - GL.HEAD_ICONS
 end
 
-T.test("the header names the picked zone; its note says where the player is, then back", function()
+T.test("the header names the picked zone; its note says where the player is, with no back control", function()
     scene()
     World.set(GL, "Measure", function(text) return #plain(text) * 7 end)
     GL.Refresh()
     T.eq(GL.head.title:GetText(), "Durotar")
-    T.ok(not GL.head.back:IsShown(), "no back while the panel follows the player")
+    T.eq(GL.head.back, nil, "no back control")
+    T.eq(GL.head.backText, nil, "no back text")
     GL.SetZone(BARRENS)
     T.eq(GL.head.title:GetText(), "The Barrens", "the picked zone's name")
-    T.eq(GL.head.status:GetText(), "You're in Durotar · ", "where the player is")
-    T.eq(GL.head.backText:GetText(), GL.BACK)
-    T.ok(GL.head.back:IsShown(), "back is a control")
-    T.eq(GL.head.back:GetWidth(), GL.Measure(GL.BACK, "small", true), "its click covers the word")
+    T.eq(GL.head.status:GetText(), "You're in Durotar", "where the player is")
+    T.ok(not GL.head.status:GetText():find("back"), "no back in the note")
     T.eq(GL.PICKED_NOTE, nil, "no Planning ahead")
     T.eq(GL.head.zone:GetWidth(), math.min(headRoom(), GL.Measure("The Barrens", "head", true)),
         "the click covers the name")
-    GL.head.back:GetScript("OnClick")(GL.head.back, "LeftButton")
-    T.eq(CP.charDB.gatherZone, nil, "back follows the player again")
+end)
+
+T.test("a right click on the zone name returns to the player's own zone; at home it does nothing", function()
+    scene()
+    GL.Refresh()
+    local b = GL.head.zone
+    local menus = 0
+    World.set(GL, "ZoneMenu", function() menus = menus + 1 end)
+    b:GetScript("OnClick")(b, "RightButton")
+    T.eq(CP.charDB.gatherZone, nil, "at home: still following the player")
     T.eq(GL.zone, DUROTAR)
-    T.ok(not GL.head.back:IsShown())
+    T.eq(menus, 0, "no menu from the right click")
+    GL.SetZone(BARRENS)
+    T.eq(GL.zone, BARRENS)
+    b:GetScript("OnClick")(b, "LeftButton")
+    T.eq(menus, 1, "a left click still opens the zone menu")
+    T.eq(GL.zone, BARRENS, "and leaves the zone alone")
+    b:GetScript("OnClick")(b, "RightButton")
+    T.eq(CP.charDB.gatherZone, nil, "right click follows the player again")
+    T.eq(GL.zone, DUROTAR)
+    T.eq(GL.head.title:GetText(), "Durotar")
+end)
+
+T.test("the zone tooltip names the right click only while viewing another zone", function()
+    scene()
+    GL.Refresh()
+    local lines = {}
+    World.set(GameTooltip, "SetOwner", function() end)
+    World.set(GameTooltip, "SetText", function(_, t) lines[#lines + 1] = t end)
+    World.set(GameTooltip, "AddLine", function(_, t) lines[#lines + 1] = t end)
+    World.set(GameTooltip, "Show", function() end)
+    GL.ZoneTip(GL.head.zone)
+    T.eq(lines, GL.ZONE_TIP, "at home: the plain tip")
+    GL.SetZone(BARRENS)
+    lines = {}
+    GL.ZoneTip(GL.head.zone)
+    T.eq(#lines, 3)
+    T.eq(lines[3], "Right-click: back to Durotar")
 end)
 
 T.test("the zone name says on hover that a click plans another zone; a long name keeps its click on the name", function()
@@ -407,7 +440,7 @@ T.test("the zone name says on hover that a click plans another zone; a long name
     T.eq(b:GetWidth(), headRoom(), "never wider than the header's room")
 end)
 
-T.test("the note fits the header for every zone the player can stand in, and keeps back", function()
+T.test("the note fits the header for every zone the player can stand in", function()
     scene()
     -- The stub's fixed-size header fonts measure 0; this reads 7 px a letter, wider than the real ones.
     World.set(GL, "Measure", function(text) return #plain(text) * 7 end)
@@ -419,9 +452,8 @@ T.test("the note fits the header for every zone the player can stand in, and kee
         if info then
             GL.hereName = info.name
             GL.FitNote()
-            local text = GL.head.status:GetText() .. GL.head.backText:GetText()
+            local text = GL.head.status:GetText()
             T.ok(GL.Measure(text, "small", true) <= room, ("%q fits %d px"):format(text, room))
-            T.ok(text:find(GL.BACK .. "$"), "the note ends in back: " .. text)
             if text:find(info.name, 1, true) then kept = kept + 1 end
         end
     end
@@ -429,7 +461,7 @@ T.test("the note fits the header for every zone the player can stand in, and kee
     GL.hereName = string.rep("W", 60)
     GL.FitNote()
     local text = GL.head.status:GetText()
-    T.ok(text:find("^You're in W+%.%.%. · $"), "a long name is cut short: " .. text)
+    T.ok(text:find("^You're in W+%.%.%.$"), "a long name is cut short: " .. text)
 end)
 
 -- 5. The route ------------------------------------------------------------------------

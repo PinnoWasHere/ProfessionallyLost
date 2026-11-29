@@ -101,37 +101,37 @@ head.status:SetPoint("TOPLEFT", head, "TOPLEFT", 0, -H.line2Top)
 head.status:SetPoint("TOPRIGHT", head.filter, "LEFT", -6, H.mid - H.line2Top)
 GatherList.head = head
 
--- The zone's name is a control: Daylight UI's tab ink on it (Style.TextSwitch), a click opens
--- the zone menu (GatherList.ZoneMenu). It covers the name's own width (GatherList.FitTitle).
+-- The zone's name is a control: Daylight UI's tab ink on it (Style.TextSwitch). A left click
+-- opens the zone menu (GatherList.ZoneMenu). While a picked zone is listed, a right click
+-- follows the player again (GatherList.SetZone). It covers the name's own width
+-- (GatherList.FitTitle).
 GatherList.ZONE_TIP = { "Plan another zone", "See what you can gather there before you go." }
+GatherList.BACK_LINE = "Right-click: back to %s"
+GatherList.BACK_HERE = "your zone"
 local function zoneTip(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
     GameTooltip:SetText(GatherList.ZONE_TIP[1], 1, 1, 1)
     GameTooltip:AddLine(GatherList.ZONE_TIP[2], 0.8, 0.8, 0.8, true)
+    if GatherList.away then
+        GameTooltip:AddLine(GatherList.BACK_LINE:format(GatherList.hereName or GatherList.BACK_HERE), 0.8, 0.8, 0.8, true)
+    end
     GameTooltip:Show()
 end
 GatherList.ZoneTip = zoneTip
-head.zone = S.TextSwitch(head, head.title, function(self) GatherList.ZoneMenu(self) end, zoneTip)
+local function zoneClick(self, button)
+    if button == "RightButton" then
+        if GatherList.away then GatherList.SetZone(nil) end
+        return
+    end
+    GatherList.ZoneMenu(self)
+end
+head.zone = S.TextSwitch(head, head.title, zoneClick, zoneTip)
+head.zone:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 head.zone:ClearAllPoints()
 head.zone:SetPoint("TOPLEFT", head.title, "TOPLEFT")
 head.zone:SetPoint("BOTTOMLEFT", head.title, "BOTTOMLEFT")
 head.zone:SetWidth(1)
 head.zone:Show()
-
--- While a picked zone is listed, the note ends in "back": a click follows the player again
--- (GatherList.SetZone). It is its own text after the note's, so only the word takes the ink.
-GatherList.BACK = "back"
-GatherList.BACK_TIP = { "Back to where you are", "The panel lists your own zone again." }
-local function backTip(self)
-    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-    GameTooltip:SetText(GatherList.BACK_TIP[1], 1, 1, 1)
-    GameTooltip:AddLine(GatherList.BACK_TIP[2], 0.8, 0.8, 0.8, true)
-    GameTooltip:Show()
-end
-GatherList.BackTip = backTip
-head.backText = S.HeaderText(head, 2, S.color.muted)
-head.backText:SetPoint("TOPLEFT", head.status, "TOPLEFT")
-head.back = S.TextSwitch(head, head.backText, function() GatherList.SetZone(nil) end, backTip)
 
 -- Room kept clear at the header's right end, for the detached panel's close button.
 GatherList.headRoom = 0
@@ -173,7 +173,7 @@ GatherList.place, GatherList.inside = nil, false
 
 -- A picked zone (CP.charDB.gatherZone) is the player's plan for a zone they are heading to.
 -- The panel lists it in place of the player's zone, and the header's note names where the
--- player is, then "back". Refresh sets `away` (true while it lists a picked zone), `here`
+-- player is. Refresh sets `away` (true while it lists a picked zone), `here`
 -- (the player's own zone) and `hereName` (that zone's name, for the note).
 GatherList.YOU_IN = "You're in %s"
 GatherList.away, GatherList.here, GatherList.hereName = false, nil, nil
@@ -236,23 +236,22 @@ end
 -- the spot count, the place alone, then the route part alone. The place outranks the
 -- route, because without it the zone name above reads wrong. A profession preview's
 -- marker (UI/Preview.lua) leads each text in the warning ink and outranks them all.
--- A picked zone's note is "You're in <zone> · back", the zone's name cut shorter while it
--- doesn't fit, then "back" alone. Each of its texts ends in BACK.
+-- A picked zone's note is "You're in <zone>", the zone's name cut shorter while it
+-- doesn't fit, then nothing.
 GatherList.NAME_MIN = 4   -- letters a cut zone name keeps at least
 
 function GatherList.NoteTexts()
     local parts, out = routeParts(), {}
     local place = GatherList.place
-    local tail = " · " .. GatherList.BACK
     if GatherList.away then
         local name = GatherList.hereName
         if name then
-            out[#out + 1] = GatherList.YOU_IN:format(name) .. tail
+            out[#out + 1] = GatherList.YOU_IN:format(name)
             for n = #name - 1, GatherList.NAME_MIN, -1 do
-                out[#out + 1] = GatherList.YOU_IN:format(name:sub(1, n) .. "...") .. tail
+                out[#out + 1] = GatherList.YOU_IN:format(name:sub(1, n) .. "...")
             end
         end
-        out[#out + 1] = GatherList.BACK
+        out[#out + 1] = ""
     else
         if place then
             for _, r in ipairs(parts) do out[#out + 1] = ("in %s · %s"):format(place, r) end
@@ -264,7 +263,7 @@ function GatherList.NoteTexts()
     if not marker then return out end
     local lead = S.Hex(S.color.warn) .. marker .. "|r"
     for i, text in ipairs(out) do out[i] = lead .. " · " .. text end
-    out[#out + 1] = GatherList.away and lead .. tail or lead
+    out[#out + 1] = lead
     return out
 end
 
@@ -276,28 +275,14 @@ local function headWidth()
 end
 
 -- The note line: the widest of NoteTexts that fits on one line, never cut short. Both
--- lines keep their header sizes through Daylight UI's font repaints. A picked zone's "back"
--- is its own text and click, right after the rest of the note.
+-- lines keep their header sizes through Daylight UI's font repaints.
 local function setNote(text)
-    if not GatherList.away then
-        head.status:SetText(text)
-        head.back:Hide()
-        return
-    end
-    local lead = text:sub(1, #text - #GatherList.BACK)
-    head.status:SetText(lead)
-    head.backText:SetText(GatherList.BACK)
-    local x = lead ~= "" and GatherList.Measure(lead, "small", true) or 0
-    head.backText:ClearAllPoints()
-    head.backText:SetPoint("TOPLEFT", head.status, "TOPLEFT", x, 0)
-    head.back:SetWidth(math.max(1, GatherList.Measure(GatherList.BACK, "small", true)))
-    head.back:Show()
+    head.status:SetText(text)
 end
 
 function GatherList.FitNote()
     S.Pin(head.title)
     S.Pin(head.status)
-    S.Pin(head.backText)
     local texts = GatherList.NoteTexts()
     local room = headWidth()
     for _, text in ipairs(texts) do

@@ -153,7 +153,7 @@ T.test("the first open of the guide window runs the tour once, key proflost, 8 s
     open()
     T.eq(E.runs, 1)
     T.eq(E.opts.key, "proflost")
-    T.eq(#E.list, 8)
+    T.eq(#E.list, 9)
     T.eq(E.opts.through, true, "the mouse reaches the window")
     T.ok(E.opts.skipped:find("[Take the tour]", 1, true), E.opts.skipped)
     T.ok(Tour.Running())
@@ -203,12 +203,13 @@ end)
 
 -- R-03: the 9 cards ----------------------------------------------------------------------------
 
-T.test("the 9 cards, in order, each lighting its part", function()
+T.test("the 9 cards (10 with an extra on screen), in order, each lighting its part", function()
     local E = scene()
     open()
     local ids = {}
     for i, step in ipairs(E.list) do ids[i] = step.id end
-    T.eq(ids, { "welcome", "profession", "steps", "details", "shop", "gather", "mode", "settings" })
+    T.eq(ids, { "welcome", "profession", "steps", "details", "shop", "gather", "zone", "mode", "settings" })
+    for _, step in ipairs(E.list) do T.ok(not tostring(step.title):find("Skill Ups"), step.id .. " is no Skill Ups card") end
     for _, step in ipairs(E.list) do
         T.eq(step.title, Tour.WORDS[step.id].title, step.id)
         T.ok(type(step.text) == "string" or type(step.text) == "function", step.id .. " text")
@@ -245,6 +246,11 @@ T.test("the 9 cards, in order, each lighting its part", function()
     T.eq(E.Step().part(), GP.sheet, "the gathering panel")
 
     nextCard(E)
+    T.eq(E.Step().id, "zone")
+    T.eq(E.Step().part(), CP.GatherList.head.zone, "the zone name")
+    T.ok(E.Step().text():find("Right-click it to go back to your own zone", 1, true))
+
+    nextCard(E)
     T.eq(E.Step().part(), CP.GatherList.head.filter, "the Farm and Follow the guide menu")
     T.ok(E.Step().text():find("[Farm]", 1, true))
 
@@ -263,6 +269,7 @@ T.test("each card lights the one phrase a player must not miss", function()
         details = "[what you still need]",
         shop = "[Everything the guide needs you to buy]",
         gather = "[a route on the map]",
+        zone = "[Right-click it to go back to your own zone]",
         mode = "[for gold]",
         settings = "[Right-click the title for the settings]",
     }
@@ -299,11 +306,65 @@ T.test("with no profession, no gathering skill and no Shop tab, those cards sit 
         T.ok(step.text == nil or type(step.text) == "string" or #step.text() > 0, step.id .. " keeps its text")
     end
     T.eq(missing, { "steps", "details", "shop", "gather", "mode" })
+    for _, step in ipairs(E.list) do T.ok(step.id ~= "zone" and step.id ~= "extras", "no " .. step.id .. " card here") end
     T.ok(not GP.Showing(), "no gathering panel opened without a gathering skill")
     T.eq((Tour.WORDS.gather.none:gsub(Tour.WORDS.gather.noneKey, "[" .. Tour.WORDS.gather.noneKey .. "]")), E.list[6].text(), "the gathering card says what the window needs")
     T.ok(E.list[5].text():find("[Gather it yourself]", 1, true), "the Shop card says where Shop comes from")
     E.Next()
     T.eq(seen(), true, "the tour reaches its end")
+end)
+
+-- The extras card ------------------------------------------------------------------------------
+
+local HEAVY = 4234
+local PER_DUSKY = 16
+
+local function known(skill)
+    local out = {}
+    for id, r in pairs(CP.Guides[LW].recipes) do
+        if (r.src == "trainer" or r.src == "auto") and (r.learn or 1) <= skill then out[#out + 1] = id end
+    end
+    return out
+end
+
+-- Leatherworking 160 with `crafts` of spare Heavy Leather (the extras of supplement_rows_test),
+-- the guide window open and the tour waiting for its start delay.
+local function extrasScene(crafts)
+    local E = scene({ professions = { [LW] = { rank = 160, max = 225, known = known(160) }, [MINING] = 30 } })
+    CraftWorld.Open(LW)
+    T.advance(0.1)
+    W.Open()
+    T.advance(0.1)
+    P.tabs.guide.button:GetScript("OnClick")()
+    T.advance(0.1)
+    CraftWorld.SetBag(HEAVY, (CP.Impromptu.Needs()[HEAVY] or 0) + crafts * PER_DUSKY)
+    T.advance(0.1)
+    P:Refresh()
+    T.ok(not Tour.Running(), "the tour has not started yet")
+    T.advance(Tour.DELAY)
+    return E
+end
+
+T.test("an extra on screen adds the Extras card after the step list", function()
+    local E = extrasScene(3)
+    local ids = {}
+    for i, step in ipairs(E.list) do ids[i] = step.id end
+    T.eq(ids, { "welcome", "profession", "steps", "extras", "details", "shop", "gather", "zone", "mode", "settings" })
+    for _ = 1, 3 do nextCard(E) end
+    T.eq(E.Step().id, "extras")
+    T.eq(P.current, "guide")
+    T.ok(CP.GuideTab.ui.extraCount > 0, "an extra is on screen")
+    T.ok(E.Step().part() ~= nil, "it lights the step list at least")
+    T.ok(E.Step().text():find("[Crafting one counts toward the step]", 1, true), E.Step().text())
+    T.ok(E.Step().text():find("cheaper than the step", 1, true))
+end)
+
+T.test("a step list with no extra skips the Extras card", function()
+    local E = extrasScene(0)
+    T.eq(CP.GuideTab.ui.extraCount or 0, 0, "no spare stock, no extras")
+    local ids = {}
+    for i, step in ipairs(E.list) do ids[i] = step.id end
+    T.eq(ids, { "welcome", "profession", "steps", "details", "shop", "gather", "zone", "mode", "settings" })
 end)
 
 -- R-05: ends without saving ------------------------------------------------------------------

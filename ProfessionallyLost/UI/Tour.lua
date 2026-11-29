@@ -1,7 +1,7 @@
 local _, CP = ...
 if CP.stopped then return end
 
--- The first-run tour: eight cards over the guide window on Daylight UI's own tour card
+-- The first-run tour: nine cards (ten while an extra shows) over the guide window on Daylight UI's own tour card
 -- (DaylightUI.Tour), so the dim, the light, the card, Back, Next and Skip tour are
 -- Daylight UI's. The mouse reaches the window the whole time.
 --
@@ -68,6 +68,9 @@ Tour.WORDS = {
     steps = { title = "The steps",
         text = "What to craft from your skill up to the cap, in order. Click a step to see it in full below.",
         key = "Click a step to see it in full below" },
+    extras = { title = "Extras",
+        text = "Extras use what you hold, cheaper than the step. Crafting one counts toward the step.",
+        key = "Crafting one counts toward the step" },
     details = { title = "The step card",
         text = "The picked step: its materials, what you have and what you still need, and the button to craft it or open the profession.",
         key = "what you still need" },
@@ -80,6 +83,9 @@ Tour.WORDS = {
         key = "a route on the map",
         none = "Once you have a gathering profession, this window lists what to gather in your zone and draws a route.",
         noneKey = "what to gather in your zone" },
+    zone = { title = "The zone name",
+        text = "Click the zone name to plan another zone. Right-click it to go back to your own zone.",
+        key = "Right-click it to go back to your own zone" },
     mode = { title = "Follow the guide or Farm",
         text = "This menu switches the route. %s gathers what your guides need; %s gathers what you pick, for gold.",
         key = "for gold" },
@@ -165,6 +171,19 @@ end
 
 local function guideStop() openView(); pickTab("guide") end
 
+-- The first extra row the step list draws, or nil while none shows.
+local function extraRow()
+    local ui = CP.GuideTab.ui
+    if not (ui.live and (ui.extraCount or 0) > 0 and shown(ui.scroll)) then return nil end
+    local found
+    if ui.scroll.ForEachFrame then
+        ui.scroll:ForEachFrame(function(frame)
+            if not found and frame.row and frame.row.supplement and frame:IsVisible() then found = frame end
+        end)
+    end
+    return found or ui.scroll
+end
+
 Tour.STEPS = {
     { id = "welcome", title = W.welcome.title,
       text = function() return W.welcome.text:format(pop("Next"), pop("Back"), pop("Skip tour")) end,
@@ -180,6 +199,11 @@ Tour.STEPS = {
           if not CP.GuideTab.ui.live then return nil end
           return shown(CP.GuideTab.ui.scroll)
       end },
+    { id = "extras", title = W.extras.title,
+      text = function() return mark(W.extras, W.extras.text) end,
+      available = function() return (CP.GuideTab.ui.extraCount or 0) > 0 end,
+      enter = guideStop, settle = Tour.SETTLE,
+      part = function() return extraRow() end },
     { id = "details", title = W.details.title,
       text = function() return mark(W.details, W.details.text) end,
       enter = guideStop, settle = Tour.SETTLE,
@@ -206,6 +230,14 @@ Tour.STEPS = {
       part = function()
           if not gathering() then return nil end
           return shown(GP.sheet)
+      end },
+    { id = "zone", title = W.zone.title,
+      text = function() return mark(W.zone, W.zone.text) end,
+      available = gathering,
+      enter = openGather, settle = Tour.SETTLE,
+      part = function()
+          if not (gathering() and GP.Showing()) then return nil end
+          return shown(CP.GatherList.head.zone)
       end },
     { id = "mode", title = W.mode.title,
       text = function() return mark(W.mode, W.mode.text):format(CP.GatherList.MODE_LABEL.level, pop("Farm")) end,
@@ -239,8 +271,21 @@ function Tour.Waiting() return waiting ~= nil end
 
 function Tour.Seen() return CP.charDB ~= nil and CP.charDB.tourSeen == true end
 
+-- The cards this player gets, in order. A card with an `available` test that fails is left out.
+function Tour.List()
+    local out = {}
+    for _, step in ipairs(Tour.STEPS) do
+        if not step.available or step.available() then out[#out + 1] = step end
+    end
+    return out
+end
+
 local function run(E)
-    local ok = E.Run(Tour.STEPS, {
+    -- The extras card is in the list only while the step list shows an extra, so the guide
+    -- shows first.
+    record()
+    guideStop()
+    local ok = E.Run(Tour.List(), {
         key = Tour.KEY,
         through = true,
         skipped = W.skipped:format(pop(W.replay)),
