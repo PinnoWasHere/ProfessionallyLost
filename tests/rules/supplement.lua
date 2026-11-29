@@ -1,4 +1,4 @@
--- supplement (owner, 2026-11-28; docs/specs/supplement-rows.md): the supplements under the current step
+-- supplement (owner, 2026-11-28): the supplements under the current step
 -- (Plan.Supplement). Each look, for the guide's plan:
 --   * at most Rules.SUPPLEMENT_MAX, most points first;
 --   * each for the current step only: its key starts with that step's saved key;

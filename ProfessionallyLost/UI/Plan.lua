@@ -1193,7 +1193,7 @@ function Plan.StepCrafts(st)
 end
 
 -- Supplements ---------------------------------------------------------------------
--- Owner, 2026-11-28 (docs/specs/supplement-rows.md): under the current step, other recipes that held
+-- Owner, 2026-11-28: under the current step, other recipes that held
 -- stock makes now. A supplement never changes the plan. Crafting it gives points, and the current
 -- step's crafts left are counted again from the skill (Plan.Commit). It uses only stock beyond what
 -- every plan still needs (Impromptu.Needs), so no later step loses a material, and only raw loot and

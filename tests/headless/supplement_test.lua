@@ -1,4 +1,4 @@
--- Supplements (owner, 2026-11-28; docs/specs/supplement-rows.md): under the current step, other
+-- Supplements (owner, 2026-11-28): under the current step, other
 -- recipes that held stock beyond every plan's needs makes now, at least Plan.BETTER_BY cheaper a point,
 -- while the step's hardest material is hard to gather. The step never changes. Crafting a supplement
 -- counts the step's crafts left again from the skill; no later step moves.
