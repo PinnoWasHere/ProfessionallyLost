@@ -3155,9 +3155,10 @@ end
 -- `items` with the pools in `zone` that land no bite at Fishing `skill` (rank plus lure) added
 -- as locked sources: on the item's row, or on a new Fishing row for an item the guides still
 -- need. Changed rows are copies, so Gather.ForZone's cached rows stay whole. Only the list
--- draws these; routes and plans read `items` as it was.
-function GatherList.WithLocked(items, zone, skill, needs, soon)
-    local locked = CP.Fishing.LockedPools(zone, skill, GatherList.ZONE_OPTS.here)
+-- draws these; routes and plans read `items` as it was. A pool shows only when it opens within
+-- `reach`, the highest skill the held rank can reach (Fishing.LockedPools).
+function GatherList.WithLocked(items, zone, skill, needs, soon, reach)
+    local locked = CP.Fishing.LockedPools(zone, skill, GatherList.ZONE_OPTS.here, reach)
     if #locked == 0 then return items end
     local out, at, copied = {}, {}, {}
     for i, r in ipairs(items) do out[i], at[r.itemID] = r, i end
@@ -3312,7 +3313,9 @@ function GatherList.Refresh()
     -- Follow the guide also lists the pools here the player can't land yet, muted.
     local shown = items
     if zone and not inst and not farming and landSkills[Gather.FISHING] then
-        shown = GatherList.WithLocked(items, zone, landSkills[Gather.FISHING], needs, soon)
+        local cap = fishInfo and fishInfo.maxRank
+        shown = GatherList.WithLocked(items, zone, landSkills[Gather.FISHING], needs, soon,
+            cap and cap + (fishInfo.modifier or 0))
     end
     lines = GatherList.Lines(shown, skills,
         zone and not inst and not farming and fishing and skills[Gather.FISHING] and fishPlan(zone))

@@ -56,7 +56,7 @@ end)
 
 -- The player at Fishing `rank` (+`mod`, cap 75) in `zone`, level 20, the Cooking guide short of
 -- 68 Raw Sagefish.
-local function scene(zone, rank, mod)
+local function scene(zone, rank, mod, max)
     Visual.begin()
     MapWorld.begin({ zone = zone, x = 0.5, y = 0.5, level = 20, side = "Horde" })
     World.set(CP.db, "collect", true)
@@ -66,7 +66,7 @@ local function scene(zone, rank, mod)
     World.set(CP.charDB, "gatherNeeds", { [COOK] = { [RAW_SAGEFISH] = 68 } })
     World.set(CP.charDB, "gatherSoon", { [COOK] = { [RAW_SAGEFISH] = 68 } })
     World.set(C_SkillInfo, "GetSkillLineInfoByID", function(id)
-        return id == FISH and { skillID = id, rank = rank, modifier = mod or 0, maxRank = 75 } or nil
+        return id == FISH and { skillID = id, rank = rank, modifier = mod or 0, maxRank = max or 75 } or nil
     end)
     World.patch("C_Item.GetItemCount", function() return 0 end)
     World.set(CP, "ItemName", function(id) return id == RAW_SAGEFISH and "Raw Sagefish" or ("item " .. id) end)
@@ -152,7 +152,7 @@ T.test("Tirisfal at Fishing 5: the plan line counts catches and the pool counts 
 end)
 
 T.test("Alterac at Fishing 5: the pool above the skill is muted and says when it opens", function()
-    scene(ALTERAC, 5)
+    scene(ALTERAC, 100, 0, 150)
     GL.Refresh()
     T.advance(0.1)
     local pool, line = openPool()
@@ -167,12 +167,22 @@ T.test("Alterac at Fishing 5: the pool above the skill is muted and says when it
 end)
 
 T.test("a lure moves the opening down by its bonus", function()
-    scene(ALTERAC, 100, 15)
+    scene(ALTERAC, 100, 15, 150)
     GL.Refresh()
     T.advance(0.1)
     local pool = openPool()
     T.ok(pool ~= nil, "listed at 100 +15")
     if pool then T.eq(pool.info:GetText(), "from Fishing 111", "126 less the lure's 15") end
+end)
+
+T.test("a pool that opens above the rank held stays off the list", function()
+    scene(ALTERAC, 5)
+    GL.Refresh()
+    T.advance(0.1)
+    T.ok(sagefishRow() == nil, "Fishing 5, cap 75: no Raw Sagefish row for a pool from 126")
+    T.eq(#F.LockedPools(ALTERAC, 5, nil, 75), 0, "none at the cap 75")
+    T.ok(#F.LockedPools(ALTERAC, 5, nil, 150) > 0, "listed when the cap reaches it")
+    T.ok(#F.LockedPools(ALTERAC, 5) > 0, "no cap given: listed")
 end)
 
 T.test("a pool above the skill feeds no route or plan", function()

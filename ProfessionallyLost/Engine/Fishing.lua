@@ -82,11 +82,13 @@ end
 -- Pools in `zone` whose water lands no bite at `skill` (rank plus lure), as
 -- { { item, src } } with src a pool source as Gather.ForZone gives, `land` 0 and `locked` set.
 -- `here(kind, entry, zone)` keeps only the pools the game places there. A neighbour's pool
--- (Gather.Fits) never shows.
-function Fishing.LockedPools(zone, skill, here)
+-- (Gather.Fits) never shows. With `reach` (the highest skill, rank plus lure, the rank held
+-- can reach), water that opens above it is left out.
+function Fishing.LockedPools(zone, skill, here, reach)
     local D = CP.GatherData
     local z = D.zones[zone]
     if not (z and z.fish) or CP.Gather.LandChance(skill, z.fish.base) > 0 then return {} end
+    if reach and (Fishing.LandRange(z.fish.base)) > reach then return {} end
     local out = {}
     for entry in pairs(z.nodes or {}) do
         local n = D.nodes[entry]
