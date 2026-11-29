@@ -1651,11 +1651,14 @@ local function pick(row)
     local recipe = row.spell and not (row.rank or row.train or isGatherRow(row))
     if recipe and row.learned and ui.live then
         local id = CP.Window.KeyOf(ui.live)
+        -- The window's echo of this selection needs no redraw of its own: one follows here.
+        CP.GuideTab.picking = true
         if not ui.live.offline then
             if CP.Window.SelectIn(id, row.spell) and CP.Host.DaylightWindow() then S.Tick() end
         elseif CP.Window.ProfessionOpen() and not CP.Professions.preview then
             CP.Window.OpenTo(id, row.spell, true)
         end
+        CP.GuideTab.picking = false
     end
     CP.Panel:Refresh()
 end

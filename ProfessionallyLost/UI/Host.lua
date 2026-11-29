@@ -147,8 +147,10 @@ function Host.UseDaylight(me, api)
             CP.Window.DaylightSelected(recipeID)
             if Host.DaylightWindow() then
                 CP.Window.SetSelected(CP.Window.OpenID(), recipeID)
-                -- An extra's card reads Open or Craft by the selection.
-                if CP.Panel then CP.Panel.Changed() end
+                -- An extra's card reads Open or Craft by the selection. A guide pick
+                -- redraws on its own once the selection lands.
+                local picking = CP.GuideTab and CP.GuideTab.picking
+                if CP.Panel and not picking then CP.Panel.Changed() end
             end
         end
         if Host.DaylightWindow() and CP.GuideTab and CP.GuideTab.Follow then CP.GuideTab.Follow(recipeID) end
