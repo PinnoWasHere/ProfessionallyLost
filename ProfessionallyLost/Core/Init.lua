@@ -462,6 +462,13 @@ SlashCmdList.PROFLOST = function(rest)
         end
         return
     end
+    -- Hidden: a developer probe of object tooltips in chat (UI/TooltipProbe.lua).
+    local probeArg = rest:match("^probe tooltips%s*(%a*)$")
+    if probeArg and CP.TooltipProbe then
+        local P = CP.TooltipProbe
+        P.Set(probeArg == "on" or (probeArg ~= "off" and not P.IsOn()))
+        return
+    end
     -- Hidden: the guide window's alphas, parents, levels and shells (Look.Dump).
     if rest == "dump look" and CP.Look then
         CP.Look.Dump()

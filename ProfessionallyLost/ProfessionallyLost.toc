@@ -81,6 +81,7 @@ UI\RouteMap.lua
 UI\GatherList.lua
 UI\MapButton.lua
 UI\UnitTooltip.lua
+UI\TooltipProbe.lua
 UI\ItemTooltip.lua
 UI\NeededMarks.lua
 UI\Launcher.lua
