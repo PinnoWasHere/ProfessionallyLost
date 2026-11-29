@@ -24,7 +24,7 @@ CP.Guides[129] = {
     -- Rank stops: learn at `skill` to raise the cap past `cap`. A book (item) unless
     -- `kind` says trainer or quest; `spell` is the rank itself.
     ranks = {
-        { skill = 50, cap = 75, kind = "trainer", spell = 3274, name = "Journeyman First Aid", fee = 500, npcs = { 2326, 2327, 2329, 2798, 3181, 3373, 4211, 4591, 5150, 5759, 5939, 5943, 6094 } },
+        { skill = 50, cap = 75, kind = "trainer", spell = 3274, name = "Journeyman First Aid", fee = 500, level = 10, npcs = { 2326, 2327, 2329, 2798, 3181, 3373, 4211, 4591, 5150, 5759, 5939, 5943, 6094 } },
         { skill = 125, cap = 150, item = 16084, name = "Expert First Aid - Under Wraps", price = 10000, npcs = { 2805, 13476 } },
         { skill = 225, cap = 225, kind = "quest", spell = 10846, name = "Artisan First Aid", quest = "Triage", quests = { 6622, 6624 }, level = 35, npcs = { 12920, 12939 } },
     },
