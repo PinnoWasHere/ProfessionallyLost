@@ -67,16 +67,16 @@ end
 
 -- The extras for `live` (Plan.Current or Plan.Shut), saved as its profession's extras showing now.
 -- An extra that starts or stops covering the rest of the step (Plan.SetCover) saves the guide's
--- needs again and redraws the panel, once the draw that found it ends.
+-- needs again at once, and redraws the panel once the draw that found it ends.
 function Supplements.For(live)
     local id = live and live.prof and (CP.Window and CP.Window.KeyOf(live) or live.prof.id)
     if not id then return {} end
     local list = live.guide and live.plan and CP.Plan.Supplement(live) or {}
     Supplements.Note(id, list)
     if live.guide and CP.Plan.SetCover(live, list) then
+        CP.Gather.SaveNeeds({ guide = live.guide, prof = live.prof, plan = live.plan, learned = live.learned,
+                              shapedBy = live.shapedBy })
         CP:Soon("supplementCover", function()
-            CP.Gather.SaveNeeds({ guide = live.guide, prof = live.prof, plan = live.plan, learned = live.learned,
-                                  shapedBy = live.shapedBy })
             if CP.Panel and CP.Panel.frame and CP.Panel.frame:IsShown() then CP.Panel:Refresh() end
         end)
     end

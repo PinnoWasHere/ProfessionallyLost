@@ -1020,6 +1020,8 @@ function Gather.NextStep(guide, p, plan, learned)
             if crafts < math.huge and keepCrafts > crafts then crafts = keepCrafts end
             -- A committed plan's count, as the step's row and card show it (Plan.Commit).
             if st.committed and st.first then crafts = CP.Plan.StepCrafts(st) end
+            -- An extra covers the rest of the step: only what later steps keep (Plan.SetCover).
+            if st.left then crafts = st.left end
             if st.crafts and st.saved then crafts = st.crafts end
             local items, prep = guide.items or {}, guide.prep or {}
             local function vendor(id) return items[id] ~= nil and items[id][2] == true end
@@ -1096,7 +1098,7 @@ function Gather.NextStep(guide, p, plan, learned)
                      short = short, bank = bank, make = make, buy = buy, needs = needs, target = target,
                      learned = r.deskill or (learned and learned[st.spell] == true),
                      deskill = r.deskill or nil,
-                     spell = st.spell, from = st.from, crafts = crafts, keep = keep or 0,
+                     spell = st.spell, from = st.from, crafts = crafts, keep = keep or 0, left = st.left,
                      levelShort = CP.Guide.LevelShortFor(guide, p.skill, p.max, CP.Guide.PlayerLevel()) }
         end
     end
@@ -1177,8 +1179,11 @@ function Gather.LiveStep(key, st)
     local c = CP.Plan and CP.Plan.Committed(key)
     local f = c and c.steps and c.steps[c.current or 1]
     if f and f[3] == st.spell and f[2] == st.to then crafts = math.max(1, (f[9] or f[5]) - (c.made or 0)) end
+    -- Saved while an extra covered the rest of the step: its crafts left as saved (Plan.SetCover).
+    if st.left then crafts = st.left end
     local live = Gather.NextStep(guide, { skill = st.skill, max = st.max },
-        { { spell = st.spell, from = st.from or st.skill, to = st.to, keep = st.keep, crafts = crafts, saved = true } },
+        { { spell = st.spell, from = st.from or st.skill, to = st.to, keep = st.keep, crafts = crafts, saved = true,
+            left = st.left } },
         learned)
     if not live then return st end
     -- The plan's needs to the cap were read from the whole plan when it was saved.

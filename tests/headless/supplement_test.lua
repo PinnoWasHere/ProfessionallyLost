@@ -294,6 +294,11 @@ for _, case in ipairs({ { skill = 165, heavy = 194, crafts = 11 }, { skill = 171
         T.eq(need(WHELP_SCALE), 0, "the step's Green Whelp Scales are no longer needed")
         T.eq(scaleNeeds(), "", "no tooltip line asks for the scales")
         T.eq(CP.NeededMarks.Needed(WHELP_SCALE), nil, "no bag mark on the scales")
+        local saved = CP.charDB.nextStep and CP.charDB.nextStep[LW]
+        T.eq(saved and saved.crafts, 0, "Next up's saved step has 0 crafts")
+        local again = saved and CP.Gather.LiveStep(LW, saved)
+        T.eq(again and again.crafts, 0, "and so does Next up read again from the bags")
+        T.eq(again and again.short, 0, "short of nothing")
         CraftWorld.Close()
     end)
 end
