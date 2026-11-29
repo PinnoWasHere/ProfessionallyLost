@@ -42,6 +42,9 @@ local function scene()
         W.PlaceAnchor()
         P:Refresh()
         W.Update()
+        -- The lock test shut the padlock, which took the Escape stand-in down; the db
+        -- value is back, so the stand-in is read again.
+        W.EscSync()
     end)
     GP.anchor:ClearAllPoints()
     W.PlaceAnchor()
