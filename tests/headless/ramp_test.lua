@@ -38,6 +38,8 @@ end)
 
 T.test("a guide material row's count takes the ramp", function()
     Visual.begin()
+    DaylightWorld.begin({ plugin = true })
+    Visual.Skin()
     MapWorld.begin({ zone = 1411, level = 30, side = "Horde" })
     CraftWorld.begin({ professions = { [165] = { rank = 143, max = 225 } }, bags = { [4234] = 58 } })
     World.set(CP.db, "collect", true)
@@ -74,6 +76,8 @@ local ALTERAC, SAGEFISH = 1416, 21153
 
 T.test("a Gathering count takes the ramp", function()
     Visual.begin()
+    DaylightWorld.begin({ plugin = true })
+    Visual.Skin()
     MapWorld.begin({ zone = ALTERAC, x = 0.5, y = 0.5, level = 20, side = "Horde" })
     World.set(CP.db, "collect", true)
     World.set(CP.db, "fishCook", false)
