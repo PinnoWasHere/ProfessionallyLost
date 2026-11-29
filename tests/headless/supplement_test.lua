@@ -316,10 +316,13 @@ for _, case in ipairs({ { skill = 165, heavy = 194, crafts = 11 }, { skill = 171
 
         local saved = CP.charDB.nextStep and CP.charDB.nextStep[LW]
         T.eq(saved and saved.crafts, case.crafts, "Next up's saved step reads the step's crafts")
-        T.eq(saved and saved.short, 0, "short of nothing: no scales to gather")
+        -- No scales to gather; the step's Rune Thread is still to buy, as its card says.
+        local want = ("%s %d"):format(RUNE_THREAD, 2 * case.crafts)
+        T.eq(saved and ("%s %d"):format(saved.item, saved.short), want, "Next up asks for Rune Thread, never scales")
+        T.ok(saved and saved.buy ~= nil, "to buy at a vendor")
         local again = saved and CP.Gather.LiveStep(LW, saved)
         T.eq(again and again.crafts, case.crafts, "and so does Next up read again from the bags")
-        T.eq(again and again.short, 0, "still short of nothing")
+        T.eq(again and ("%s %d"):format(again.item, again.short), want, "the same read again")
         CraftWorld.Close()
     end)
 end

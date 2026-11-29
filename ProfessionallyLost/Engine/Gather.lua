@@ -1021,8 +1021,8 @@ function Gather.NextStep(guide, p, plan, learned)
             -- A committed plan's count, as the step's row and card show it (Plan.Commit).
             if st.committed and st.first then crafts = CP.Plan.StepCrafts(st) end
             if st.crafts and st.saved then crafts = st.crafts end
-            -- An extra covers the rest of the step: what is short counts only what later steps
-            -- keep (Plan.SetCover). The step's crafts stay as shown.
+            -- An extra covers the rest of the step: a material to gather or make counts only what
+            -- later steps keep (Plan.SetCover). Vendor goods and the step's crafts count as shown.
             local need = st.left or crafts
             local items, prep = guide.items or {}, guide.prep or {}
             local function vendor(id) return items[id] ~= nil and items[id][2] == true end
@@ -1056,7 +1056,7 @@ function Gather.NextStep(guide, p, plan, learned)
             -- The step's first vendor good it lacks, and how many.
             local function vendorShort(count)
                 for _, pair in ipairs(r.reagents) do
-                    local lack = pair[2] * need - count(pair[1])
+                    local lack = pair[2] * crafts - count(pair[1])
                     if vendor(pair[1]) and lack > 0 then return pair[1], lack end
                 end
             end
@@ -1064,7 +1064,7 @@ function Gather.NextStep(guide, p, plan, learned)
             local function bags(id) return C_Item.GetItemCount(id) or 0 end
             local function owned(id) return C_Item.GetItemCount(id, true) or 0 end
             local item, short, bank, make, buy = r.reagents[1] and r.reagents[1][1], 0, nil, nil, nil
-            if need < math.huge then
+            if crafts < math.huge then
                 local _, _, got, lack = firstShort(bags)
                 if got then
                     local id, n, raw, rawCount = firstShort(owned)
