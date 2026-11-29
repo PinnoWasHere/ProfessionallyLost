@@ -1054,8 +1054,8 @@ local function hookOnce(tbl, name)
     done[name] = tbl[name]
 end
 
--- Hooks Daylight UI's window opening and the game's. Again at login, in case either
--- arrived after this file.
+-- Hooks Daylight UI's window opening and the game's. Both load before this file: Daylight
+-- UI is a dependency, ShowUIPanel is the game's.
 function Window.HookYield()
     local core = rawget(_G, "DaylightUI")
     local Win = type(core) == "table" and type(core.Win) == "table" and core.Win
@@ -1063,7 +1063,6 @@ function Window.HookYield()
     hookOnce(_G, "ShowUIPanel")
 end
 Window.HookYield()
-CP:On("PLAYER_LOGIN", Window.HookYield)
 
 -- Title bar ----------------------------------------------------------------------
 
