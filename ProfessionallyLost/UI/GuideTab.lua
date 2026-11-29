@@ -28,6 +28,9 @@ CP.GuideTab.COUNT_GAP = 6
 -- px between a material's count and its waypoint pin.
 CP.GuideTab.PIN_GAP = 4
 
+-- px between a material's have / need count and its per-craft count in brackets.
+CP.GuideTab.PER_GAP = 6
+
 local skill = 0     -- player's skill at the last refresh
 local profID        -- the profession the guide last drew
 
@@ -409,6 +412,7 @@ local function fillGatherDetails(row)
             line.name:SetTextColor(unpack(l.color or S.color.label))
             line.count:SetText(l.count or "")
             line.count:SetTextColor(unpack(l.countColor or S.color.label))
+            line.per:SetText("")
             line.tag:SetText(l.tag or "")
             line.done:Hide()
         end
@@ -549,6 +553,10 @@ local function reagentRow(d, i)
     r.count = S.Column(S.Text(r, "small"))
     r.count:SetPoint("RIGHT")
     r.count:SetJustifyH("RIGHT")
+    -- What one craft takes, "(6 / 6)", right of the count. layoutCard sizes its column.
+    r.per = S.Column(S.Text(r, "small"))
+    r.per:SetPoint("RIGHT")
+    r.per:SetJustifyH("RIGHT")
     r.tag = S.Column(S.Text(r, "small", S.color.label))
     r.tag:SetPoint("RIGHT", -CP.GuideTab.COUNT_GAP, 0)
     r.tag:SetJustifyH("RIGHT")
@@ -714,12 +722,35 @@ function CP.GuideTab.MakeShort(guide, row, m)
     return math.max(0, (m.need or 0) * row.crafts - (m.have or 0) - supplied)
 end
 
--- The card's status part for what the bags make: "materials for 3", or, with none and a
--- made material short (the card's "make N" tag), "make 6 Bolt of Linen Cloth first".
+-- The crafts the held materials of `reagents` ({ itemID, need per craft, held }) allow. Vendor goods
+-- are left out, since their buy tag covers them. A recipe of vendor goods alone gives `bags`, the
+-- crafts the bags make.
+function CP.GuideTab.HeldCrafts(guide, reagents, bags)
+    local items, n = guide and guide.items or {}, nil
+    for _, m in ipairs(reagents or {}) do
+        local item = items[m.itemID]
+        if not (item and item[2]) and (m.need or 0) > 0 then
+            n = math.min(n or math.huge, math.floor((m.held or m.have or 0) / m.need))
+        end
+    end
+    return n or bags or 0
+end
+
+-- A material's per-craft count on `line`: "(6 / 6)", what is held for one craft of `per`, good
+-- when one craft is held.
+CP.GuideTab.PER_CRAFT = "(%d / %d)"
+function CP.GuideTab.SetPerCraft(line, held, per)
+    line.per:SetText(CP.GuideTab.PER_CRAFT:format(math.min(held, per), per))
+    line.per:SetTextColor(unpack(held >= per and S.color.good or S.color.bad))
+end
+
+-- The card's status part for what the held materials make (HeldCrafts): "materials for 3", or,
+-- with none and a made material short (the card's "make N" tag), "make 6 Bolt of Linen Cloth first".
 CP.GuideTab.MATERIALS_FOR = "materials for %d"
 CP.GuideTab.MAKE_FIRST = "make %d %s first"
 function CP.GuideTab.MaterialsText(guide, row, reagents)
-    if (row.craftable or 0) == 0 and guide and guide.prep then
+    local can = CP.GuideTab.HeldCrafts(guide, reagents, row.craftable)
+    if can == 0 and guide and guide.prep then
         for _, m in ipairs(reagents or {}) do
             local short = CP.GuideTab.MakeShort(guide, row, m)
             if short > 0 then
@@ -727,7 +758,7 @@ function CP.GuideTab.MaterialsText(guide, row, reagents)
             end
         end
     end
-    return CP.GuideTab.MATERIALS_FOR:format(row.craftable or 0)
+    return CP.GuideTab.MATERIALS_FOR:format(can)
 end
 
 -- A maker row whose count is more than its range needs says how many of its crafts give
@@ -1117,21 +1148,29 @@ function layoutCard()
     local y = CP.GuideTab.MaterialsTop(d)
     -- The tags stand left of the widest have / need count, so they line up. A count wider
     -- than measured runs into the gap and still shows whole.
-    local counts = {}
+    local counts, pers = {}, {}
     for _, line in ipairs(d.rows) do
-        if line:IsShown() then counts[#counts + 1] = line.count:GetText() or "" end
+        if line:IsShown() then
+            counts[#counts + 1] = line.count:GetText() or ""
+            pers[#pers + 1] = line.per:GetText() or ""
+        end
     end
     local countW = S.Widest(counts, "small")
+    -- The per-craft counts stand in their own column right of the counts.
+    local perW = S.Widest(pers, "small")
+    if perW > 0 then perW = perW + CP.GuideTab.PER_GAP end
     -- A material pin on any row keeps a column at the right for every row's pin.
     local pinW = 0
     for _, line in ipairs(d.rows) do
         if line:IsShown() and line.nav then pinW = S.PIN + CP.GuideTab.PIN_GAP end
     end
     for _, line in ipairs(d.rows) do
+        line.per:ClearAllPoints()
+        line.per:SetPoint("RIGHT", -pinW, 0)
         line.count:ClearAllPoints()
-        line.count:SetPoint("RIGHT", -pinW, 0)
+        line.count:SetPoint("RIGHT", -(perW + pinW), 0)
         line.tag:ClearAllPoints()
-        line.tag:SetPoint("RIGHT", -(countW + CP.GuideTab.COUNT_GAP + pinW), 0)
+        line.tag:SetPoint("RIGHT", -(countW + CP.GuideTab.COUNT_GAP + perW + pinW), 0)
     end
     for _, line in ipairs(d.rows) do
         if line:IsShown() then
@@ -1234,21 +1273,8 @@ end
 -- CP.Supplements). A click shows the extra's card and changes nothing in the plan.
 -- The card's one button reads Open until the profession window has the extra's recipe selected,
 -- then Craft.
-CP.GuideTab.EXTRA_REST = "covers the rest of this step"
-CP.GuideTab.EXTRA_STATUS = "Extra for this step"
-CP.GuideTab.EXTRA_POINTS = "~%d points"
-CP.GuideTab.EXTRA_POINT = "~1 point"
-CP.GuideTab.EXTRA_FREE = "no new spend"
-CP.GuideTab.EXTRA_BUY = "buy %s"
-
 -- px between an extra row's arrow, item icon and name, and the icon's size.
 CP.GuideTab.EXTRA_ICON, CP.GuideTab.EXTRA_GAP = 14, 4
-
-local function itemText(id)
-    local name = CP.ItemName(id)
-    if not name or name == "" then return "item " .. tostring(id) end
-    return name
-end
 
 -- "1 craft" or "3 crafts"; `about` puts "~" in front.
 function CP.GuideTab.CraftsText(n, about)
@@ -1266,17 +1292,12 @@ function CP.GuideTab.ExtraInfo(s)
     return CP.GuideTab.CraftsText(s.crafts, true)
 end
 
--- "Extra for this step · x3 · ~3 points · no new spend": the card's status line for extra `s`.
--- Vendor goods the bags lack read "buy 3 Black Dye, 6 Rune Thread" in place of "no new spend".
-function CP.GuideTab.ExtraStatus(s)
-    local G = CP.GuideTab
-    local pts = math.floor(s.points + 0.5)
-    local parts = { G.EXTRA_STATUS, ("x%d"):format(s.crafts) }
-    parts[#parts + 1] = s.covers and G.EXTRA_REST or (pts <= 1 and G.EXTRA_POINT or G.EXTRA_POINTS:format(pts))
-    local buy = {}
-    for _, b in ipairs(s.buy or {}) do buy[#buy + 1] = ("%d %s"):format(b.count, itemText(b.itemID)) end
-    parts[#parts + 1] = #buy > 0 and G.EXTRA_BUY:format(table.concat(buy, ", ")) or G.EXTRA_FREE
-    return table.concat(parts, "  ·  ")
+-- The card's status line for extra row `row` (extraRows), as a step card's: "171-176  ·  ~5 crafts
+-- ·  materials for 6". `reagents` holds each material's need per craft and `held`.
+function CP.GuideTab.ExtraStatus(row, reagents, guide)
+    local s, G = row.supplement, CP.GuideTab
+    return ("%d-%d  ·  %s  ·  %s"):format(row.from, row.to, G.CraftsText(s.crafts, true),
+        G.MATERIALS_FOR:format(G.HeldCrafts(guide, reagents, s.now)))
 end
 
 -- What the extra card's one button does for extra `s` of `live`: { label, enabled, tip, count,
@@ -1364,11 +1385,12 @@ local function fillExtraDetails(row)
     -- Unlearned, a second line says where to train it and the card's pin goes there.
     d.pin.target = nil
     d.pin:Hide()
-    local status = G.ExtraStatus(s)
+    local reagents = Prof.Reagents(s.spell, r.reagents)
+    for _, m in ipairs(reagents) do m.held = math.max(m.have, CP.Purchases.Have(m.itemID)) end
+    local status = G.ExtraStatus(row, reagents, ui.guide)
     if s.train then status = status .. "\n" .. sourceInk(row, learnLine(row)) end
     d.status:SetText(status)
     d.status:SetTextColor(unpack(S.color.label))
-    local reagents = Prof.Reagents(s.spell, r.reagents)
     local buyFor = {}
     for _, b in ipairs(s.buy or {}) do buyFor[b.itemID] = b.count end
     for i = #d.rows + 1, #reagents do reagentRow(d, i) end
@@ -1377,13 +1399,14 @@ local function fillExtraDetails(row)
         line:SetShown(m ~= nil)
         if m then
             local need = m.need * s.crafts
-            local held = math.max(m.have, CP.Purchases.Have(m.itemID))
+            local held = m.held
             line.itemID = m.itemID
             line.icon:SetTexture(m.icon)
             line.name:SetText(m.name)
             if not C_Item.GetItemNameByID(m.itemID) then watchName(m.itemID) end
             line.count:SetText(("%d / %d"):format(held, need))
             line.count:SetTextColor(unpack(S.Ramp(held, need)))
+            G.SetPerCraft(line, held, m.need)
             local tag = buyFor[m.itemID] and ("buy " .. buyFor[m.itemID]) or ""
             line.tag:SetText(tag)
             line.done:SetShown(tag == "" and held >= need)
@@ -1500,6 +1523,7 @@ local function fillDetails(row)
             if not C_Item.GetItemNameByID(m.itemID) then watchName(m.itemID) end
             line.count:SetText(("%d / %d"):format(m.held, need))
             line.count:SetTextColor(unpack(S.Ramp(m.held, need)))
+            CP.GuideTab.SetPerCraft(line, m.held, m.need)
             local tag = ""
             if row.learned and buyFor[m.itemID] then
                 tag = "buy " .. buyFor[m.itemID]

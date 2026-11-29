@@ -1,8 +1,8 @@
 -- Extras under the current step in the guide window (owner, 2026-11-28;
 -- board Guide18): a row right under the step for each extra Plan.Supplement offers, a click that shows
 -- its card and changes nothing, Open until the window has its recipe selected and Craft after, a
--- 10 s circle when it appears that a /reload does not replay, and "Guide Required" on the stock it
--- uses. Available Skill Ups is gone.
+-- 10 s circle when it appears that a /reload does not replay, and a bag mark on the stock it uses.
+-- Available Skill Ups is gone.
 -- Leatherworking 160: Green Leather Bracers is the current step; 48 spare Heavy Leather, with the 6 a
 -- Bracers craft each Dusky point replaces (owner, 2026-11-29), make 4 Dusky Bracers, which also need
 -- Black Dye and Rune Thread from a vendor.
@@ -149,8 +149,8 @@ T.test("a click on an extra shows its card and changes nothing", function()
     local d = GT.ui.details
     T.ok(d:IsShown(), "the card shows")
     T.eq(d.title:GetText(), "Dusky Bracers")
-    T.eq(d.status:GetText(), "Extra for this step  ·  x4  ·  ~4 points  ·  buy 4 Black Dye, 8 Silken Thread",
-        "what it is, what it gives and what it costs")
+    T.eq(d.status:GetText(), ("%d-%d  ·  ~4 crafts  ·  materials for %d"):format(x.from, x.to, math.floor(CraftWorld.Bag(HEAVY) / PER_DUSKY)),
+        "the step's range, its crafts and what the held Heavy Leather makes, as a step card reads")
     T.eq(d.sale:GetText(), "", "no explanation line")
     local counts = {}
     for _, line in ipairs(d.rows) do
@@ -303,23 +303,17 @@ T.test("a pooled row drawn for a plain step drops the circle", function()
     T.ok(b.profLostPulse == nil, "nor the pulse")
 end)
 
-T.test("the stock a shown extra uses reads Guide Required in its tooltip and bag mark", function()
+T.test("the stock a shown extra uses keeps its bag mark; its tooltip names no Guide Required", function()
     scene()
     local function required(item)
         for _, l in ipairs(CP.ItemTooltip.Lines(item)) do
-            if l[1] == CP.Supplements.REQUIRED then return l[2] end
+            if l[1] == "Guide Required" then return l[2] end
         end
     end
-    T.eq(required(HEAVY), nil, "no extra: no Guide Required")
     spare(3)
-    T.eq(required(HEAVY), "x64 for Dusky Bracers", "the stock it uses")
-    T.eq(required(BLACK_DYE), nil, "vendor goods are not held stock")
+    T.eq(required(HEAVY), nil, "no Guide Required line")
     World.set(CP.charDB, "gatherNeeds", {})
     T.eq(CP.NeededMarks.Needed(HEAVY), LW, "the bag mark names Leatherworking with no other need")
-    CraftWorld.SetBag(HEAVY, need(HEAVY))
-    T.advance(1)
-    CP.Panel:Refresh()
-    T.eq(required(HEAVY), nil, "the extra gone: Guide Required goes")
 end)
 
 T.test("the All view lists the extras under the card's step", function()

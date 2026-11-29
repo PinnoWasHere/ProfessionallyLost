@@ -45,9 +45,11 @@ local function rowsUse(line, item)
     return n
 end
 
+-- The first tooltip line of `item` matching `pattern`, its two columns joined by two spaces.
 local function lineOf(item, pattern)
     for _, l in ipairs(CP.ItemTooltip.Lines(item)) do
-        if l[1]:find(pattern) then return l[1] end
+        local text = l[2] and (l[1] .. "  " .. l[2]) or l[1]
+        if text:find(pattern) then return text end
     end
 end
 
@@ -67,7 +69,7 @@ T.test("Iron Ore: bars and ore held only in the bank count as held", function()
     World.patch("C_Item.GetItemNameByID", function(id) return id == IRON_BAR and "Iron Bar" or nil end)
     holding({}, { [IRON_BAR] = 30, [IRON_ORE] = 40 })
     T.eq(lineOf(IRON_ORE, "^Have "), "Have 30 · short x70 (40 ore held, mine 30)")
-    T.eq(lineOf(IRON_BAR, "^Have "), "Have 30 · short x70")
+    T.eq(lineOf(IRON_BAR, "^Blacksmithing "), "Blacksmithing  30 / 100")
 end)
 
 T.test("Silk Cloth: the bolts the guide's rows make beyond their points count, less the bolts held", function()
@@ -76,14 +78,14 @@ T.test("Silk Cloth: the bolts the guide's rows make beyond their points count, l
     local needs = solved(TAILORING)
     local want = rowsUse(TAILORING, SILK)
     T.eq(needs[SILK], want, "the saved need is what the guide's rows use")
-    T.eq(lineOf(SILK, "needs x"), ("Tailoring needs x%d"):format(want))
+    T.eq(lineOf(SILK, "^Tailoring "), ("Tailoring  0 / %d"):format(want))
 
     holding({ [SILK_BOLT] = 100 }, { [SILK] = 50 })
     needs = solved(TAILORING)
     local fewer = rowsUse(TAILORING, SILK)
     T.ok(fewer < want, ("100 bolts held make fewer bolts: %d, not %d"):format(fewer, want))
     T.eq(needs[SILK], fewer)
-    T.eq(lineOf(SILK, "^Have "), ("Have 50 · short x%d"):format(fewer - 50), "the silk in the bank counts")
+    T.eq(lineOf(SILK, "^Tailoring "), ("Tailoring  50 / %d"):format(fewer), "the silk in the bank counts")
 end)
 
 T.test("Rugged Hide: the cured hides the guide's rows make beyond their points count, less those held", function()
@@ -98,5 +100,5 @@ T.test("Rugged Hide: the cured hides the guide's rows make beyond their points c
     local fewer = rowsUse(LW, RUGGED_HIDE)
     T.ok(fewer < want, ("10 cured hides held: %d, not %d"):format(fewer, want))
     T.eq(needs[RUGGED_HIDE], fewer)
-    T.eq(lineOf(RUGGED_HIDE, "needs x"), ("Leatherworking needs x%d"):format(fewer))
+    T.eq(lineOf(RUGGED_HIDE, "^Leatherworking "), ("Leatherworking  0 / %d"):format(fewer))
 end)

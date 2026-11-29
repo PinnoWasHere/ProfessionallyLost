@@ -1,10 +1,10 @@
 local _, CP = ...
 if CP.stopped then return end
 
--- Item tooltips name what the player's guides still need of the item, how many are in
--- the bags, bank and mail, and the best zone to farm it. Stock an extra under a current step
--- uses reads "Guide Required". An ore names the guides' need of
--- the bar it smelts into and how much ore is left to mine after the ore held.
+-- Item tooltips name what each of the player's guides still needs of the item against what the
+-- bags, bank and mail hold, what a guide's current step needs of it, the best zone to farm it for
+-- profit and its auction price. An ore names the guides' need of the bar it smelts into and how
+-- much ore is left to mine after the ore held.
 
 local ItemTooltip = {}
 CP.ItemTooltip = ItemTooltip
@@ -123,29 +123,52 @@ local function smeltLines(item, lines, left)
     return mined
 end
 
--- The lines for `item`: { { left, right, leftColor, rightColor } }. An ore also gets the guide
--- need of the bars it smelts into.
+-- What each guide's current step (charDB.nextStep) needs of `item` for its crafts:
+-- { { name, need } }, most first.
+function ItemTooltip.StepNeeds(item)
+    local out = {}
+    for key, st in pairs(CP.charDB and CP.charDB.nextStep or {}) do
+        local guide = CP.Guides and CP.Guides[key]
+        local r = guide and st.spell and guide.recipes[st.spell]
+        local crafts = st.crafts or 0
+        if r and crafts > 0 and crafts < math.huge then
+            for _, pair in ipairs(r.reagents or {}) do
+                if pair[1] == item then out[#out + 1] = { name = guide.name, need = pair[2] * crafts } end
+            end
+        end
+    end
+    table.sort(out, function(a, b)
+        if a.need ~= b.need then return a.need > b.need end
+        return a.name < b.name
+    end)
+    return out
+end
+
+ItemTooltip.CURRENT_STEP = "Current step"
+ItemTooltip.FARM = "Farm for profit"
+ItemTooltip.AUCTION = "Auction"
+ItemTooltip.MADE = "The guide makes these"
+
+-- The lines for `item`: { { left, right, leftColor, rightColor } }. A held material of a current
+-- step reads "Current step  6 / 30"; each guide that needs it, "Leatherworking  248 / 400". An ore
+-- also gets the guide need of the bars it smelts into.
 function ItemTooltip.Lines(item)
     local needs = ItemTooltip.Needs(item)
     local c = S.color
     local lines, total = {}, 0
-    -- Stock an extra under a current step uses (CP.Supplements): "Guide Required  x48 for Dusky Bracers".
-    for _, u in ipairs(CP.Supplements and CP.Supplements.Uses(item) or {}) do
-        lines[#lines + 1] = { CP.Supplements.REQUIRED, CP.Supplements.REQUIRED_FOR:format(u.n, u.name), c.good, c.label }
-    end
-    for _, n in ipairs(needs) do
-        if not n.made then total = total + n.need end
-        lines[#lines + 1] = { ("%s needs x%d"):format(n.name, n.need), nil, c.label }
-    end
     local held = have(item)
-    local short = total - held
-    if #needs > 0 and total == 0 then
-        lines[#lines + 1] = { ("Have %d · the guide makes these"):format(held), nil, c.label }
-    elseif #needs > 0 then
-        lines[#lines + 1] = short > 0
-            and { ("Have %d · short x%d"):format(held, short), nil, S.Ramp(held, total) }
-            or { ("Have %d · enough"):format(held), nil, c.good }
+    if held > 0 then
+        for _, st in ipairs(ItemTooltip.StepNeeds(item)) do
+            lines[#lines + 1] = { ItemTooltip.CURRENT_STEP, ("%d / %d"):format(held, st.need), c.text, S.Ramp(held, st.need) }
+        end
     end
+    local made = #needs > 0
+    for _, n in ipairs(needs) do
+        if not n.made then total, made = total + n.need, false end
+        lines[#lines + 1] = { n.name, ("%d / %d"):format(held, n.need), c.text, n.made and c.label or S.Ramp(held, n.need) }
+    end
+    if made then lines[#lines + 1] = { ItemTooltip.MADE, nil, c.label } end
+    local short = total - held
     short = math.max(0, short) + smeltLines(item, lines, math.max(0, -short))
     if #lines == 0 then return lines end
     -- The farm zone comes from what is already known; a new search runs in the background
@@ -158,11 +181,16 @@ function ItemTooltip.Lines(item)
         if best then
             local info = C_Map.GetMapInfo(best.zone)
             local here = best.zone == G.PlayerZone()
-            lines[#lines + 1] = { "Farm in " .. (info and info.name or "?"),
-                here and "you're here" or nil, c.text, c.good }
+            lines[#lines + 1] = { ItemTooltip.FARM, here and "you're here" or (info and info.name or "?"),
+                c.text, here and c.good or c.label }
         elseif not known then
-            lines[#lines + 1] = { "Farm in", CP.GatherGuide.WARM.waiting, c.text, c.muted }
+            lines[#lines + 1] = { ItemTooltip.FARM, CP.GatherGuide.WARM.waiting, c.text, c.muted }
         end
+    end
+    -- One item's auction price after the cut, as world tooltips show it.
+    local _, ah = CP.Pricing.SaleValue(item)
+    if readable(ah) and ah and ah > 0 then
+        lines[#lines + 1] = { ItemTooltip.AUCTION, CP.WorldTips.Money(ah) .. " each", c.text, c.text }
     end
     return lines
 end

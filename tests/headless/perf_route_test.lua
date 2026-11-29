@@ -502,7 +502,7 @@ T.test("an item tooltip on cold zone data asks the map nothing, then names the z
     local text = {}
     for _, l in ipairs(lines) do text[#text + 1] = l[1] .. (l[2] and (" | " .. l[2]) or "") end
     text = table.concat(text, "\n")
-    T.ok(text:find("needs x20", 1, true) ~= nil, text)
+    T.ok(text:find("Leatherworking | 0 / 20", 1, true) ~= nil, text)
     T.ok(text:find(CP.GatherGuide.WARM.waiting, 1, true) ~= nil, "a placeholder while zones are found: " .. text)
 
     for _ = 1, 20000 do
@@ -516,9 +516,9 @@ T.test("an item tooltip on cold zone data asks the map nothing, then names the z
     local name = C_Map.GetMapInfo(best.zone).name
     CP.charDB.gatherNeeds = { [165] = { [MEDIUM_LEATHER] = 20 } }
     local after = {}
-    for _, l in ipairs(CP.ItemTooltip.Lines(MEDIUM_LEATHER)) do after[#after + 1] = l[1] end
+    for _, l in ipairs(CP.ItemTooltip.Lines(MEDIUM_LEATHER)) do after[#after + 1] = l[1] .. (l[2] and (" | " .. l[2]) or "") end
     after = table.concat(after, "\n")
-    T.ok(after:find("Farm in " .. name, 1, true) ~= nil, after)
+    T.ok(after:find("Farm for profit | " .. name, 1, true) ~= nil, after)
     CP.charDB.gatherNeeds = nil
 end)
 

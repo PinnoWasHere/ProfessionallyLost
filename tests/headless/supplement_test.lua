@@ -253,11 +253,12 @@ end)
 
 -- The owner's Leatherworking, Level-as-you-go (2026-11-29): Green Whelp Bracers 165-176 (6 Green Whelp
 -- Scale, 8 Heavy Leather), scales for one craft. Dusky Bracers (16 Heavy Leather) is orange to 180.
--- The tooltip lines of Green Whelp Scale that ask for it: "Guide Required" or "<guide> needs".
+-- The tooltip lines of Green Whelp Scale that ask for it: "Current step  6 / 30" or
+-- "Leatherworking  6 / 66".
 local function scaleNeeds()
     local out = {}
     for _, l in ipairs(CP.ItemTooltip.Lines(WHELP_SCALE)) do
-        if l[1] == CP.Supplements.REQUIRED or l[1]:find(" needs x", 1, true) then out[#out + 1] = l[1] end
+        if l[2] and l[2]:find("^%d+ / %d+$") then out[#out + 1] = l[1] .. "  " .. l[2] end
     end
     return table.concat(out, "; ")
 end
@@ -286,8 +287,6 @@ for _, case in ipairs({ { skill = 165, heavy = 194, crafts = 11 }, { skill = 171
         local dusky = find(CP.Plan.Supplement(live), DUSKY)
         T.eq(dusky and dusky.crafts, case.crafts, "Dusky Bracers replaces every Green Whelp craft")
         T.ok(dusky and dusky.covers, "it covers the rest of the step")
-        T.ok(dusky and CP.GuideTab.ExtraStatus(dusky):find(CP.GuideTab.EXTRA_REST, 1, true) ~= nil,
-            "the card says it covers the rest of this step")
         T.eq(dusky and dusky.uses, { { itemID = HEAVY, count = case.crafts * PER_DUSKY } }, "its Heavy Leather")
         T.eq(cur.to, 176, "the step's end holds")
         T.eq(CP.Plan.StepCrafts(cur), case.crafts, "the step reads its own crafts left, as without the extra")
@@ -305,13 +304,9 @@ for _, case in ipairs({ { skill = 165, heavy = 194, crafts = 11 }, { skill = 171
         T.eq(sel and sel.supplement and sel.supplement.guideID, DUSKY, "Buy for guide buys for the extra")
         T.eq(sel and sel.crafts, case.crafts, "for its crafts")
 
-        -- The 6 scales held stay stock for the step, so they read Guide Required and keep their mark.
-        T.eq(scaleNeeds(), CP.Supplements.REQUIRED, "the held scales read Guide Required, no guide need")
-        local right
-        for _, l in ipairs(CP.ItemTooltip.Lines(WHELP_SCALE)) do
-            if l[1] == CP.Supplements.REQUIRED then right = l[2] end
-        end
-        T.eq(right, CP.Supplements.REQUIRED_FOR:format(6, "Green Whelp Bracers"), "x6 for the step")
+        -- The 6 scales held stay stock for the step: the tooltip reads the step's need, and they keep
+        -- their mark.
+        T.eq(scaleNeeds(), ("Current step  6 / %d"):format(6 * case.crafts), "the held scales against the step, no guide need")
         T.ok(CP.NeededMarks.Needed(WHELP_SCALE) ~= nil, "the scales keep their bag mark")
 
         local saved = CP.charDB.nextStep and CP.charDB.nextStep[LW]
@@ -380,7 +375,7 @@ T.test("selling the leather ends the cover: the step's needs and its scales come
     T.eq(cur.left, nil, "its needs count every craft again")
     T.eq(need(WHELP_SCALE), 66, "its 66 Green Whelp Scales are needed again")
     T.ok(scaleNeeds() ~= "", "the tooltip asks for the scales again")
-    T.eq(scaleNeeds():find(CP.Supplements.REQUIRED, 1, true), nil, "as a guide need, not Guide Required")
+    T.ok(scaleNeeds():find("Leatherworking  6 / 66", 1, true) ~= nil, "as a guide need: " .. scaleNeeds())
     local saved = CP.charDB.nextStep and CP.charDB.nextStep[LW]
     T.eq(saved and saved.item, WHELP_SCALE, "Next up sends the player for scales again")
     T.eq(saved and saved.short, 60, "60 short")
@@ -421,8 +416,6 @@ T.test("a covered step's row and its extra's row both read their crafts; each cr
     T.eq(step and GT.RowTexts(step), "171-176", "its range holds")
     T.eq(a .. " | " .. b, "~5 crafts | ~5 crafts", "the step row and the extra row each read ~5 crafts")
     T.ok(extra and extra.supplement.covers, "the extra covers the rest of the step")
-    T.ok(extra and GT.ExtraStatus(extra.supplement):find(GT.EXTRA_REST, 1, true) ~= nil,
-        "the extra's card says it covers the rest of this step")
     if step then
         local bt = CreateFrame("Button", nil, GT.ui.scroll)
         bt:SetSize(300, GT.RowHeight())
