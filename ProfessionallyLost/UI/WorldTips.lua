@@ -2,7 +2,8 @@ local _, CP = ...
 if CP.stopped then return end
 
 -- World node tooltips: hovering a fishing pool, ore vein or herb adds terse two-column lines
--- under the game's own. Every node with an auction price shows it, Farm or not. Skill-ups,
+-- under the game's own, only for a gathering profession the character knows. Every such node
+-- with an auction price shows it, Farm or not. Skill-ups,
 -- fishing bites and what the guides need show beside it; Farm leaves out the guide needs.
 -- The game's object tooltip data holds no id, so the node is found by its first line's name.
 -- The game's own "Requires Mining (175)" line is never repeated.
@@ -164,6 +165,7 @@ function WT.Lines(entry)
     local prof = node[4]
     local pool = prof == G.FISHING
     local rank = G.Skills()[prof]
+    if not rank then return {} end
     local guide = not G.RouteFarming()
     local items = loot(node)
     local top = items[1]

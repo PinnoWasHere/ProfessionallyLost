@@ -197,3 +197,14 @@ T.test("world tips: the post call is registered for object tooltips", function()
     WT.Register(true)
     T.ok(registered[Enum.TooltipDataType.Object] == WT.OnObject, "Object post call")
 end)
+
+T.test("world tips: a profession the character does not know adds no lines", function()
+    local prices = { [SAGEFISH] = 110, [MITHRIL_ORE] = 3800, [PEACEBLOOM] = 14 }
+    world({ skills = { [G.SKINNING] = 100, [G.FISHING] = 150 }, prices = prices })
+    T.eq(#render("Mithril Deposit", "Requires Mining (175)").added, 0, "no vein lines without Mining")
+    T.eq(#render("Peacebloom", "Herbalism").added, 0, "no herb lines without Herbalism")
+    T.ok(#render("Greater Sagefish School", "Fishing").added > 0, "a pool still shows for Fishing")
+    world({ skills = { [G.MINING] = 180 }, prices = prices })
+    T.eq(body(render("Mithril Deposit", "Requires Mining (175)")), { "Skill-up|orange until 200",
+        "Mithril Ore|~1.0 each", "Auction|38s each" }, "Mining keeps its vein lines")
+end)
