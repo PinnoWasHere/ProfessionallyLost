@@ -1470,7 +1470,7 @@ end
 
 -- While an extra covers the current step of `live` (Plan.SetCover), the step's materials the bags
 -- and bank hold, up to what its crafts beyond `st.left` use: { { itemID, count } }. They stay stock
--- for the step, so they read "Guide Required" (Supplements.Note). Then the step's recipe name.
+-- for the step, so they keep their bag mark (Supplements.Note). Then the step's recipe name.
 -- Else {}.
 function Plan.CoverHolds(live)
     local cur = live and live.guide and live.plan and live.prof and currentStep(live)
