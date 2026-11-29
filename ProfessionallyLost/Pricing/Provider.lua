@@ -57,6 +57,13 @@ Pricing.config = {
         { key = "scan", label = "Professionally Lost's Own", name = "ProfLost", reads = { "scan" } },
     },
 
+    -- The auction house's share of a sale while Daylight UI's AuctionPrices.CUT is absent.
+    cut = 0.05,
+
+    -- Daylight UI's Auction House module (DaylightUI:GetModule) and its tooltip's age words.
+    daylightModule = "AuctionHouse",
+    seen = "Seen %s ago",
+
     -- Staple materials: any one priced means a source with no count of its own has data.
     staples = { 2589, 2592, 4306, 2770, 2771, 2318, 2319, 2447, 765, 2835 },
 }
@@ -87,6 +94,38 @@ local function daylight()
     return type(p) == "table" and type(p.Item) == "function" and p or nil
 end
 
+-- The Auction House module's Store, Ruleset and Items while it is on. Internals: AuctionPrices
+-- gives the tooltip's number only while its sighting is under 12 hours old.
+local function daylightStore()
+    local d = rawget(_G, "DaylightUI")
+    if type(d) ~= "table" or type(d.GetModule) ~= "function" then return nil end
+    local ok, mod = pcall(d.GetModule, d, config.daylightModule)
+    local ns = ok and type(mod) == "table" and mod.enabled and mod.ns
+    if type(ns) ~= "table" then return nil end
+    local S, R, I = ns.Store, ns.Ruleset, ns.Items
+    if type(S) == "table" and type(R) == "table" and type(I) == "table" and type(S.Min) == "function"
+        and type(S.SeenAt) == "function" and type(R.Key) == "function" and type(I.Key) == "function" then
+        return S, R, I
+    end
+    return nil
+end
+
+-- What Daylight UI's tooltip "Auction" line shows, read as its Tooltip.Lines reads it: the last
+-- sighting's lowest unit buyout at any age, then when it was seen. Nil when the module's
+-- internals are missing, the item was never seen, or its suffix is not placed yet.
+local function daylightTooltip(id)
+    local S, R, I = daylightStore()
+    if not S then return nil end
+    local ok, rkey = pcall(R.Key)
+    if not (ok and rkey) then return nil end
+    local okKey, key, _, unplaced = pcall(I.Key, id)
+    if not (okKey and key) or unplaced then return nil end
+    local min = positive(pcall(S.Min, rkey, key))
+    if not min then return nil end
+    local okSeen, seen = pcall(S.SeenAt, rkey, key)
+    return min, okSeen and type(seen) == "number" and seen or nil
+end
+
 -- Auctionator's public v1 API while it is loaded.
 local function auctionator()
     local a = rawget(_G, "Auctionator")
@@ -115,7 +154,8 @@ local function auctioneer()
 end
 
 -- Each source has present(), price(id) -> copper and its age in seconds (nil when the
--- source gives none), and optionally data() -> true once it holds any price.
+-- source gives none), and optionally data() -> true once it holds any price. A source whose
+-- addon's own tooltip shows another number has shown(id), which display reads.
 local sources = {}
 
 sources.mogul = {
@@ -135,6 +175,11 @@ sources.daylight = {
         local price, seen = positive(pcall(p.Item, id))
         if not price then return nil end
         return price, type(seen) == "number" and math.max(0, now() - seen) or nil
+    end,
+    shown = function(id)
+        local price, seen = daylightTooltip(id)
+        if not price then return sources.daylight.price(id) end
+        return price, seen and math.max(0, now() - seen) or nil
     end,
     data = function()
         local p = daylight()
@@ -368,26 +413,28 @@ end
 
 -- Prices ---------------------------------------------------------------------------
 
-local function from(key, itemID)
+-- `shown` reads the number the source's own tooltip shows, where it has one.
+local function from(key, itemID, shown)
     local src = sources[key]
     if not src.present() then return nil end
+    if shown and src.shown then return src.shown(itemID) end
     return src.price(itemID)
 end
 
 -- The auction price, its source key and its age in seconds: the pick's sources first, then
 -- the first other source in the order that prices the item.
-local function auctionPrice(itemID)
+local function auctionPrice(itemID, shown)
     local active = Pricing.Active()
     local first = active and readsFirst[active]
     if first then
         for _, key in ipairs(choiceBy[active].reads) do
-            local price, age = from(key, itemID)
+            local price, age = from(key, itemID, shown)
             if price then return price, key, age end
         end
     end
     for _, key in ipairs(config.order) do
         if not (first and first[key]) then
-            local price, age = from(key, itemID)
+            local price, age = from(key, itemID, shown)
             if price then return price, key, age end
         end
     end
@@ -433,6 +480,13 @@ end
 -- The auction price, the key of its source and its age in seconds, or nil.
 function Pricing.AuctionFrom(itemID)
     return auctionPrice(itemID)
+end
+
+-- The auction price a player sees, its source key and its age in seconds. From Daylight UI's
+-- Auction House it is the number on Daylight UI's tooltip "Auction" line; every other source
+-- gives what Auction gives.
+function Pricing.AuctionShown(itemID)
+    return auctionPrice(itemID, true)
 end
 
 -- Seconds since the winning source saw the item's price. Nil when that source gives no
@@ -626,16 +680,45 @@ function Pricing.CollectFn()
     end
 end
 
-local AH_CUT = 0.95
+-- The auction house's share of a sale: Daylight UI's AuctionPrices.CUT while it is loaded,
+-- else config.cut.
+function Pricing.Cut()
+    local p = daylight()
+    local cut = p and p.CUT
+    if type(cut) == "number" and cut >= 0 and cut < 1 then return cut end
+    return config.cut
+end
 
--- What one of `itemID` sells for: vendor price, and auction price after the 5% cut
--- (nil without auction data). For display only; never ranks recipes. Both are for one item.
--- An item not loaded yet has no vendor price, so it is asked for and its arrival redraws.
+-- What a sale for `copper` leaves after the cut.
+function Pricing.AfterCut(copper)
+    return math.floor(copper * (1 - Pricing.Cut()))
+end
+
+-- "Seen 22 h ago" in Daylight UI's words, for an auction price from its Auction House with an
+-- age; nil for any other. Its AuctionPrices.Ago gives the age words while it is loaded.
+function Pricing.Seen(source, age)
+    if source ~= "daylight" or type(age) ~= "number" then return nil end
+    local p = daylight()
+    if p and type(p.Ago) == "function" then
+        local ok, words = pcall(p.Ago, now() - age)
+        if ok and type(words) == "string" and words ~= "" then return config.seen:format(words) end
+    end
+    return config.seen:format(Pricing.FormatAge(age))
+end
+
+-- What one of `itemID` sells for, for display; never ranks recipes. Returns the vendor price,
+-- the auction price shown, the auction price after the cut, the auction source's key and the
+-- auction price's age in seconds. From Daylight UI's Auction House the shown price is its
+-- tooltip's number, with no cut; from any other source it is the price after the cut. An item
+-- not loaded yet has no vendor price, so it is asked for and its arrival redraws.
 function Pricing.SaleValue(itemID)
     local name, _, _, _, _, _, _, _, _, _, vendor = C_Item.GetItemInfo(itemID)
     if not name then CP.RequestItem(itemID) end
-    local ah = auctionPrice(itemID)
-    return vendor and vendor > 0 and vendor or nil, ah and math.floor(ah * AH_CUT) or nil
+    vendor = vendor and vendor > 0 and vendor or nil
+    local ah, key, age = auctionPrice(itemID, true)
+    if not ah then return vendor end
+    local net = Pricing.AfterCut(ah)
+    return vendor, key == "daylight" and ah or net, net, key, age
 end
 
 -- "1g 20s", "45s", "8c".

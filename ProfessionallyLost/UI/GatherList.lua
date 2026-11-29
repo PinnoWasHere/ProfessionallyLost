@@ -2164,17 +2164,29 @@ function GatherList.PriceForms(value, tag)
 end
 
 -- What one `item` sells for: the auction price when it beats the vendor's, else the vendor's.
--- Returns value, tag ("AH" or "Vendor"), stale, and the auction price's age in seconds. Both
--- prices are after the auction cut, so they compare like for like. An auction source that gives
+-- Returns value, tag ("AH" or "Vendor"), stale, the auction price's age in seconds, what the
+-- sale leaves (rows rank by it) and the auction source's key. `value` is the price shown, the
+-- number Daylight UI's tooltip shows when the price is its; the auction price after the cut
+-- decides against the vendor's, so the two compare like for like. An auction source that gives
 -- no age is never stale.
 function GatherList.SalePrice(item)
-    local vendor, ah = CP.Pricing.SaleValue(item)
-    if ah and (not vendor or ah > vendor) then
+    local vendor, ah, net, source = CP.Pricing.SaleValue(item)
+    net = net or ah
+    if ah and (not vendor or net > vendor) then
         local age = CP.Pricing.AuctionAge(item)
-        return ah, GatherList.TAG_AH, age ~= nil and age > GatherList.FARM_STALE_AGE, age
+        return ah, GatherList.TAG_AH, age ~= nil and age > GatherList.FARM_STALE_AGE, age, net, source
     end
-    if vendor then return vendor, GatherList.TAG_VENDOR, false end
+    if vendor then return vendor, GatherList.TAG_VENDOR, false, nil, vendor end
     return nil, nil, false
+end
+
+GatherList.FARM_TIP_AH = "Auction"
+
+-- The hover line of a Profit or Best farm row priced by Daylight UI's Auction House, in its
+-- tooltip's style: { "Auction", "<coins> each · Seen 22 h ago" } (WorldTips.Price).
+function GatherList.SaleTip(sale)
+    return { GatherList.FARM_TIP_AH, CP.WorldTips.Price(sale.value, CP.Pricing.Seen(sale.source, sale.age)),
+             S.color.text }
 end
 
 -- The older of two ages; either may be nil.
@@ -2184,8 +2196,9 @@ local function older(a, b)
 end
 
 -- What the player can farm in `zone` with `skills`: { { item, value } }, most valuable first.
--- `value` is one item's sale (SalePrice), nil when unknown; `tag` says which ("AH" or "Vendor"),
--- `stale` that an auction price is old, `age` its age in seconds. The same goods Farm's sections
+-- `value` is one item's sale price shown (SalePrice), nil when unknown; `tag` says which ("AH" or
+-- "Vendor"), `stale` that an auction price is old, `age` its age in seconds, `net` what the sale
+-- leaves after the cut (the order), `source` the auction source's key. The same goods Farm's sections
 -- list: leathers, herbs and ore the skills reach, Cooking's goods a creature here drops as a grind
 -- spot counts it (Gather.GrindSource, as the row's pin finds it), cloth and the fish in `items`.
 function GatherList.FarmGoods(zone, items, skills)
@@ -2193,9 +2206,10 @@ function GatherList.FarmGoods(zone, items, skills)
     local function add(item)
         if item and item > 0 and not seen[item] then
             seen[item] = true
-            local value, tag, stale, age = GatherList.SalePrice(item)
+            local value, tag, stale, age, net, source = GatherList.SalePrice(item)
             if not value then CP.ItemName(item) end
-            out[#out + 1] = { item = item, value = value, tag = tag, stale = stale, age = age }
+            out[#out + 1] = { item = item, value = value, tag = tag, stale = stale, age = age, net = net,
+                              source = source }
         end
     end
     if skills[Gather.SKINNING] then
@@ -2220,16 +2234,23 @@ function GatherList.FarmGoods(zone, items, skills)
         if r.prof == Gather.FISHING and CP.Pricing.IsFish(r.itemID) and GatherList.Listed(r) then add(r.itemID) end
     end
     table.sort(out, function(a, b)
-        local va, vb = a.value or -1, b.value or -1
+        local va, vb = a.net or a.value or -1, b.net or b.value or -1
         if va ~= vb then return va > vb end
         return a.item < b.item
     end)
     return out
 end
 
+-- The hover price of a row whose auction price is Daylight UI's, nil for any other row.
+local function daylightSale(g)
+    if g.tag ~= GatherList.TAG_AH or g.source ~= "daylight" then return nil end
+    return { value = g.value, tag = g.tag, age = g.age, source = g.source }
+end
+
 -- The other zones with the dearest materials the player's skills reach:
--- { { text = "Zone (Material)", zone, item, zoneID, itemID, info = "45s ea (AH)" } }, at most
--- FARM_SHOW, the most valuable first, `zone` left out. The second value is true while a search
+-- { { text = "Zone (Material)", zone, item, zoneID, itemID, info = "45s ea (AH)", sale } }, at most
+-- FARM_SHOW, the most valuable after the cut first, `zone` left out. `sale` is the hover's price
+-- for a Daylight UI price (SaleTip). The second value is true while a search
 -- still runs (Farm.FOUND then rebuilds the list). The third is the oldest auction price used, in
 -- seconds, or nil. A material whose item data has not loaded yet is asked for; its arrival
 -- rebuilds the list with its vendor price.
@@ -2237,15 +2258,15 @@ function GatherList.FarmBetter(zone)
     local skills, level = Gather.Skills(), Gather.PlayerLevel()
     local cand = {}
     for _, item in ipairs(CP.Farm.Items(skills, level, GatherList.FARM_MIN_CHANCE)) do
-        local value, tag, _, age = GatherList.SalePrice(item)
+        local value, tag, _, age, net, source = GatherList.SalePrice(item)
         if value and value > 0 then
-            cand[#cand + 1] = { item = item, value = value, tag = tag, age = age }
+            cand[#cand + 1] = { item = item, value = value, tag = tag, age = age, net = net or value, source = source }
         elseif not value then
             CP.ItemName(item)
         end
     end
     table.sort(cand, function(a, b)
-        if a.value ~= b.value then return a.value > b.value end
+        if a.net ~= b.net then return a.net > b.net end
         return a.item < b.item
     end)
     local opts = { level = level, side = UnitFactionGroup("player"), skills = skills,
@@ -2260,7 +2281,7 @@ function GatherList.FarmBetter(zone)
             local place, item = zoneName(found.zone), nameOf(c.item)
             out[#out + 1] = { text = ("%s (%s)"):format(place, item), zone = place, item = item,
                 zoneID = found.zone, itemID = c.item,
-                prices = GatherList.PriceForms(c.value, c.tag) }
+                prices = GatherList.PriceForms(c.value, c.tag), sale = daylightSale(c) }
             out[#out].info = out[#out].prices[1]
             old = older(old, c.age)
         end
@@ -2338,7 +2359,8 @@ function GatherList.WorthLines(zone, items, skills)
             text = iconText(g.item, nameOf(g.item)), pin = nav, click = nav, nav = { item = g.item, zone = zone },
             info = g.value and GatherList.FARM_EACH:format(CP.Pricing.Format(g.value), g.tag)
                 or GatherList.FARM_NO_PRICE,
-            prices = g.value and GatherList.PriceForms(g.value, g.tag) or nil }
+            prices = g.value and GatherList.PriceForms(g.value, g.tag) or nil,
+            sale = daylightSale(g), title = nameOf(g.item) }
     end
     if better and #better > 0 then
         -- One row per zone, the lead on the first; the price sits in the info column like a material's.
@@ -2351,7 +2373,7 @@ function GatherList.WorthLines(zone, items, skills)
                 nav = { item = b.itemID, zone = b.zoneID },
                 fit = { zone = b.zone, item = b.item, lead = i == 1 },
                 text = i == 1 and GatherList.FARM_BETTER:format(b.text) or b.text, info = b.info,
-                prices = b.prices }
+                prices = b.prices, sale = b.sale }
             lead = lead or out[#out]
         end
     elseif waiting then
@@ -3084,13 +3106,19 @@ local function wrapAt(list, barShown)
             local full
             line.text, full = GatherList.FarmFit(line.fit, room - GAP - info)
             line.tip = line.text ~= full and { full } or nil
-            if priceTip then
+            if line.sale then
+                line.tip = { full, GatherList.SaleTip(line.sale) }
+            elseif priceTip then
                 line.tip = line.tip or { full }
                 line.tip[#line.tip + 1] = priceTip
             end
         else
             wrapLine(out, line, room, info, indent)
-            if line.prices then line.tip = priceTip and { priceTip } or nil end
+            if line.sale then
+                line.tip = { line.title or line.baseText, GatherList.SaleTip(line.sale) }
+            elseif line.prices then
+                line.tip = priceTip and { priceTip } or nil
+            end
         end
     end
     return out
