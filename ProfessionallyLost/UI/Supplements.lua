@@ -42,8 +42,9 @@ local function sameUses(a, b)
 end
 
 -- Saves `list` (Plan.Supplement's answer) as profession `id`'s extras showing now. A key not saved
--- before is new and circles when drawn; a key gone from the list stops circling.
-function Supplements.Note(id, list)
+-- before is new and circles when drawn; a key gone from the list stops circling. `holds` (optional,
+-- Plan.CoverHolds) is the covered step's held stock, saved under the step's name `step`.
+function Supplements.Note(id, list, holds, step)
     local all = saved()
     if not (all and id) then return end
     local was = all[id]
@@ -57,6 +58,10 @@ function Supplements.Note(id, list)
             if not have or u.count > have.n then uses[u.itemID] = { n = u.count, name = s.name } end
         end
     end
+    for _, u in ipairs(holds or {}) do
+        local have = uses[u.itemID]
+        if not have or u.count > have.n then uses[u.itemID], any = { n = u.count, name = step }, true end
+    end
     for key in pairs(before) do
         if not keys[key] then fresh[key], circleUntil[key] = nil, nil end
     end
@@ -65,15 +70,19 @@ function Supplements.Note(id, list)
     if changed and CP.NeededMarks then CP:Soon("neededMarks", CP.NeededMarks.Refresh) end
 end
 
--- The extras for `live` (Plan.Current or Plan.Shut), saved as its profession's extras showing now.
--- An extra that starts or stops covering the rest of the step (Plan.SetCover) saves the guide's
--- needs again at once, and redraws the panel once the draw that found it ends.
+-- The extras for `live` (Plan.Current or Plan.Shut), saved as its profession's extras showing now,
+-- with the covered step's held stock (Plan.CoverHolds). An extra that starts or stops covering the
+-- rest of the step (Plan.SetCover) saves the guide's needs again at once, and redraws the panel once
+-- the draw that found it ends.
 function Supplements.For(live)
     local id = live and live.prof and (CP.Window and CP.Window.KeyOf(live) or live.prof.id)
     if not id then return {} end
     local list = live.guide and live.plan and CP.Plan.Supplement(live) or {}
-    Supplements.Note(id, list)
-    if live.guide and CP.Plan.SetCover(live, list) then
+    local changed = live.guide and CP.Plan.SetCover(live, list)
+    local holds, step
+    if live.guide then holds, step = CP.Plan.CoverHolds(live) end
+    Supplements.Note(id, list, holds, step)
+    if changed then
         CP.Gather.SaveNeeds({ guide = live.guide, prof = live.prof, plan = live.plan, learned = live.learned,
                               shapedBy = live.shapedBy })
         CP:Soon("supplementCover", function()

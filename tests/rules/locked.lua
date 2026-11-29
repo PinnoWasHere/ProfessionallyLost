@@ -4,8 +4,7 @@
 -- profession's window open, the guide's main craft rows as drawn from Plan.Current:
 --   * a row locked at the last look and still locked now keeps its recipe, range and count; the
 --     current one counts down by the crafts of it (once they run out, its rest is counted again), and
---     after points from a craft of another of the guide's recipes (a supplement) by at most its count,
---     and to none while a supplement covers the rest of it;
+--     after points from a craft of another of the guide's recipes (a supplement) by at most its count;
 --   * when the unlocked rows changed, the rows that changed cost at least Plan.BETTER_BY less than
 --     the ones they replaced at this look's costs (Plan.RouteCost), unless those can't be done or
 --     an upgrade gave them up (Plan.Dropped); the locked rows hold through an upgrade too;
@@ -201,12 +200,6 @@ function Rules.Locked(ctx)
             if id and id ~= last.cur.spell then others = others + n - (last.castsAll[spell] or 0) end
         end
         local recounted = others > 0 and skill > last.skill
-        -- An extra that covers the rest of the current step (Plan.Supplement) may take its crafts left
-        -- down to none (owner, 2026-11-29).
-        local covered = false
-        for _, s in ipairs(CP.Plan.Supplement(live)) do
-            if s.covers then covered = true end
-        end
         local held = {}
         for i, row in ipairs(last.rows) do
             if last.locks[i] and still[i] and row.to > skill then
@@ -217,7 +210,6 @@ function Rules.Locked(ctx)
                     lo = math.max(1, row.crafts - made)
                     hi = wasCur and lo or row.crafts
                     if recounted then lo = 1 end
-                    if covered then lo = 0 end
                 end
                 local spent = isNow(row) and made >= row.crafts
                 local want = lo

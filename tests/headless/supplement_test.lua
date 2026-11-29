@@ -290,15 +290,33 @@ for _, case in ipairs({ { skill = 165, heavy = 194, crafts = 11 }, { skill = 171
             "the card says it covers the rest of this step")
         T.eq(dusky and dusky.uses, { { itemID = HEAVY, count = case.crafts * PER_DUSKY } }, "its Heavy Leather")
         T.eq(cur.to, 176, "the step's end holds")
-        T.eq(CP.Plan.StepCrafts(cur), 0, "the step's crafts left are 0")
+        T.eq(CP.Plan.StepCrafts(cur), case.crafts, "the step reads its own crafts left, as without the extra")
+        T.eq(cur.left, 0, "the needs count none of the step's crafts")
         T.eq(need(WHELP_SCALE), 0, "the step's Green Whelp Scales are no longer needed")
-        T.eq(scaleNeeds(), "", "no tooltip line asks for the scales")
-        T.eq(CP.NeededMarks.Needed(WHELP_SCALE), nil, "no bag mark on the scales")
+        T.eq((CP.charDB.gatherNeeds[LW] or {})[WHELP_SCALE], nil, "Gathering's saved needs hold no scales")
+        local entries = CP.Queue.Build(live.guide, live.prof.skill, live.prof.max, CP.Queue.End(live.guide),
+            live.plan, live.learned)
+        local shop
+        for _, m in ipairs(CP.Queue.Materials(entries)) do
+            if m.itemID == WHELP_SCALE then shop = m.need end
+        end
+        T.eq(shop, nil, "Buy for guide lists no scales")
+
+        -- The 6 scales held stay stock for the step, so they read Guide Required and keep their mark.
+        T.eq(scaleNeeds(), CP.Supplements.REQUIRED, "the held scales read Guide Required, no guide need")
+        local right
+        for _, l in ipairs(CP.ItemTooltip.Lines(WHELP_SCALE)) do
+            if l[1] == CP.Supplements.REQUIRED then right = l[2] end
+        end
+        T.eq(right, CP.Supplements.REQUIRED_FOR:format(6, "Green Whelp Bracers"), "x6 for the step")
+        T.ok(CP.NeededMarks.Needed(WHELP_SCALE) ~= nil, "the scales keep their bag mark")
+
         local saved = CP.charDB.nextStep and CP.charDB.nextStep[LW]
-        T.eq(saved and saved.crafts, 0, "Next up's saved step has 0 crafts")
+        T.eq(saved and saved.crafts, case.crafts, "Next up's saved step reads the step's crafts")
+        T.eq(saved and saved.short, 0, "short of nothing: no scales to gather")
         local again = saved and CP.Gather.LiveStep(LW, saved)
-        T.eq(again and again.crafts, 0, "and so does Next up read again from the bags")
-        T.eq(again and again.short, 0, "short of nothing")
+        T.eq(again and again.crafts, case.crafts, "and so does Next up read again from the bags")
+        T.eq(again and again.short, 0, "still short of nothing")
         CraftWorld.Close()
     end)
 end
@@ -340,10 +358,11 @@ T.test("a step whose product a later step keeps keeps those crafts' Heavy Leathe
     CraftWorld.Close()
 end)
 
-T.test("selling the leather ends the cover: the step's crafts and its scales come back", function()
+T.test("selling the leather ends the cover: the step's needs and its scales come back", function()
     local live, cur = owner(165, 194)
     if not cur then return CraftWorld.Close() end
-    T.eq(CP.Plan.StepCrafts(cur), 0, "covered: 0 crafts left")
+    T.eq(CP.Plan.StepCrafts(cur), 11, "covered: the step reads its 11 crafts")
+    T.eq(cur.left, 0, "covered: its needs count none")
     T.eq(need(WHELP_SCALE), 0, "covered: no scales needed")
     CraftWorld.SetBag(HEAVY, 100)
     T.advance(1)
@@ -351,44 +370,71 @@ T.test("selling the leather ends the cover: the step's crafts and its scales com
     cur = current(live)
     local dusky = find(CP.Plan.Supplement(live), DUSKY)
     T.ok(not (dusky and dusky.covers), "100 Heavy Leather no longer covers the step")
-    T.eq(CP.Plan.StepCrafts(cur), 11, "the step's 11 crafts are back")
+    T.eq(CP.Plan.StepCrafts(cur), 11, "the step's 11 crafts hold")
+    T.eq(cur.left, nil, "its needs count every craft again")
     T.eq(need(WHELP_SCALE), 66, "its 66 Green Whelp Scales are needed again")
     T.ok(scaleNeeds() ~= "", "the tooltip asks for the scales again")
+    T.eq(scaleNeeds():find(CP.Supplements.REQUIRED, 1, true), nil, "as a guide need, not Guide Required")
+    local saved = CP.charDB.nextStep and CP.charDB.nextStep[LW]
+    T.eq(saved and saved.item, WHELP_SCALE, "Next up sends the player for scales again")
+    T.eq(saved and saved.short, 60, "60 short")
     CraftWorld.SetBag(HEAVY, 194)
     T.advance(1)
-    T.eq(CP.Plan.StepCrafts(current(CP.Plan.Current())), 0, "the leather back: covered again")
+    T.eq(current(CP.Plan.Current()).left, 0, "the leather back: covered again")
     T.eq(need(WHELP_SCALE), 0, "and the scales drop again")
     CraftWorld.Close()
 end)
 
-T.test("a covered step's row reads covered in the muted colour; its range holds", function()
-    local live, cur = owner(165, 194)
+-- The guide's info column of the current step row and of the Dusky Bracers extra row.
+local function bothRows()
+    CP.Panel:Refresh()
+    T.advance(1)
+    local GT = CP.GuideTab
+    local step, extra
+    for _, r in ipairs(GT.ui.drawn or {}) do
+        if r.current and not r.side and not r.supplement then step = r end
+        if r.supplement and r.supplement.guideID == DUSKY then extra = r end
+    end
+    local a, b
+    if step then a = select(3, GT.RowTexts(step)) end
+    if extra then b = select(3, GT.RowTexts(extra)) end
+    return step, extra, tostring(a), tostring(b)
+end
+
+T.test("a covered step's row and its extra's row both read their crafts; each craft recounts both", function()
+    local live, cur = owner(171, 98)
     if not cur then return CraftWorld.Close() end
     World.set(CP.db, "hideInCombat", false)
     World.set(CP.charDB, "guideMode", "one")
     CP.Panel.frame:Show()
     CP.Panel.tabs.guide.button:GetScript("OnClick")()
     T.advance(1)
-    CP.Panel:Refresh()
-    T.advance(1)
     local GT = CP.GuideTab
-    local row
-    for _, r in ipairs(GT.ui.drawn or {}) do
-        if r.current and not r.side and not r.supplement then row = r break end
+    local step, extra, a, b = bothRows()
+    T.eq(step and step.spell, GREEN_WHELP, "the step row stays")
+    T.eq(step and GT.RowTexts(step), "171-176", "its range holds")
+    T.eq(a .. " | " .. b, "~5 crafts | ~5 crafts", "the step row and the extra row each read ~5 crafts")
+    T.ok(extra and extra.supplement.covers, "the extra covers the rest of the step")
+    T.ok(extra and GT.ExtraStatus(extra.supplement):find(GT.EXTRA_REST, 1, true) ~= nil,
+        "the extra's card says it covers the rest of this step")
+    if step then
+        local bt = CreateFrame("Button", nil, GT.ui.scroll)
+        bt:SetSize(300, GT.RowHeight())
+        GT.PaintRow(bt, step)
+        T.eq(bt.info:GetText(), "~5 crafts", "the painted info column")
     end
-    T.eq(row and row.spell, GREEN_WHELP, "the step row stays")
-    if not row then return CraftWorld.Close() end
-    local range, name, info = GT.RowTexts(row)
-    T.eq({ range, name, info }, { "165-176", "Green Whelp Bracers", GT.COVERED }, "range unchanged, info reads covered")
-    local b = CreateFrame("Button", nil, GT.ui.scroll)
-    b:SetSize(300, GT.RowHeight())
-    GT.PaintRow(b, row)
-    T.eq(b.info:GetText(), "covered", "the painted info column")
-    local ink
-    World.set(b.info, "SetTextColor", function(_, r, g, bl) ink = ("%.2f %.2f %.2f"):format(r, g, bl) end)
-    GT.PaintRow(b, row)
-    local m = CP.Style.color.muted
-    T.eq(ink, ("%.2f %.2f %.2f"):format(m[1], m[2], m[3]), "in the muted colour")
+
+    -- Two Dusky Bracers: 2 points, so 3 of either reach 176.
+    CraftWorld.SetBag(BLACK_DYE, 2)
+    CraftWorld.SetBag(RUNE_THREAD, 4)
+    T.advance(1)
+    C_TradeSkillUI.CraftRecipe(DUSKY, 2)
+    for _ = 1, 2 do CraftWorld.Cast() end
+    T.advance(1)
+    T.eq(CP.Plan.Current().prof.skill, 173, "two points")
+    step, extra, a, b = bothRows()
+    T.eq(a .. " | " .. b, "~3 crafts | ~3 crafts", "after 2 Dusky Bracers both rows read ~3 crafts")
+    T.eq(need(WHELP_SCALE), 0, "still covered: no scales needed")
     CP.Panel.frame:Hide()
     CraftWorld.Close()
 end)
