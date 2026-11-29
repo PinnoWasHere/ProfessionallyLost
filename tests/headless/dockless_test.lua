@@ -99,8 +99,9 @@ for _, host in ipairs(HOSTS) do
     end)
 end
 
-T.test("the close X closes the guide window, and a profession window opening keeps it closed", function()
+T.test("the close X closes the guide window; with Open with profession window off, a profession window keeps it closed", function()
     scene("game")
+    World.set(CP.db, "openWithProfession", false)
     W.closeButton:GetScript("OnClick")(W.closeButton)
     T.ok(not P.frame:IsShown() and W.Closed(), "closed")
     open("game")

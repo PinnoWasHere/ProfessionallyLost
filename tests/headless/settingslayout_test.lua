@@ -13,7 +13,7 @@ local BEFORE = {
     gatherAttached = true, gatherSide = "right", minimapButton = true, guideSteps = 4,
     textScale = 1, windowOpacity = 0.85, font = "general",
     -- Added after the tidy, on by default.
-    whatsNew = true, newerNotice = true,
+    whatsNew = true, newerNotice = true, openWithProfession = true,
 }
 
 -- Glowey's Recipes' own labels, used as they stand on its page (owner, 2026-11-27).
@@ -23,7 +23,7 @@ local THEIR_LABELS = { ["Guide line in item tooltips"] = true }
 local ORDER = {
     { "Guides", { "collect", "note", "fishCook", "deEnchant", "mapzRoute" } },
     { "Guide window", { "guideSteps", "Guide window scale", "textScale", "font", "windowOpacity",
-                        "hideInCombat", "minimapButton" } },
+                        "hideInCombat", "openWithProfession", "minimapButton" } },
     { "Gathering window", { "gatherAttached", "gatherSide", "Gathering window scale", "vendorAlerts",
                            "mapIcons", "otherZones", "gatherHideInCombat" } },
     { "Tooltips and bags", { "itemTooltip", "unitTooltip", "neededMarks" } },
