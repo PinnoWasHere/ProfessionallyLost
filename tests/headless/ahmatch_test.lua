@@ -2,8 +2,9 @@
 -- "Auction" line shows, in its style (owner, 2026-11-29). The owner's Green Whelp Scale: Daylight
 -- UI's tooltip read "Auction 15s · Seen 22 h ago", the cheapest unit at the last sighting, while
 -- AuctionPrices.Item gave its usual price, 8s 50c, for a sighting over 12 hours old; Farm showed 8s.
--- The cut is left out of the price shown and kept in what a sale leaves. Other price addons keep
--- their numbers.
+-- The cut is left out of the price shown, from every source, and kept in what a sale leaves,
+-- which weighs it against the vendor's and orders Farm's rows. Other price addons keep their
+-- sources and get no age words.
 
 local CP = ProfLost
 local G, GL, Farm, RM, Pricing, IT, WT = CP.Gather, CP.GatherList, CP.Farm, CP.RouteMap, CP.Pricing,
@@ -151,18 +152,24 @@ T.test("a world node's Auction line is Daylight UI's number, coins and age", fun
     T.eq(nodeTip(), { "Auction|<coins 95> each · Seen 22 h ago" })
 end)
 
-T.test("another price addon keeps its numbers and words", function()
+T.test("another price addon's price is shown before the cut too, with no age words", function()
     herbs()
     items({ [SCALE] = 200, [PEACEBLOOM] = 10 })
     AuctionatorWorld.begin({ prices = { [SCALE] = 1000, [PEACEBLOOM] = 100 }, ages = { [SCALE] = 1 } })
-    T.eq({ Pricing.SaleValue(SCALE) }, { 200, 950, 950, "auctionator", 86400 }, "after the cut, as before")
-    T.eq({ GL.SalePrice(SCALE) }, { 950, GL.TAG_AH, false, 86400, 950, "auctionator" })
-    T.eq(nodeTip(), { "Auction|95c each" }, "no age words")
+    T.eq({ Pricing.SaleValue(SCALE) }, { 200, 1000, 950, "auctionator", 86400 }, "shown, then after the cut")
+    T.eq({ GL.SalePrice(SCALE) }, { 1000, GL.TAG_AH, false, 86400, 950, "auctionator" })
+    T.eq(nodeTip(), { "Auction|1s each" }, "no age words")
     World.set(IT, "Needs", function() return { { name = "Leatherworking", need = 30 } } end)
     World.set(IT, "StepNeeds", function() return {} end)
     World.set(CP.Purchases, "Have", function() return 30 end)
     local lines = IT.Lines(SCALE)
-    T.eq(lines[#lines][2], "9s 50c each", "the item tooltip as before")
+    T.eq(lines[#lines][2], "10s each", "the item tooltip")
+end)
+
+T.test("a vendor price beats another addon's auction price only after the cut", function()
+    items({ [SCALE] = 960 })
+    AuctionatorWorld.begin({ prices = { [SCALE] = 1000 } })
+    T.eq({ GL.SalePrice(SCALE) }, { 960, GL.TAG_VENDOR, false, nil, 960 }, "960 beats 950 after the cut")
 end)
 
 -- 3. Farm's rows and their hovers ---------------------------------------------------------------

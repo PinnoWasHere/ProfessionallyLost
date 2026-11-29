@@ -47,8 +47,8 @@ T.test("prices come from DaylightMogul, then Daylight UI's Auction House, then A
     T.eq(select(2, Pricing.Get(THREAD, { 10, true })), "vendor", "a vendor good stays at the vendor")
     T.eq({ select(2, Pricing.SaleValue(MEDIUM)) }, { 41, math.floor(41 * 0.95), "daylight", 0 },
         "sale value reads the same order: Daylight UI's price shown, then after the cut")
-    T.eq({ select(2, Pricing.SaleValue(LIGHT)) }, { math.floor(50 * 0.95), math.floor(50 * 0.95), "mogul" },
-        "DaylightMogul's shown after the cut, as before")
+    T.eq({ select(2, Pricing.SaleValue(LIGHT)) }, { 50, math.floor(50 * 0.95), "mogul" },
+        "DaylightMogul's shown before the cut too")
 end)
 
 T.test("Glowey's Recipes prices last, after our own scan, through its public API", function()

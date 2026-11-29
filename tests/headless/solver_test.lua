@@ -107,7 +107,7 @@ T.test("sale value compares vendor and auction after the cut", function()
     T.eq(select(1, CP.Pricing.SaleValue(4239)), 120)
     T.eq(select(2, CP.Pricing.SaleValue(4239)), nil, "no DaylightMogul, no auction price")
     DaylightMogul = { API = { Price = function() return 1000 end } }
-    T.eq(select(2, CP.Pricing.SaleValue(4239)), 950)
+    T.eq({ select(2, CP.Pricing.SaleValue(4239)) }, { 1000, 950, "mogul" }, "shown before the cut, then after it")
     DaylightMogul = nil
 end)
 

@@ -2165,10 +2165,9 @@ end
 
 -- What one `item` sells for: the auction price when it beats the vendor's, else the vendor's.
 -- Returns value, tag ("AH" or "Vendor"), stale, the auction price's age in seconds, what the
--- sale leaves (rows rank by it) and the auction source's key. `value` is the price shown, the
--- number Daylight UI's tooltip shows when the price is its; the auction price after the cut
--- decides against the vendor's, so the two compare like for like. An auction source that gives
--- no age is never stale.
+-- sale leaves (rows rank by it) and the auction source's key. `value` is the price shown, before
+-- the cut (Pricing.SaleValue); the auction price after the cut decides against the vendor's, so
+-- the two compare like for like. An auction source that gives no age is never stale.
 function GatherList.SalePrice(item)
     local vendor, ah, net, source = CP.Pricing.SaleValue(item)
     net = net or ah

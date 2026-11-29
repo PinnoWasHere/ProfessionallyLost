@@ -708,17 +708,17 @@ end
 
 -- What one of `itemID` sells for, for display; never ranks recipes. Returns the vendor price,
 -- the auction price shown, the auction price after the cut, the auction source's key and the
--- auction price's age in seconds. From Daylight UI's Auction House the shown price is its
--- tooltip's number, with no cut; from any other source it is the price after the cut. An item
--- not loaded yet has no vendor price, so it is asked for and its arrival redraws.
+-- auction price's age in seconds. The shown price never has the cut taken off, whatever the
+-- source; from Daylight UI's Auction House it is its tooltip's number. The price after the cut
+-- is for weighing a sale against the vendor's. An item not loaded yet has no vendor price, so
+-- it is asked for and its arrival redraws.
 function Pricing.SaleValue(itemID)
     local name, _, _, _, _, _, _, _, _, _, vendor = C_Item.GetItemInfo(itemID)
     if not name then CP.RequestItem(itemID) end
     vendor = vendor and vendor > 0 and vendor or nil
     local ah, key, age = auctionPrice(itemID, true)
     if not ah then return vendor end
-    local net = Pricing.AfterCut(ah)
-    return vendor, key == "daylight" and ah or net, net, key, age
+    return vendor, ah, Pricing.AfterCut(ah), key, age
 end
 
 -- "1g 20s", "45s", "8c".
