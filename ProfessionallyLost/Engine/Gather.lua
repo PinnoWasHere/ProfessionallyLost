@@ -1822,9 +1822,17 @@ function Gather.ZoneRange(zone, line)
 end
 
 -- The skill a target gives skill-ups from at `rank`: its highest need the rank reaches, or
--- nil when the rank reaches none of it.
+-- nil when the rank reaches none of it. Beasts need Gather.CorpseSkill of their level, so a
+-- run of levels gives the need of the highest level the rank skins.
 function Gather.TargetReq(t, rank)
     if rank < t.req then return nil end
+    if t.minLevel and t.maxLevel then
+        for level = t.maxLevel, t.minLevel, -1 do
+            local need = Gather.CorpseSkill(level)
+            if need <= rank then return need end
+        end
+        return nil
+    end
     return math.min(t.reqHi, math.max(t.req, rank))
 end
 
