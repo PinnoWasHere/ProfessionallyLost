@@ -336,7 +336,8 @@ local SCENES = {
     { name = "Cooking 150", line = COOKING, profs = { [COOKING] = 150 }, collect = true,
       -- Lobster Stew and Poached Sunscale Salmon sit at a camp Iron Oven and left the guide. Nightfin
       -- Soup (18243) fills 285-300 as a gap filler: no orange or yellow recipe without a fish reaches it.
-      want = "150-175:3376:26:49.400000000000006|6500:27:;175-225:13028:52:31.199999999999999;225-235:13028:16:9.5999999999999996;235-285:20626:58:127.60000000000001|21175:177:;285-300:18243:17:102" },
+      -- Its "or" row is Undermine Clam Chowder, green there (owner, 2026-11-29).
+      want = "150-175:3376:26:49.400000000000006|6500:27:;175-225:13028:52:31.199999999999999;225-235:13028:16:9.5999999999999996;235-285:20626:58:127.60000000000001|21175:177:;285-300:18243:17:102|20626:53:" },
     { name = "Tailoring 100 with Enchanting", line = TAILOR, profs = { [ENCHANTING] = 60, [TAILOR] = 100 }, collect = true, first = ENCHANTING,
       -- Bolt of Silk Cloth (3839) leads from 100: Wool Cloth is a creature drop, dearer than the skin it
       -- was read as, so the woolen shoulders cost more than the silk bolts. The silk shirts disenchant
