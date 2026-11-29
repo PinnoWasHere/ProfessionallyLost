@@ -115,18 +115,19 @@ T.test("spare stock puts an extra right under the current step; none without it;
     T.eq(x.supplement.guideID, DUSKY, "Dusky Bracers")
     T.eq(indexOf(x.key), currentIndex() + 1, "right under the current step")
     T.eq(GT.ui.drawn[currentIndex()].spell, GREEN_BRACERS, "the step is still Green Leather Bracers")
-    T.eq(CP.GuideTab.ExtraInfo(x.supplement), "x3 · your 48 Heavy Leather", "the grey info")
+    T.eq(CP.GuideTab.ExtraInfo(x.supplement), "~3 crafts", "the info reads as a step row's")
     local b = painted(x)
     T.eq(b.name:GetText(), "Dusky Bracers", "the recipe name")
-    T.eq(b.extraInfo:GetText(), "x3 · your 48 Heavy Leather")
-    T.ok(b.extraInfo:IsShown() and b.extraIcon:IsShown() and b.arrow:IsShown(), "arrow, item icon and info show")
+    T.eq(b.info:GetText(), "~3 crafts", "the info column, as a step row")
+    T.eq(b.extraInfo, nil, "no extra text after the name")
+    T.ok(b.extraIcon:IsShown() and b.arrow:IsShown(), "arrow and item icon show")
     T.ok(not b.orText:IsShown(), "no \"or\"")
-    T.eq(b.info:GetText(), "", "nothing in the info column")
+    T.ok(not (b.name:GetText() or ""):find("your ", 1, true) and not b.info:GetText():find("your ", 1, true), "no \"your\" text")
     T.eq(plain(), before, "every other row is as it was")
 
     -- The same button drawn for a plain step loses the extra's parts.
     GT.PaintRow(b, stepRow())
-    T.ok(not b.extraInfo:IsShown() and not b.extraIcon:IsShown() and not b.arrow:IsShown(), "a plain step shows none of them")
+    T.ok(not b.extraIcon:IsShown() and not b.arrow:IsShown(), "a plain step shows neither")
     T.eq(b.name:GetText(), "Green Leather Bracers")
 
     -- Steps shown counts the extra with its step.
@@ -149,7 +150,7 @@ T.test("a click on an extra shows its card and changes nothing", function()
     T.eq(d.title:GetText(), "Dusky Bracers")
     T.eq(d.status:GetText(), "Extra for this step  ·  x3  ·  ~3 points  ·  buy 3 Black Dye, 6 Silken Thread",
         "what it is, what it gives and what it costs")
-    T.eq(d.sale:GetText(), "Each craft takes a Green Leather Bracers off this step. The step's end and every later step stay as they are.")
+    T.eq(d.sale:GetText(), "", "no explanation line")
     local counts = {}
     for _, line in ipairs(d.rows) do
         if line:IsShown() then counts[line.itemID] = { line.count:GetText(), line.tag:GetText(), line.done:IsShown() } end
@@ -326,7 +327,7 @@ T.test("the All view lists the extras under the card's step", function()
     local live = CP.Plan.Current()
     local card = GT.Card(live)
     T.eq(#(card.extras or {}), 1, "one extra line")
-    T.eq(card.extras[1].info, "x3 · your 48 Heavy Leather")
+    T.eq(card.extras[1].info, "~3 crafts")
     local plainCard = GT.Card(live)
     plainCard.extras = nil
     T.eq(GT.CardHeight(card) - GT.CardHeight(plainCard), GT.ExtraHeight(), "the line adds its height")
@@ -335,7 +336,7 @@ T.test("the All view lists the extras under the card's step", function()
     GT.InitCard(b, card)
     T.ok(b.extras[1] and b.extras[1]:IsShown(), "the line shows")
     T.eq(b.extras[1].name:GetText(), "Dusky Bracers")
-    T.eq(b.extras[1].info:GetText(), "x3 · your 48 Heavy Leather")
+    T.eq(b.extras[1].info:GetText(), "~3 crafts")
     GT.InitCard(b, plainCard)
     T.ok(not b.extras[1]:IsShown(), "a card without extras hides it")
     T.ok(not CP.Supplements.Circling(b.extras[1]), "and its circle")
