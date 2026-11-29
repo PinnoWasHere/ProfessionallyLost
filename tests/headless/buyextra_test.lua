@@ -121,13 +121,14 @@ T.test("the picked step buys the step's own materials", function()
     T.eq(c[BLACK_DYE], nil, "no Black Dye")
 end)
 
-T.test("nothing picked: the current step", function()
+T.test("nothing picked, no Cured Heavy Hide held: every point goes to the extra", function()
     scene()
     GT.Forget()
     merchant()
-    local s, c = step(), counts()
-    T.eq(c[FINE], per(s, FINE) * s.crafts)
-    T.eq(c[SILKEN], nil)
+    local x, c = extra(), counts()
+    T.eq(c[SILKEN], per(x, SILKEN) * x.supplement.crafts, "Silken Thread for the extra's crafts")
+    T.eq(c[FINE], nil, "no Fine Thread: the step makes no craft")
+    T.eq(B.ForText(), ("Dusky Bracers %d"):format(x.supplement.crafts))
 end)
 
 T.test("picking the extra while the merchant is open moves the offer to it, and back", function()
@@ -163,4 +164,147 @@ T.test("the tooltip and the confirmation name the row they buy for", function()
     GT.Pick(step())
     T.advance(B.CHECK_EVERY * 2)
     T.eq(tip()[2], ("For Green Leather Bracers (%d crafts)"):format(step().crafts), "the step by name")
+end)
+
+-- Owner, 2026-11-29: with nothing picked, Buy for guide buys for what held stock makes. The step
+-- takes the crafts its gathered materials cover, then its extra the points left.
+-- Leatherworking 171: Green Whelp Bracers 171-176 (6 Green Whelp Scale, 8 Heavy Leather, 2 Silken
+-- Thread a craft) with 6 scales held; 98 Heavy Leather make Dusky Bracers (16 Heavy Leather, 1 Black
+-- Dye, 2 Silken Thread), which covers the rest of the step.
+local GREEN_WHELP, WHELP_SCALE = 9202, 7392
+
+local function owner(scales, skill)
+    local list = known(171)
+    list[#list + 1] = GREEN_WHELP
+    MapWorld.begin({ zone = 1411, level = 40, side = "Horde" })
+    CraftWorld.begin({ professions = { [LW] = { rank = 171, max = 225, known = list } },
+                       bags = { [HEAVY] = 98, [WHELP_SCALE] = scales } })
+    World.set(CP.db, "collect", true)
+    World.set(CP.db, "hideInCombat", false)
+    World.set(CP.charDB, "guideMode", "one")
+    World.onEnd(function()
+        W.CancelPick()
+        CP.Crafting.Stop()
+        GT.Forget()
+    end)
+    CraftWorld.Open(LW)
+    T.advance(1)
+    CP.Panel.frame:Show()
+    CP.Panel.tabs.guide.button:GetScript("OnClick")()
+    T.advance(1)
+    if skill then
+        CraftWorld.SetSkill(LW, skill)
+        T.advance(1)
+    end
+    CP.Panel:Refresh()
+    T.eq(step() and step().spell, GREEN_WHELP, "the current step is Green Whelp Bracers")
+    T.eq(extra() and extra().supplement.guideID, DUSKY, "Dusky Bracers shows as its extra")
+end
+
+-- A merchant selling Black Dye (10s) and Silken Thread (4s 50c) behind MerchantFrame.
+local function dyeMerchant()
+    local slots = { { BLACK_DYE, 1000 }, { SILKEN, 450 } }
+    World.patch("GetMerchantNumItems", function() return #slots end)
+    World.patch("GetMerchantItemID", function(i) return slots[i] and slots[i][1] end)
+    World.patch("C_MerchantFrame.GetItemInfo", function(i)
+        local s = slots[i]
+        return s and { price = s[2], stackCount = 1, numAvailable = -1, isPurchasable = true }
+    end)
+    World.patch("GetMerchantItemMaxStack", function() return 20 end)
+    World.patch("GetMoney", function() return 100000000 end)
+    World.patch("BuyMerchantItem", function() end)
+    World.set(B, "open", true)
+    World.set(_G, "MerchantFrame", CreateFrame("Frame", nil, UIParent))
+    World.onEnd(function()
+        if B.open then T.fire("MERCHANT_CLOSED") end
+        if B.popup then B.popup:Hide() end
+    end)
+    T.fire("MERCHANT_SHOW")
+    T.advance(B.CHECK_EVERY * 2)
+end
+
+-- The tooltip's lines, a double line as "left | right".
+local function fullTip()
+    local out = {}
+    World.patch("GameTooltip.SetText", function(_, text) out[#out + 1] = text end)
+    World.patch("GameTooltip.AddLine", function(_, text) out[#out + 1] = text end)
+    World.patch("GameTooltip.AddDoubleLine", function(_, l, r) out[#out + 1] = l .. " | " .. r end)
+    local b = B.Button()
+    b:GetScript("OnEnter")(b)
+    return table.concat(out, " / ")
+end
+
+T.test("the owner's case: nothing picked buys for Green Whelp Bracers 1 and Dusky Bracers 4", function()
+    owner(6)
+    dyeMerchant()
+    local c = counts()
+    T.eq(c[BLACK_DYE], 4, "Black Dye for 4 Dusky Bracers")
+    T.eq(c[SILKEN], 10, "Silken Thread: 2 for the Green Whelp craft, 8 for 4 Dusky")
+    T.eq(fullTip(), "Buy for guide / Green Whelp Bracers 1 · Dusky Bracers 4 / 10 Silken Thread | "
+        .. CP.Pricing.Format(4500) .. " / 4 Black Dye | " .. CP.Pricing.Format(4000) .. " / Total | "
+        .. CP.Pricing.Format(8500) .. " / Asks first.")
+    local b = B.Button()
+    b:GetScript("OnClick")(b)
+    local body = B.popup.lines[1]:GetText()
+    T.eq(body, "For Green Whelp Bracers 1, Dusky Bracers 4: 10 Silken Thread, 4 Black Dye")
+end)
+
+T.test("the owner's case with the step picked buys the step's crafts alone", function()
+    owner(6)
+    local s = step()
+    GT.Pick(s)
+    dyeMerchant()
+    local c = counts()
+    T.eq(c[SILKEN], per(s, SILKEN) * s.crafts, "Silken Thread for every Green Whelp craft")
+    T.eq(c[BLACK_DYE], nil, "no Black Dye")
+    T.eq(B.ForText(), ("For Green Whelp Bracers (%d crafts)"):format(s.crafts))
+end)
+
+T.test("no scales held: every point goes to the extra", function()
+    owner(0)
+    dyeMerchant()
+    local n = extra().supplement.crafts
+    local c = counts()
+    T.eq(c[BLACK_DYE], n, "Black Dye for the extra's crafts")
+    T.eq(c[SILKEN], 2 * n, "Silken Thread for the extra's crafts only")
+    T.eq(B.ForText(), ("Dusky Bracers %d"):format(n))
+end)
+
+T.test("the split follows a craft of the step", function()
+    owner(6)
+    dyeMerchant()
+    T.eq(B.ForText(), "Green Whelp Bracers 1 · Dusky Bracers 4", "before")
+    CraftWorld.SetBag(WHELP_SCALE, 0)
+    CraftWorld.SetSkill(LW, 172)
+    T.advance(1)
+    CP.Panel:Refresh()
+    T.advance(B.CHECK_EVERY * 3)
+    local n = extra() and extra().supplement.crafts
+    T.eq(n, 4, "Dusky Bracers covers 172 to 176")
+    T.eq(B.ForText(), ("Dusky Bracers %s"):format(tostring(n)), "after: the extra's crafts from 172")
+    T.eq(counts()[BLACK_DYE], n)
+end)
+
+T.test("no extra: nothing picked buys the step's every craft", function()
+    MapWorld.begin({ zone = 1411, level = 40, side = "Horde" })
+    CraftWorld.begin({ professions = { [LW] = { rank = SKILL, max = 225, known = known(SKILL) } }, bags = {} })
+    World.set(CP.db, "collect", false)
+    World.set(CP.db, "hideInCombat", false)
+    World.set(CP.charDB, "guideMode", "one")
+    World.onEnd(function()
+        W.CancelPick()
+        CP.Crafting.Stop()
+        GT.Forget()
+    end)
+    CraftWorld.Open(LW)
+    T.advance(1)
+    CP.Panel.frame:Show()
+    CP.Panel.tabs.guide.button:GetScript("OnClick")()
+    T.advance(1)
+    CP.Panel:Refresh()
+    T.eq(extra(), nil, "no extra")
+    merchant()
+    local s, c = step(), counts()
+    T.eq(c[FINE], per(s, FINE) * s.crafts, "Fine Thread for every craft")
+    T.eq(B.ForText(), ("For Green Leather Bracers (%d crafts)"):format(s.crafts))
 end)

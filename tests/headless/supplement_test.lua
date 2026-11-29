@@ -300,9 +300,10 @@ for _, case in ipairs({ { skill = 165, heavy = 194, crafts = 11 }, { skill = 171
             if m.itemID == WHELP_SCALE then shop = m.need end
         end
         T.eq(shop, nil, "the Shop lists no scales")
+        -- With nothing picked the selection is the step; Buy for guide splits it (Buying.Split).
         local sel = CP.GuideTab.Selected(live, false)
-        T.eq(sel and sel.supplement and sel.supplement.guideID, DUSKY, "Buy for guide buys for the extra")
-        T.eq(sel and sel.crafts, case.crafts, "for its crafts")
+        T.eq(sel and sel.supplement, nil, "the selection is the step, not the extra")
+        T.eq(sel and sel.spell, GREEN_WHELP, "the current step")
 
         -- The 6 scales held stay stock for the step: the tooltip reads the step's need, and they keep
         -- their mark.
