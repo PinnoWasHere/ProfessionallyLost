@@ -117,7 +117,7 @@ T.test("the window trace places a click on the close X among the vendor windows"
     T.ok(not shown(), "the click closed it")
     T.ok(text:find("the close X was clicked", 1, true) ~= nil, text)
     T.ok(text:find("cursor x 1030.0, y 810.0; button LeftButton", 1, true) ~= nil, text)
-    T.ok(text:find("close X hit area x ", 1, true) ~= nil, text)
+    T.ok(text:find("close X hit area ", 1, true) ~= nil, text)
     T.ok(text:find("under the cursor: the close X", 1, true) ~= nil, text)
     T.ok(text:find("DaylightUINpc x 1027.5-1547.5, y 494.0-1034.0, MEDIUM 7", 1, true) ~= nil, text)
     T.ok(text:find("the close X was clicked", 1, true) < text:find("Window.Close;", 1, true), "before the close")

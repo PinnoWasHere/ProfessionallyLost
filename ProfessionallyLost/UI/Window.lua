@@ -1046,8 +1046,9 @@ local function placeOf(f, insets)
     local l, b, w, h = f:GetLeft(), f:GetBottom(), f:GetWidth(), f:GetHeight()
     local where = "no rect"
     if l and b and w and h then
-        local il, ir, it, ib = 0, 0, 0, 0
+        local il, ir, it, ib
         if insets and f.GetHitRectInsets then il, ir, it, ib = f:GetHitRectInsets() end
+        il, ir, it, ib = il or 0, ir or 0, it or 0, ib or 0
         where = ("x %.1f-%.1f, y %.1f-%.1f"):format(inUI(f, l + il), inUI(f, l + w - ir), inUI(f, b + ib),
             inUI(f, b + h - it))
     end
