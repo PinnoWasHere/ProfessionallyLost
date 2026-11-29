@@ -1203,16 +1203,12 @@ end
 -- CP.Supplements). A click shows the extra's card and changes nothing in the plan.
 -- The card's one button reads Open until the profession window has the extra's recipe selected,
 -- then Craft.
-CP.GuideTab.EXTRA_INFO = "x%d · %s"
-CP.GuideTab.EXTRA_YOUR = "your %s"
-CP.GuideTab.EXTRA_YOUR_N = "your %d %s"
 CP.GuideTab.EXTRA_REST = "covers the rest of this step"
 CP.GuideTab.EXTRA_STATUS = "Extra for this step"
 CP.GuideTab.EXTRA_POINTS = "~%d points"
 CP.GuideTab.EXTRA_POINT = "~1 point"
 CP.GuideTab.EXTRA_FREE = "no new spend"
 CP.GuideTab.EXTRA_BUY = "buy %s"
-CP.GuideTab.EXTRA_NOTE = "Each craft takes a %s off this step. The step's end and every later step stay as they are."
 
 -- px between an extra row's arrow, item icon and name, and the icon's size.
 CP.GuideTab.EXTRA_ICON, CP.GuideTab.EXTRA_GAP = 14, 4
@@ -1223,18 +1219,9 @@ local function itemText(id)
     return name
 end
 
--- "x3 · your 3 Heavy Hide", "x1 · your Cured Heavy Hide", or "x8 · covers the rest of this step"
--- for extra `s` (Plan.Supplement's).
+-- "~3 crafts": the info column of extra `s` (Plan.Supplement's), as a step row reads it.
 function CP.GuideTab.ExtraInfo(s)
-    local G = CP.GuideTab
-    local what
-    local u = s.uses and s.uses[1]
-    if s.covers then
-        what = G.EXTRA_REST
-    elseif u then
-        what = u.count == 1 and G.EXTRA_YOUR:format(itemText(u.itemID)) or G.EXTRA_YOUR_N:format(u.count, itemText(u.itemID))
-    end
-    return what and G.EXTRA_INFO:format(s.crafts, what) or ("x%d"):format(s.crafts)
+    return ("~%d crafts"):format(s.crafts)
 end
 
 -- "Extra for this step · x3 · ~3 points · no new spend": the card's status line for extra `s`.
@@ -1292,8 +1279,8 @@ local function withExtras(live, rows)
     return out, list
 end
 
--- The extra row's own parts, made once per pooled row: the item icon, the grey info after the name,
--- and the frame Daylight UI's circle runs round.
+-- The extra row's own parts, made once per pooled row: the item icon and the frame Daylight
+-- UI's circle runs round.
 local function extraParts(btn)
     if btn.extraIcon then return end
     local G = CP.GuideTab
@@ -1301,8 +1288,6 @@ local function extraParts(btn)
     btn.extraIcon:SetSize(G.EXTRA_ICON, G.EXTRA_ICON)
     btn.extraIcon:SetPoint("LEFT", btn.arrow, "RIGHT", G.EXTRA_GAP, 0)
     btn.extraIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    btn.extraInfo = S.OneLine(S.Text(btn, "small", S.color.muted))
-    btn.extraInfo:SetJustifyH("LEFT")
     btn.spawn = container(btn)
     btn.spawn:SetAllPoints()
 end
@@ -1314,7 +1299,6 @@ local function extraLayout(btn, row)
     extraParts(btn)
     btn.name:ClearAllPoints()
     btn.extraIcon:SetShown(row ~= nil)
-    btn.extraInfo:SetShown(row ~= nil)
     btn.extraLaid = row ~= nil or nil
     if not row then
         btn.name:SetPoint("LEFT", btn.range, "RIGHT", C.gap, 0)
@@ -1324,18 +1308,8 @@ local function extraLayout(btn, row)
     local s = row.supplement
     local made = s.recipe and s.recipe.makes
     btn.extraIcon:SetTexture(made and C_Item.GetItemIconByID(made) or 134400)
-    local info = G.ExtraInfo(s)
-    btn.extraInfo:SetText(info)
-    -- The name takes its own width up to what the row leaves beside the info; the info gives way after.
-    local P = CP.Panel
-    local room = P.WIDTH - 2 * P.BODY_PAD - C.list - C.arrowX - C.arrow - 2 * G.EXTRA_GAP - G.EXTRA_ICON - 2 * C.edge
-    local nameW = S.Measure(s.name, "body") + 2
-    local least = math.min(nameW, math.ceil(G.NAME_MIN * S.TextScale()))
     btn.name:SetPoint("LEFT", btn.extraIcon, "RIGHT", G.EXTRA_GAP, 0)
-    btn.name:SetWidth(math.max(least, math.min(nameW, room - S.Measure(info, "small") - C.gap)))
-    btn.extraInfo:ClearAllPoints()
-    btn.extraInfo:SetPoint("LEFT", btn.name, "RIGHT", C.gap, 0)
-    btn.extraInfo:SetPoint("RIGHT", -C.edge, 0)
+    btn.name:SetPoint("RIGHT", btn.info, "LEFT", -C.edge, 0)
 end
 
 -- The extra's card: its materials for the crafts the stock covers, what it gives this step, and one
@@ -1372,8 +1346,7 @@ local function fillExtraDetails(row)
     end
     d.fish:SetText("")
     d.fish:Hide()
-    d.sale:SetText(G.EXTRA_NOTE:format(row.stepName or "craft"))
-    d.sale:SetTextColor(unpack(S.color.label))
+    d.sale:SetText("")
     craftReset(d)
     d.craftOne:Hide()
     d.craftAvail:Hide()
@@ -1900,12 +1873,12 @@ local function initRow(btn, row)
     btn.info:SetText(info)
 
     -- Rows are reused: only an "or" row keeps its arrow and "or" in the range column, and only an
-    -- extra its arrow, item icon and the info after its name.
+    -- extra its arrow, item icon.
     btn.arrow:SetShown(row.side == true or row.supplement ~= nil)
     btn.orText:SetShown(row.side == true)
     extraLayout(btn, row.supplement and row or nil)
     if row.supplement then
-        btn.info:SetText("")
+        btn.info:SetTextColor(unpack(S.color.muted))
         btn.pin:Hide()
         btn.mark:Hide()
         btn.name:SetTextColor(unpack(diffColor(difficultyAt(row.recipe, skill))))
