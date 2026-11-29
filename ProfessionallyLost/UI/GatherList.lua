@@ -1213,6 +1213,9 @@ local function setLine(r, line)
         elseif not line.row.soonDone then
             r.info:SetTextColor(unpack(S.color.warn))
         end
+        if line.row.need and not line.infoColor then
+            r.info:SetTextColor(unpack(S.Ramp(line.row.have, line.row.need)))
+        end
     elseif line.kind == "plan" then
         if line.fold ~= nil then
             r.toggle:SetOpen(line.fold)

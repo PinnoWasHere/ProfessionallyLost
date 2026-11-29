@@ -310,7 +310,8 @@ local function gatherLines(row)
     end
     local have = function(i) return C_Item.GetItemCount(i, true) end
     for _, feed in ipairs(GG.Feeds(b.targets, CP.Gather.Needs(), have)) do
-        lines[#lines + 1] = { item = feed.item, count = ("%d / %d"):format(feed.have, feed.need), tag = "guides" }
+        lines[#lines + 1] = { item = feed.item, count = ("%d / %d"):format(feed.have, feed.need),
+            countColor = S.Ramp(feed.have, feed.need), tag = "guides" }
     end
     return lines
 end
@@ -374,7 +375,8 @@ local function fillGatherDetails(row)
         d.status:SetText(CP.GuideTab.FishStatus(row))
         d.status:SetTextColor(unpack(S.color.label))
         for _, feed in ipairs(f.feeds or {}) do
-            lines[#lines + 1] = { item = feed.item, count = ("%d / %d"):format(feed.have, feed.need), tag = "Cooking" }
+            lines[#lines + 1] = { item = feed.item, count = ("%d / %d"):format(feed.have, feed.need),
+                countColor = S.Ramp(feed.have, feed.need), tag = "Cooking" }
         end
         local also = {}
         for i = 2, math.min(4, #(f.zones or {})) do also[#also + 1] = zoneName(f.zones[i].zone) end
@@ -406,7 +408,7 @@ local function fillGatherDetails(row)
             line.name:SetText(l.label or (l.item and CP.ItemName(l.item)) or "?")
             line.name:SetTextColor(unpack(l.color or S.color.label))
             line.count:SetText(l.count or "")
-            line.count:SetTextColor(unpack(S.color.label))
+            line.count:SetTextColor(unpack(l.countColor or S.color.label))
             line.tag:SetText(l.tag or "")
             line.done:Hide()
         end
@@ -1376,8 +1378,7 @@ local function fillExtraDetails(row)
             line.name:SetText(m.name)
             if not C_Item.GetItemNameByID(m.itemID) then watchName(m.itemID) end
             line.count:SetText(("%d / %d"):format(held, need))
-            local color = held >= need and S.color.good or held >= m.need and S.color.warn or S.color.bad
-            line.count:SetTextColor(unpack(color))
+            line.count:SetTextColor(unpack(S.Ramp(held, need)))
             local tag = buyFor[m.itemID] and ("buy " .. buyFor[m.itemID]) or ""
             line.tag:SetText(tag)
             line.done:SetShown(tag == "" and held >= need)
@@ -1492,14 +1493,7 @@ local function fillDetails(row)
             line.name:SetText(m.name)
             if not C_Item.GetItemNameByID(m.itemID) then watchName(m.itemID) end
             line.count:SetText(("%d / %d"):format(m.held, need))
-            -- Green: enough for the whole step. Yellow: at least one craft. Red: none.
-            local color = S.color.bad
-            if m.held >= need then
-                color = S.color.good
-            elseif m.held >= m.need then
-                color = S.color.warn
-            end
-            line.count:SetTextColor(unpack(color))
+            line.count:SetTextColor(unpack(S.Ramp(m.held, need)))
             local tag = ""
             if row.learned and buyFor[m.itemID] then
                 tag = "buy " .. buyFor[m.itemID]
