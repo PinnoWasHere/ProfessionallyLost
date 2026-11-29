@@ -1,7 +1,7 @@
 local _, CP = ...
 if CP.stopped then return end
 
--- Extras under the guide's current step (Plan.Supplement; docs/specs/supplement-rows.md): which show
+-- Extras under the guide's current step (Plan.Supplement): which show
 -- now, which circle, and the stock they use, which reads "Guide Required" in item tooltips and bag
 -- marks. The extras showing now are saved per character, so a login or /reload with the same extras
 -- circles none. An extra that goes leaves the saved list, so it circles again when it comes back.

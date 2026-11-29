@@ -1200,9 +1200,9 @@ end
 -- Extras ----------------------------------------------------------------------
 
 -- Rows under the current step for other recipes that held stock makes now (Plan.Supplement,
--- CP.Supplements; docs/specs/supplement-rows.md). A click shows the extra's card and changes nothing
--- in the plan. The card's one button reads Open until the profession window has the extra's recipe
--- selected, then Craft.
+-- CP.Supplements). A click shows the extra's card and changes nothing in the plan.
+-- The card's one button reads Open until the profession window has the extra's recipe selected,
+-- then Craft.
 CP.GuideTab.EXTRA_INFO = "x%d · %s"
 CP.GuideTab.EXTRA_YOUR = "your %s"
 CP.GuideTab.EXTRA_YOUR_N = "your %d %s"

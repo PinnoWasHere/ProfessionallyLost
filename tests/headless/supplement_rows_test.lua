@@ -1,4 +1,4 @@
--- Extras under the current step in the guide window (owner, 2026-11-28; docs/specs/supplement-rows.md,
+-- Extras under the current step in the guide window (owner, 2026-11-28;
 -- board Guide18): a row right under the step for each extra Plan.Supplement offers, a click that shows
 -- its card and changes nothing, Open until the window has its recipe selected and Craft after, a
 -- 10 s circle when it appears that a /reload does not replay, and "Guide Required" on the stock it
