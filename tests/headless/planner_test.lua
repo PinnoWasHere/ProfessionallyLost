@@ -82,8 +82,10 @@ T.test("while Fishing levels, Cooking takes fish recipes where they level faster
         -- later fish recipes wait until Fishing reaches their water.
         T.ok(paired > 80, ("fish recipes cover %d points while Fishing levels, %d at 300"):format(paired, maxed))
         T.ok(maxed > 0, "Fishing at 300: fish recipes at their usual effort")
-        T.eq(cookPlan(0, true), 0, "no Fishing: no fish to collect")
-        T.eq(unpaired, 0, "Fish for Cooking off: as without Fishing")
+        -- Without Fishing only Nightfin Soup's 285-300 takes a fish: no orange or yellow recipe without
+        -- one covers it (owner, 2026-11-29; fishprice_test).
+        T.eq(cookPlan(0, true), 15, "no Fishing: fish only at 285-300")
+        T.eq(unpaired, 15, "Fish for Cooking off: as without Fishing")
     end)
     C_SkillInfo.GetSkillLineInfoByID, CP.db.collect, CP.db.fishCook = saved.info, saved.collect, saved.fc
     T.ok(ok, err)

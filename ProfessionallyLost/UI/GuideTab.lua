@@ -1500,7 +1500,8 @@ local function fillDetails(row)
     end
     local have = CP.GuideTab.MaterialsText(ui.guide, row, reagents)
     if row.side and row.learned then
-        local why = row.withFish and "With fishing" or row.limited and "If the pattern above is sold out"
+        local why = row.withFish and "With fishing" or row.noFish and "Without the fish"
+            or row.limited and "If the pattern above is sold out"
             or row.fallback and "If you can't get the pattern above"
             or "Or instead of the step above"
         d.status:SetText(("%s  ·  %s"):format(why, have))
@@ -1593,7 +1594,7 @@ local function fillDetails(row)
     -- whose crafts feed a later one says to keep them rather than what they sell for.
     -- A material whose maker isn't learned and isn't trained says how to get that recipe;
     -- a vendor good to buy whose data names its seller says where.
-    local alt = ui.live and CP.Plan.AlternativesText(ui.live, row)
+    local alt = ui.live and (CP.Plan.AlternativesText(ui.live, row) or CP.Plan.FishNote(ui.live, row))
     alt = alt or CP.Guide.PrepNote(ui.guide, r, ui.live and ui.live.learned or {}) or buyNote
     local keep = row.keep and ("Keep %d for %s"):format(row.keep.count, table.concat(row.keep.names, ", "))
     local because = CP.GuideTab.CauseText(row)
@@ -2206,7 +2207,7 @@ local function withSides(rows, sides, craftable)
                 side = true, key = "side" .. row.from .. (k > 1 and ("." .. k) or ""), spell = side.spell,
                 recipe = side.recipe, from = row.from, to = row.to, crafts = side.crafts, learned = side.learned,
                 craftable = craftable[side.spell] or 0, rareFor = side.rareFor, fallback = side.fallback,
-                withFish = side.withFish, limited = side.limited, lo = side.lo, upto = side.upto,
+                withFish = side.withFish, noFish = side.noFish, limited = side.limited, lo = side.lo, upto = side.upto,
             }
         end
     end

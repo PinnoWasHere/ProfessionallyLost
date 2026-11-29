@@ -170,3 +170,28 @@ T.test("a recipe with no work spot and no tool shows no Requires line", function
     T.eq(rel, ui.details.title, "the skill line sits under the name")
     CraftWorld.Close()
 end)
+
+T.test("without Fishing, Nightfin Soup's card says where the fish comes from; a recipe without it is the or row", function()
+    MapWorld.begin({ zone = 1411, level = 40, side = "Horde" })
+    World.set(CP.charDB, "guideMode", "one")
+    World.set(CP.db, "collect", true)
+    CP.charDB.committed, CP.charDB.lastPlan = nil, nil
+    CraftWorld.begin({ professions = { [COOKING] = { rank = 286, max = 300, known = trainerKnown(COOKING, NIGHTFIN_SOUP) } } })
+    CraftWorld.Open(COOKING)
+    T.advance(1)
+    CP.Panel.tabs.guide.button:GetScript("OnClick")()
+    local main, side
+    for _, row in ipairs(CP.GuideTab.ui.rows or {}) do
+        if row.spell == NIGHTFIN_SOUP and not row.side then main = row
+        elseif main and not side and row.side then side = row end
+    end
+    T.ok(main ~= nil, "Nightfin Soup leads at 286")
+    if not main then return CraftWorld.Close() end
+    CP.GuideTab.Pick(main)
+    local fish = CP.ItemName(13759) or "item 13759"
+    local sale = CP.GuideTab.ui.details.sale:GetText() or ""
+    T.ok(sale:find("Buy the " .. fish .. " or fish it yourself", 1, true) ~= nil, "card: " .. sale)
+    T.ok(side and side.noFish, "an or row without the fish")
+    for _, pair in ipairs(side and side.recipe.reagents or {}) do T.ok(pair[1] ~= 13759, "the or row takes no Nightfin") end
+    CraftWorld.Close()
+end)

@@ -2057,7 +2057,57 @@ function Plan.AddFallbacks(live)
             end
         end
     end
+    Plan.AddNoFishSides(live)
     Plan.AddFishSides(live)
+end
+
+-- Cooking under "Gather it yourself", planned without Fishing (skillsFor). A step whose recipe
+-- takes a fish is then there only as a gap filler: no orange or yellow recipe without a fish
+-- covers its points (Nightfin Soup at 285-300, owner 2026-11-29).
+local function withoutFishing(guide)
+    return CP.db.collect == true and CP.Shared.KeyOf(guide) == COOKING and not skillsFor(guide)[CP.Gather.FISHING]
+end
+
+-- The fish `r` takes (an item Fishing gets), or nil.
+local function fishOf(guide, r)
+    for _, pair in ipairs(r and r.reagents or {}) do
+        if CP.Sourcing.GatherSkill(guide, pair[1]) == CP.Gather.FISHING then return pair[1] end
+    end
+    return nil
+end
+
+-- The step card's note for such a step: where its fish comes from. Nil for any other row.
+Plan.FISH_NOTE = "Buy the %s or fish it yourself"
+
+function Plan.FishNote(live, row)
+    if not (live and live.guide and row and not row.side and withoutFishing(live.guide)) then return nil end
+    local item = fishOf(live.guide, row.recipe)
+    if not item then return nil end
+    local name = CP.ItemName(item)
+    if not name or name == "" then name = "item " .. item end
+    return Plan.FISH_NOTE:format(name)
+end
+
+-- Under each such step, the recipe without a fish the plan would use instead (green there, so
+-- slower) as its "or" row (`noFish`).
+function Plan.AddNoFishSides(live)
+    if not (live.plan and live.guide and withoutFishing(live.guide)) then return end
+    local guide = live.guide
+    for i, st in ipairs(live.plan) do
+        local r = st.spell and guide.recipes[st.spell]
+        if r and not live.sides[i] and fishOf(guide, r) then
+            local step = { spell = st.spell, recipe = r, from = st.from, to = st.to }
+            for _, alt in ipairs(Plan.Alternatives(live, step, false)) do
+                local upto = math.min(st.to, alt.recipe.grey)
+                local crafts = CP.Guide.Crafts(alt.recipe, st.from, upto)
+                if not fishOf(guide, alt.recipe) and crafts > 0 and crafts < math.huge then
+                    live.sides[i] = { spell = alt.spell, recipe = alt.recipe, learned = alt.learned, fallback = true,
+                                      noFish = true, crafts = crafts, upto = upto }
+                    break
+                end
+            end
+        end
+    end
 end
 
 -- True when main step recipe `spell` needs a pattern the player hasn't learned. Only

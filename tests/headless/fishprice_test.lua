@@ -77,15 +77,51 @@ end
 
 local SKILLS = { 1, 75, 150, 225, 280 }
 
-T.test("Cooking without Fishing: no step or 'or' row needs a fish", function()
-    local only = fishOnly(CP.Guides[COOKING])
+-- True when a guide recipe without a fish only Fishing gets stays orange or yellow at `skill`:
+-- one the plan could take over the fish step.
+local function plainCover(guide, only, skill)
+    for _, r in pairs(guide.recipes) do
+        local fishy = false
+        for _, pair in ipairs(r.reagents or {}) do
+            if only[pair[1]] then fishy = true end
+        end
+        if r.step and not fishy and r.learn <= skill and skill < r.grey and not CP.Solver.IsGreen(r, skill) then
+            return r.name
+        end
+    end
+end
+
+-- Owner, 2026-11-29: without Fishing a Cooking step needs a fish only where no orange or yellow
+-- recipe without one covers its points. Its card says to buy or catch the fish, and its "or" row
+-- is the recipe without a fish the plan would use instead.
+T.test("Cooking without Fishing: a fish step only where nothing else stays orange or yellow", function()
+    local guide = CP.Guides[COOKING]
+    local only = fishOnly(guide)
     T.ok(next(only) ~= nil, "the data has fish only Fishing gets")
     for _, skill in ipairs(SKILLS) do
         character(skill, nil, true)
         local list = rows()
         T.ok(#list > 0, "Cooking " .. skill .. " has a guide")
-        local found = fishSteps(list, only)
-        T.eq(#found, 0, "Cooking " .. skill .. " without Fishing: " .. table.concat(found, "; "))
+        for i, row in ipairs(list) do
+            local r = row.spell and not row.rank and not row.train and guide.recipes[row.spell]
+            local fish
+            for _, pair in ipairs(r and r.reagents or {}) do
+                if only[pair[1]] then fish = pair[1] end
+            end
+            if fish then
+                local label = ("Cooking %d: %s %d-%d"):format(skill, r.name, row.from, row.to)
+                T.ok(not row.side, label .. " is a main step, never an \"or\" row")
+                local cover = plainCover(guide, only, row.from)
+                T.ok(cover == nil, label .. ": " .. tostring(cover) .. " covers it without a fish")
+                T.eq(CP.Plan.FishNote({ guide = guide }, row),
+                    ("Buy the %s or fish it yourself"):format(CP.ItemName(fish) or ("item " .. fish)), label .. "'s note")
+                local side = list[i + 1]
+                T.ok(side and side.side and side.noFish, label .. " has an \"or\" row without the fish")
+                if side and side.side then
+                    T.eq(#fishSteps({ side }, only), 0, label .. "'s \"or\" row needs no fish")
+                end
+            end
+        end
     end
 end)
 
