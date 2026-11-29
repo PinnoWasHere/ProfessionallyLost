@@ -56,7 +56,11 @@ T.test("collecting, fish recipes leave the main path and show as or-rows", funct
     local collect, fc, info = CP.db.collect, CP.db.fishCook, C_SkillInfo.GetSkillLineInfoByID
     CP.db.collect, CP.db.fishCook = true, true
 
-    -- Fishing at 100 with the pairing on: fish come nearly free, so the fish plan wants them.
+    -- Fishing at 100. Only Cooking counts fish as nearly free, so these fish are set to what
+    -- Cooking counts (FISH_EFFORT) and the fish plan wants them.
+    for _, fish in ipairs({ 6358, 6359, 13422 }) do
+        if alc.items[fish] then World.set(alc.items[fish], 4, 0.5) end
+    end
     C_SkillInfo.GetSkillLineInfoByID = function(id)
         if id == 356 then return { rank = 100, maxRank = 150, skillLineID = 356 } end
         return info(id)
