@@ -103,7 +103,7 @@ T.test("a Gathering count takes the ramp", function()
     T.ok(same(got, mix(S.color.bad, S.color.warn, 0.5)), "a quarter is half way bad to warn, got " .. show(got))
 end)
 
-T.test("an item tooltip's Have line takes the ramp", function()
+T.test("an item tooltip's have / need count takes the ramp", function()
     World.set(CP.ItemTooltip, "Needs", function() return { { name = "Cooking", need = 100 } } end)
     World.set(CP.Purchases, "Have", function() return 25 end)
     World.set(CP.Supplements, "Uses", function() return {} end)
@@ -111,8 +111,8 @@ T.test("an item tooltip's Have line takes the ramp", function()
     local lines = CP.ItemTooltip.Lines(2447)
     local line
     for _, l in ipairs(lines) do
-        if l[1]:find("^Have 25") then line = l end
+        if l[1] == "Cooking" and l[2] == "25 / 100" then line = l end
     end
-    T.ok(line ~= nil, "a Have line")
-    if line then T.ok(same(line[4] or line[3], mix(S.color.bad, S.color.warn, 0.5)), "a quarter shows " .. show(line[3])) end
+    T.ok(line ~= nil, "a Cooking  25 / 100 line")
+    if line then T.ok(same(line[4], mix(S.color.bad, S.color.warn, 0.5)), "a quarter shows " .. show(line[4])) end
 end)

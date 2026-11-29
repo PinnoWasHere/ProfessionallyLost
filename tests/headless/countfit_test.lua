@@ -95,18 +95,25 @@ T.test("the folded step card's have / need counts show whole when the gauge read
     Visual.Check("folded, a short gauge")
 end)
 
-T.test("the step card's tags line up left of the widest count", function()
+T.test("the step card's tags line up left of the widest count, the per-craft counts right of it", function()
     scene()
     local rows = shownRows()
     T.ok(#rows > 1, "two or more material rows")
-    local counts = {}
-    for _, line in ipairs(rows) do counts[#counts + 1] = line.count:GetText() end
+    local counts, pers = {}, {}
+    for _, line in ipairs(rows) do
+        counts[#counts + 1] = line.count:GetText()
+        pers[#pers + 1] = line.per:GetText()
+    end
     local widest = S.Widest(counts, "small")
+    local perW = S.Widest(pers, "small")
+    T.ok(perW > 0, "the per-craft counts show")
+    local want = widest + GT.COUNT_GAP + perW + GT.PER_GAP
     for _, line in ipairs(rows) do
         local gap = line:GetRight() - line.tag:GetRight()
-        T.ok(math.abs(gap - (widest + GT.COUNT_GAP)) < 0.5,
-            ("the tag ends %.1f px left of the row's right edge, not %d"):format(gap, widest + GT.COUNT_GAP))
+        T.ok(math.abs(gap - want) < 0.5, ("the tag ends %.1f px left of the row's right edge, not %d"):format(gap, want))
         T.ok(line.count:GetLeft() >= line.tag:GetRight() + GT.COUNT_GAP - 0.5, "the count starts right of its tag's gap")
+        T.ok(line.per:GetLeft() >= line.count:GetRight() + GT.PER_GAP - 0.5, "the per-craft count starts right of the count")
+        T.eq(line.per:IsTruncated(), false, ("the per-craft count %q shows whole"):format(line.per:GetText() or ""))
     end
 end)
 

@@ -99,6 +99,9 @@ T.test("17: a bolt the plan makes is not short and not farmed on its tooltip", f
     end
     local raw = CP.ItemTooltip.Lines(LINEN)
     local short
-    for _, l in ipairs(raw) do if l[1]:find("short", 1, true) then short = true end end
+    for _, l in ipairs(raw) do
+        local held, need = tostring(l[2]):match("^(%d+) / (%d+)$")
+        if held and tonumber(held) < tonumber(need) then short = true end
+    end
     T.ok(short, "the raw cloth the bolts are made from is still short")
 end)

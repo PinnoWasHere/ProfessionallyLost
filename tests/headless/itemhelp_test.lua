@@ -49,9 +49,8 @@ T.test("an item tooltip says what the guides need, what's held, and where to far
             CP.ItemTooltip.Lines(MEDIUM_LEATHER)
             while CP.Farm.Warming() do T.advance(0.02, 0.02) end
             local lines = CP.ItemTooltip.Lines(MEDIUM_LEATHER)
-            T.eq(lines[1][1], "Leatherworking needs x180")
-            T.eq(lines[2][1], "Have 42 · short x138")
-            T.ok(lines[3] and lines[3][1]:find("^Farm in ") ~= nil, "names a zone")
+            T.eq(lines[1][1] .. "  " .. tostring(lines[1][2]), "Leatherworking  42 / 180")
+            T.ok(lines[2] and lines[2][1] == "Farm for profit" and lines[2][2] ~= nil, "names a zone")
             T.eq(#CP.ItemTooltip.Lines(2318), 0, "an item no guide needs: nothing added")
         end)
         C_Item.GetItemCount, G.Skills, UnitLevel = saved.count, saved.skills, saved.level

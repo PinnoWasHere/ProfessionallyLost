@@ -1,10 +1,10 @@
 local _, CP = ...
 if CP.stopped then return end
 
--- Extras under the guide's current step (Plan.Supplement): which show
--- now, which circle, and the stock they use, which reads "Guide Required" in item tooltips and bag
--- marks. The extras showing now are saved per character, so a login or /reload with the same extras
--- circles none. An extra that goes leaves the saved list, so it circles again when it comes back.
+-- Extras under the guide's current step (Plan.Supplement): which show now, which circle, and the
+-- stock they use, which keeps its bag mark. The extras showing now are saved per character, so a
+-- login or /reload with the same extras circles none. An extra that goes leaves the saved list, so
+-- it circles again when it comes back.
 
 local Supplements = {}
 CP.Supplements = Supplements
@@ -13,10 +13,6 @@ local S = CP.Style
 
 -- How long a new extra circles, in seconds (owner, 2026-11-28).
 Supplements.CIRCLE_SECONDS = 10
-
--- The tooltip line for stock a shown extra uses, and its right side: "x48 for Dusky Bracers".
-Supplements.REQUIRED = "Guide Required"
-Supplements.REQUIRED_FOR = "x%d for %s"
 
 -- This session's circles: key -> GetTime() the circle ends. `fresh` holds the keys that are new
 -- and not drawn yet; the circle starts when a row first draws one.
