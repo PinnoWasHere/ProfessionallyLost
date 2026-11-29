@@ -14,7 +14,7 @@ T.test("a creature-drop pattern names the creature and its chance", function()
     local r = recipe(197, 18450)  -- Tailoring, Wizardweave Turban
     T.eq(r.src, "pattern")
     T.eq(r.how, "Drops from Dark Caster (2.1%)")
-    T.eq(recipe(197, 18457).how, "Drops from Firebrand Pyromancer (18%)")
+    T.eq(recipe(164, 15296).how, "Drops from Ribbly Screwspigot (34%)")  -- Blacksmithing, Dark Iron Plate
 end)
 
 T.test("a quest-reward pattern names the quest", function()

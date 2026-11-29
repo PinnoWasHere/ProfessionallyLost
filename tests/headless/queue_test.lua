@@ -147,11 +147,11 @@ end)
 T.test("reputation patterns are watched with their faction and standing", function()
     local found
     for _, b in ipairs(CP.Guide.VendorBuys(CP.Guides[197], {}, 300)) do
-        if b.item == 17018 then found = b end  -- Pattern: Flarecore Gloves (Tailoring)
+        if b.item == 19766 then found = b end  -- Pattern: Bloodvine Boots (Tailoring)
     end
-    T.ok(found ~= nil, "Flarecore Gloves is watched")
-    T.eq(found.faction, 59)
-    T.eq(found.standing, 5, "Friendly")
+    T.ok(found ~= nil, "Bloodvine Boots is watched")
+    T.eq(found and found.faction, 270, "Zandalar Tribe")
+    T.eq(found and found.standing, 5, "Friendly")
 end)
 
 T.test("a reputation pattern is offered only with the standing", function()
@@ -195,9 +195,9 @@ end)
 T.test("limited patterns say so, and a vendor without one marks it sold out", function()
     local bracers
     for _, b in ipairs(CP.Guide.VendorBuys(lw, {}, 150)) do
-        if b.item == 18949 then bracers = b end  -- Pattern: Barbaric Bracers
+        if b.item == 7613 then bracers = b end  -- Pattern: Green Leather Armor
     end
-    T.ok(bracers and bracers.limited, "Barbaric Bracers pattern is limited")
+    T.ok(bracers and bracers.limited, "Green Leather Armor pattern is limited")
 
     local inZone, describe = CP.Waypoint.InZone, CP.Waypoint.Describe
     CP.Waypoint.InZone = function(_, _, zone) return zone == 70 and { name = "Joseph Moore", continent = 0, x = 0, y = 0 } or nil end

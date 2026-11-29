@@ -4,11 +4,11 @@
 -- what later steps need beyond its own skill-up crafts and the stock (Guide.Keeps).
 
 local CP = ProfLost
-local LW, TAILORING, BS = 165, 197, 164
+local TAILORING, BS = 197, 164
 local DUROTAR = 1411
 local IRON_ORE, IRON_BAR = 2772, 3575
 local SILK, SILK_BOLT = 4306, 4305
-local RUGGED_HIDE, CURED_RUGGED = 8171, 15407
+local MAGEWEAVE, MAGEWEAVE_BOLT = 4338, 4339
 
 -- `held` as the game counts it: the bags, plus the bank when asked. `bank` holds bank-only items.
 local function holding(held, bank)
@@ -88,17 +88,17 @@ T.test("Silk Cloth: the bolts the guide's rows make beyond their points count, l
     T.eq(lineOf(SILK, "^Tailoring "), ("Tailoring  50 / %d"):format(fewer), "the silk in the bank counts")
 end)
 
-T.test("Rugged Hide: the cured hides the guide's rows make beyond their points count, less those held", function()
+T.test("Mageweave Cloth: the bolts the guide's rows make beyond their points count, less those held", function()
     MapWorld.begin({ zone = DUROTAR, level = 60, side = "Horde" })
     holding({})
-    local needs = solved(LW)
-    local want = rowsUse(LW, RUGGED_HIDE)
-    T.eq(needs[RUGGED_HIDE], want, "the saved need is what the guide's rows use")
+    local needs = solved(TAILORING)
+    local want = rowsUse(TAILORING, MAGEWEAVE)
+    T.eq(needs[MAGEWEAVE], want, "the saved need is what the guide's rows use")
 
-    holding({ [CURED_RUGGED] = 10 })
-    needs = solved(LW)
-    local fewer = rowsUse(LW, RUGGED_HIDE)
-    T.ok(fewer < want, ("10 cured hides held: %d, not %d"):format(fewer, want))
-    T.eq(needs[RUGGED_HIDE], fewer)
-    T.eq(lineOf(RUGGED_HIDE, "^Leatherworking "), ("Leatherworking  0 / %d"):format(fewer))
+    holding({ [MAGEWEAVE_BOLT] = 10 })
+    needs = solved(TAILORING)
+    local fewer = rowsUse(TAILORING, MAGEWEAVE)
+    T.ok(fewer < want, ("10 bolts held: %d, not %d"):format(fewer, want))
+    T.eq(needs[MAGEWEAVE], fewer)
+    T.eq(lineOf(MAGEWEAVE, "^Tailoring "), ("Tailoring  0 / %d"):format(fewer))
 end)

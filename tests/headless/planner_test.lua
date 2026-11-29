@@ -111,8 +111,8 @@ end)
 
 T.test("plans steer off green crafts where another recipe can take over", function()
     -- Green comes last, so fresh plans spend green points only at the guides' tops, where
-    -- no recipe stays yellow (Huge Thorium Battleaxe, Wizardweave Turban): 13 points, with green from
-    -- the midpoint rounded down. A maker's run (bolts, powders, grinding stones) is exempt: its crafts
+    -- no recipe stays yellow (Huge Thorium Battleaxe, Wizardweave Turban 290-300, where the Loom's Robe
+    -- of the Archmage no longer takes over): 18 points, with green from the midpoint rounded down. A maker's run (bolts, powders, grinding stones) is exempt: its crafts
     -- are made for later steps anyway (decision 0008; owner, 2026-11-19).
     local saved = CP.db.collect
     CP.db.collect = false
@@ -131,7 +131,7 @@ T.test("plans steer off green crafts where another recipe can take over", functi
         end
     end
     CP.db.collect = saved
-    T.ok(green <= 13, ("%d green points across fresh plans"):format(green))
+    T.ok(green <= 18, ("%d green points across fresh plans"):format(green))
 end)
 
 T.test("a recipe the game marks trivial never takes a step, whatever the data says", function()

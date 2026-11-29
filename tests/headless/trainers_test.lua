@@ -8,8 +8,27 @@ local BREASTPLATE, HELM = 10647, 10621
 local SEJIB, HAHRANA = 7871, 11098       -- Horde: 9,000 and 5,500 for Feathered Breastplate
 local STRANGLETHORN, ORGRIMMAR, STORMWIND = 1434, 1454, 1453
 
+-- Mock rows: no shipped recipe has trainers that charge different fees since the camp-spot
+-- recipes left the guides (Feathered Breastplate and Wolfshead Helm sit at a Tanning Rack). These
+-- are their rows from the guide data before then, and Se'Jib's.
+local MOCK_RECIPES = {
+    [HELM] = { name = "Wolfshead Helm", src = "trainer", learn = 200, yellow = 220, grey = 240, ups = 1,
+               reagents = { { 4304, 18 }, { 8368, 2 }, { 8146, 8 }, { 8343, 4 }, { 8172, 2 } },
+               npcs = { 7870, SEJIB }, fee = 4000, fees = { [7870] = 4000, [SEJIB] = 9000 }, makes = 8345, step = true },
+    [BREASTPLATE] = { name = "Feathered Breastplate", src = "trainer", learn = 225, yellow = 245, grey = 265, ups = 1,
+                      reagents = { { 4304, 40 }, { 8168, 40 }, { 7971, 2 }, { 8172, 4 }, { 8343, 4 } },
+                      npcs = { 7870, SEJIB, 11097, HAHRANA }, fee = 5500,
+                      fees = { [7870] = 5500, [SEJIB] = 9000, [11097] = 5500, [HAHRANA] = 5500 }, makes = 8349, step = true },
+}
+local MOCK_NPCS = { [SEJIB] = { "Se'Jib", "H", { { 0, -12619.0, -111.2 } }, display = 7042 } }
+
 local function visit(spell, from, to)
-    return CP.Guide.TrainStops(CP.Guides[LW], { { spell = spell, from = from, to = to } }, {}, from)[1]
+    local g = CP.Guides[LW]
+    for id, r in pairs(MOCK_RECIPES) do World.set(g.recipes, id, r) end
+    for id, n in pairs(MOCK_NPCS) do
+        if not g.npcs[id] then World.set(g.npcs, id, n) end
+    end
+    return CP.Guide.TrainStops(g, { { spell = spell, from = from, to = to } }, {}, from)[1]
 end
 
 T.test("a visit with no trainer chosen quotes the side's lowest fee and names its trainer", function()

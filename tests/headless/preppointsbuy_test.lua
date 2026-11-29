@@ -1,8 +1,8 @@
 -- Maker rows in buy mode play to their end (decision 0008). Gate on 43759fe, Engineering and
 -- Leatherworking buy runs:
---   * "Silver Contact 122-123 ~11 crafts plays to 127.7" and "Cured Rugged Hide 225-232 ~24 crafts plays
---     to 234.5": both rows kept their product's count (11 contacts, 24 hides) as crafts, though one craft
---     makes 5 contacts or 2 hides (rule 1).
+--   * "Silver Contact 122-123 ~11 crafts plays to 127.7": the row kept its product's count (11 contacts)
+--     as crafts, though one craft makes 5 contacts (rule 1). Cured Rugged Hide, the Leatherworking case,
+--     is made at a camp work spot and left the guide (owner, 2026-11-29).
 --   * "Whirring Bronze Gizmo 138-145 ~15 crafts plays to 147.7": Ice Deflector took in Bronze Framework
 --     160-167 after the settle sized the gizmos (rule 9).
 --   * "Coarse Blasting Powder 75-90 ~45 crafts plays to 95.0": the powder also drops, so it is no prep,
@@ -10,8 +10,8 @@
 
 local CP = ProfLost
 local GT = CP.GuideTab
-local ENGINEERING, LEATHERWORKING = 202, 165
-local SILVER_CONTACT, CURED_RUGGED_HIDE = 3973, 19047
+local ENGINEERING = 202
+local SILVER_CONTACT = 3973
 local POWDER, GIZMO, FRAMEWORK, DEFLECTOR = 3929, 3942, 3953, 3957
 local DUROTAR = 1411
 
@@ -62,10 +62,6 @@ end
 
 T.test("Engineering, buy mode: Silver Contact makes 11 contacts in 3 crafts", function()
     check("Engineering", ENGINEERING, SILVER_CONTACT, 3, 11)
-end)
-
-T.test("Leatherworking, buy mode: Cured Rugged Hide makes 24 hides in 12 crafts", function()
-    check("Leatherworking", LEATHERWORKING, CURED_RUGGED_HIDE, 12, 24)
 end)
 
 local function text(row)
