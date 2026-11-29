@@ -109,6 +109,9 @@ T.test("the All card for a step past the cap greys its craft buttons with the re
     T.eq(fresh.capped, nil)
     GT.InitCard(btn, fresh)
     T.ok(btn.one.tip == nil and btn.avail.tip ~= CAP_TEXT, "no stale reason")
+
+    -- The card's extras circle on a 10 second timer; the loose card is never hidden, so end it here.
+    for _, line in ipairs(btn.extras or {}) do CP.Supplements.Paint(line, line, nil) end
     CraftWorld.Close()
 end)
 
