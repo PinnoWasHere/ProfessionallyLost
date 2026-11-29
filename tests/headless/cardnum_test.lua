@@ -44,14 +44,14 @@ T.test("the sale line counts the items a step makes: crafts times the recipe's y
     World.set(row.recipe, "yield", 1)
     CP.GuideTab.Pick(row)
     local text = ui.details.sale:GetText() or ""
-    local crafts = tonumber(text:match("(%d+) for ~"))
+    local crafts = tonumber(text:match("(%d+) ~ "))
     T.ok(crafts and crafts > 1, "several crafts: " .. text)
-    T.ok(text:find(crafts .. " for ~" .. CP.Pricing.Format(100 * crafts), 1, true) ~= nil, text)
+    T.ok(text:find(crafts .. " ~ " .. CP.Pricing.Format(100 * crafts), 1, true) ~= nil, text)
 
     World.set(row.recipe, "yield", 4)
     CP.GuideTab.Pick(row)
     text = ui.details.sale:GetText() or ""
-    T.ok(text:find((crafts * 4) .. " for ~" .. CP.Pricing.Format(100 * crafts * 4), 1, true) ~= nil, text)
+    T.ok(text:find((crafts * 4) .. " ~ " .. CP.Pricing.Format(100 * crafts * 4), 1, true) ~= nil, text)
 end)
 
 T.test("the sale line weighs the auction price after the cut against the vendor's", function()
@@ -73,18 +73,62 @@ T.test("the sale line weighs the auction price after the cut against the vendor'
     World.set(CP.Pricing, "SaleValue", function() return 960, 1000, 950, "auctionator", nil end)
     CP.GuideTab.Pick(row)
     local text = ui.details.sale:GetText() or ""
-    local crafts = tonumber(text:match("(%d+) for ~"))
+    local crafts = tonumber(text:match("(%d+) ~ "))
     T.ok(crafts and crafts > 1, "several crafts: " .. text)
-    T.ok(text:find("auction " .. CP.Pricing.Format(1000), 1, true) ~= nil, "auction shown before the cut: " .. text)
-    T.ok(text:find("vendor " .. CP.Pricing.Format(960) .. "|r", 1, true) ~= nil, "vendor is the green one: " .. text)
-    T.ok(text:find(crafts .. " for ~" .. CP.Pricing.Format(960 * crafts), 1, true) ~= nil, "total uses the vendor: " .. text)
+    T.ok(text:find(CP.Pricing.Format(1000) .. " AH", 1, true) ~= nil, "auction shown before the cut: " .. text)
+    T.ok(text:find(CP.Pricing.Format(960) .. " vendor|r", 1, true) ~= nil, "vendor is the green one: " .. text)
+    T.ok(text:find(crafts .. " ~ " .. CP.Pricing.Format(960 * crafts), 1, true) ~= nil, "total uses the vendor: " .. text)
 
     -- Net 1100 beats the vendor: the total uses the net, not the shown price.
     World.set(CP.Pricing, "SaleValue", function() return 960, 1200, 1100, "auctionator", nil end)
     CP.GuideTab.Pick(row)
     text = ui.details.sale:GetText() or ""
-    T.ok(text:find("auction " .. CP.Pricing.Format(1200) .. "|r", 1, true) ~= nil, "auction is the green one: " .. text)
-    T.ok(text:find(crafts .. " for ~" .. CP.Pricing.Format(1100 * crafts), 1, true) ~= nil, "total uses the net: " .. text)
+    T.ok(text:find(CP.Pricing.Format(1200) .. " AH|r", 1, true) ~= nil, "auction is the green one: " .. text)
+    T.ok(text:find(crafts .. " ~ " .. CP.Pricing.Format(1100 * crafts), 1, true) ~= nil, "total uses the net: " .. text)
+end)
+
+T.test("the sale line is short: price, AH with a compact age, vendor, total", function()
+    scene()
+    CraftWorld.Open(TAILOR)
+    CraftWorld.Close()
+    W.Pick(TAILOR)
+    CP.Panel.tabs.guide.button:GetScript("OnClick")()
+    local ui = CP.GuideTab.ui
+    local row
+    for _, r in ipairs(ui.rows) do
+        if r.spell and r.learned and r.recipe and not (r.rank or r.train or r.side or r.keep or r.forEnchanting) then row = r break end
+    end
+    T.ok(row ~= nil, "a learned step")
+    World.set(CP.Professions, "Output", function() return 2589 end)
+    World.set(row.recipe, "yield", 1)
+    local F = CP.Pricing.Format
+    local function line(vendor, ah, net, source, age)
+        World.set(CP.Pricing, "SaleValue", function() return vendor, ah, net, source, age end)
+        CP.GuideTab.Pick(row)
+        return ui.details.sale:GetText() or ""
+    end
+    local function plain(t) return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+    local crafts = tonumber(plain(line(960, 1000, 950, "auctionator", nil)):match("(%d+) ~ "))
+    T.ok(crafts and crafts > 1, "several crafts")
+
+    -- Vendor wins, no age.
+    local t = plain(line(960, 1000, 950, "auctionator", nil))
+    T.eq(t, ("Sells: %s AH  \194\183  %s vendor  \194\183  %d ~ %s"):format(F(1000), F(960), crafts, F(960 * crafts)))
+    -- Auction wins, a day old.
+    t = plain(line(960, 1200, 1100, "daylight", 90000))
+    T.eq(t, ("Sells: %s AH (1d)  \194\183  %s vendor  \194\183  %d ~ %s"):format(F(1200), F(960), crafts, F(1100 * crafts)))
+    -- Vendor wins, hours old.
+    t = plain(line(960, 1000, 950, "daylight", 5 * 3600 + 59))
+    T.ok(t:find(F(1000) .. " AH (5h)", 1, true) ~= nil, t)
+    -- Minutes, and under a minute.
+    t = plain(line(960, 1000, 950, "daylight", 30 * 60 + 5))
+    T.ok(t:find(" AH (30m)", 1, true) ~= nil, t)
+    t = plain(line(960, 1000, 950, "daylight", 20))
+    T.ok(t:find(" AH (now)", 1, true) ~= nil, t)
+    -- Colour: the winner alone is wrapped.
+    t = line(960, 1200, 1100, "daylight", 90000)
+    T.ok(t:find(F(1200) .. " AH (1d)|r", 1, true) ~= nil, "auction green: " .. t)
+    T.ok(t:find(F(960) .. " vendor|r", 1, true) == nil, "vendor plain: " .. t)
 end)
 
 -- Dropdown --------------------------------------------------------------------------------

@@ -706,6 +706,16 @@ function Pricing.Seen(source, age)
     return config.seen:format(Pricing.FormatAge(age))
 end
 
+-- The age of a Daylight UI auction price in short form: "1d", "5h", "30m", or "now" under a
+-- minute (rounded down). Nil for any other source or without an age.
+function Pricing.SeenShort(source, age)
+    if source ~= "daylight" or type(age) ~= "number" then return nil end
+    if age >= 86400 then return ("%dd"):format(math.floor(age / 86400)) end
+    if age >= 3600 then return ("%dh"):format(math.floor(age / 3600)) end
+    if age >= 60 then return ("%dm"):format(math.floor(age / 60)) end
+    return "now"
+end
+
 -- What one of `itemID` sells for, for display; never ranks recipes. Returns the vendor price,
 -- the auction price shown, the auction price after the cut, the auction source's key and the
 -- auction price's age in seconds. The shown price never has the cut taken off, whatever the

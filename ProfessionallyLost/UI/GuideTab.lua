@@ -799,7 +799,7 @@ function CP.GuideTab.DENote(name, split)
     return table.concat(parts, "  \194\183  ")
 end
 
--- "Sells: auction 8s · vendor 1s 20c · 12 for ~1g 36s", the better outlet in green.
+-- "Sells: 8s AH (1d)  ·  1s 20c vendor  ·  12 ~ 1g 36s", the better outlet in green.
 local function saleText(row)
     local item = Prof.Output(row.spell)
     if not item then return "" end
@@ -811,20 +811,20 @@ local function saleText(row)
     local auctionWins = (net or 0) > (vendor or 0)
     local parts = {}
     if ah then
-        local t = "auction " .. CP.Pricing.Format(ah)
+        local t = CP.Pricing.Format(ah) .. " AH"
+        local seen = CP.Pricing.SeenShort(source, age)
+        if seen then t = t .. " (" .. seen .. ")" end
         parts[#parts + 1] = auctionWins and (GOOD_HEX .. t .. "|r") or t
-        local seen = CP.Pricing.Seen(source, age)
-        if seen then parts[#parts + 1] = seen end
     end
     if vendor then
-        local t = "vendor " .. CP.Pricing.Format(vendor)
+        local t = CP.Pricing.Format(vendor) .. " vendor"
         parts[#parts + 1] = auctionWins and t or (GOOD_HEX .. t .. "|r")
     end
     local best = auctionWins and net or (vendor or 0)
     -- Each craft makes `yield` items, and the sale line counts items.
     local made = row.crafts * ((row.recipe and row.recipe.yield) or 1)
     if made > 1 then
-        parts[#parts + 1] = ("%d for ~%s"):format(made, CP.Pricing.Format(best * made))
+        parts[#parts + 1] = ("%d ~ %s"):format(made, CP.Pricing.Format(best * made))
     end
     return "Sells: " .. table.concat(parts, "  ·  ")
 end
