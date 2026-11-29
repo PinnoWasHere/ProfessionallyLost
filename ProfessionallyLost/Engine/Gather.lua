@@ -1020,9 +1020,10 @@ function Gather.NextStep(guide, p, plan, learned)
             if crafts < math.huge and keepCrafts > crafts then crafts = keepCrafts end
             -- A committed plan's count, as the step's row and card show it (Plan.Commit).
             if st.committed and st.first then crafts = CP.Plan.StepCrafts(st) end
-            -- An extra covers the rest of the step: only what later steps keep (Plan.SetCover).
-            if st.left then crafts = st.left end
             if st.crafts and st.saved then crafts = st.crafts end
+            -- An extra covers the rest of the step: a material to gather or make counts only what
+            -- later steps keep (Plan.SetCover). Vendor goods and the step's crafts count as shown.
+            local need = st.left or crafts
             local items, prep = guide.items or {}, guide.prep or {}
             local function vendor(id) return items[id] ~= nil and items[id][2] == true end
 
@@ -1044,7 +1045,7 @@ function Gather.NextStep(guide, p, plan, learned)
                     return nil
                 end
                 for _, pair in ipairs(r.reagents) do
-                    local lack = pair[2] * crafts - count(pair[1])
+                    local lack = pair[2] * need - count(pair[1])
                     if lack > 0 then
                         local got, n = lacking(pair[1], lack)
                         if got then return pair[1], lack, got, n end
@@ -1064,14 +1065,14 @@ function Gather.NextStep(guide, p, plan, learned)
             local function owned(id) return C_Item.GetItemCount(id, true) or 0 end
             local item, short, bank, make, buy = r.reagents[1] and r.reagents[1][1], 0, nil, nil, nil
             if crafts < math.huge then
-                local _, _, got, need = firstShort(bags)
+                local _, _, got, lack = firstShort(bags)
                 if got then
                     local id, n, raw, rawCount = firstShort(owned)
                     if id then
                         item, short = id, n
                         if raw ~= id then make = { item = raw, count = rawCount } end
                     else
-                        bank = { item = got, count = need }
+                        bank = { item = got, count = lack }
                     end
                 else
                     -- Everything else is in the bags: a vendor good it lacks is the one thing to get.
@@ -1179,8 +1180,7 @@ function Gather.LiveStep(key, st)
     local c = CP.Plan and CP.Plan.Committed(key)
     local f = c and c.steps and c.steps[c.current or 1]
     if f and f[3] == st.spell and f[2] == st.to then crafts = math.max(1, (f[9] or f[5]) - (c.made or 0)) end
-    -- Saved while an extra covered the rest of the step: its crafts left as saved (Plan.SetCover).
-    if st.left then crafts = st.left end
+    -- Saved while an extra covered the rest of the step, its needs count `st.left` (Plan.SetCover).
     local live = Gather.NextStep(guide, { skill = st.skill, max = st.max },
         { { spell = st.spell, from = st.from or st.skill, to = st.to, keep = st.keep, crafts = crafts, saved = true,
             left = st.left } },

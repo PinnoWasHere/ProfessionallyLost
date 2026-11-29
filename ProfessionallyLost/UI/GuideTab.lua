@@ -1235,9 +1235,6 @@ end
 -- The card's one button reads Open until the profession window has the extra's recipe selected,
 -- then Craft.
 CP.GuideTab.EXTRA_REST = "covers the rest of this step"
-
--- A step row's info column while an extra covers the rest of the step (owner, 2026-11-29).
-CP.GuideTab.COVERED = "covered"
 CP.GuideTab.EXTRA_STATUS = "Extra for this step"
 CP.GuideTab.EXTRA_POINTS = "~%d points"
 CP.GuideTab.EXTRA_POINT = "~1 point"
@@ -1459,7 +1456,7 @@ local function fillDetails(row)
     elseif row.learned then
         local keep = row.keep and ("  ·  keep %d for later"):format(row.keep.count) or ""
         local ups = CP.GuideTab.SkillUpsText(row)
-        local crafts = row.covered and CP.GuideTab.COVERED or CP.GuideTab.CraftsText(row.crafts, true)
+        local crafts = CP.GuideTab.CraftsText(row.crafts, true)
         local line = ("%d-%d  ·  %s%s%s  ·  %s"):format(row.from, row.to, crafts,
             ups and ("  ·  " .. ups) or "", keep, have)
         local fixed = not row.side and CP.Plan.CorrectedText(profID, row.spell)
@@ -1730,8 +1727,7 @@ local function rowTexts(row)
         end
         return "", row.recipe.name .. lo .. upto, info .. mark
     end
-    local info = row.covered and CP.GuideTab.COVERED
-        or row.learned and CP.GuideTab.CraftsText(row.crafts, true) or CP.GuideTab.SourceInfo(row)
+    local info = row.learned and CP.GuideTab.CraftsText(row.crafts, true) or CP.GuideTab.SourceInfo(row)
     return ("%d-%d"):format(row.from, row.to), row.recipe.name, info .. mark
 end
 CP.GuideTab.RowTexts = rowTexts
@@ -1954,7 +1950,7 @@ local function initRow(btn, row)
     -- A recipe's name keeps the game's difficulty colour, learned or not.
     btn.name:SetTextColor(unpack(diffColor(difficultyAt(row.recipe, math.max(skill, row.from)))))
     local source = row.side and row.fallback and not row.learned or not row.side and not row.learned
-    local ink = row.covered and S.color.muted or patternHeld(row) and S.color.good or source and S.color.label
+    local ink = patternHeld(row) and S.color.good or source and S.color.label
         or S.color.muted
     btn.info:SetTextColor(unpack(ink))
 end
@@ -2131,7 +2127,6 @@ local function stepRows(guide, plan, recipes, alias)
                 key = st.from, spell = st.spell, from = st.from, to = st.to, crafts = crafts, cost = st.cost,
                 recipe = guide.recipes[st.spell], learned = known[st.spell] == true,
                 craftable = craftable[st.spell] or 0, current = #rows == 0,
-                covered = st.first and st.left == 0 or nil,
             }
         end
     end
@@ -2336,8 +2331,8 @@ end
 
 -- The row the vendor Buy works from for `live`: the picked row while it belongs to this
 -- profession and is a craft (a main step, an "or" row or an extra under the current step),
--- else the current step, the first main craft row. `usePick` false skips the pick. Returns
--- the row, nil when none.
+-- else the current step, the first main craft row, or the extra that covers the rest of it.
+-- `usePick` false skips the pick. Returns the row, nil when none.
 CP.GuideTab.RowsOf = guideRows
 
 function CP.GuideTab.Selected(live, usePick)
@@ -2357,7 +2352,17 @@ function CP.GuideTab.Selected(live, usePick)
         end
     end
     for _, row in ipairs(rows) do
-        if craft(row) and not row.side then return row end
+        if craft(row) and not row.side then
+            -- An extra that covers the rest of the current step is the cheaper path, so Buy for
+            -- guide buys for it (Plan.SetCover). A picked step row still buys for the step.
+            local st = row.current and live.plan and live.plan[row.planIndex]
+            if st and st.left and live.guide then
+                for _, x in ipairs((withExtras(live, rows))) do
+                    if x.supplement and x.supplement.covers and craft(x) then return x end
+                end
+            end
+            return row
+        end
     end
 end
 

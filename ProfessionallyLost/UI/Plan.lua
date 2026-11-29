@@ -1185,10 +1185,10 @@ function Plan.Commit(guide, p, learned, dead, plan, plain, costs, c, locks, base
 end
 
 -- A saved step's crafts now: the current step's count less the crafts made of it since it
--- became current (read at draw time, as a craft solves nothing); else `st.crafts`. While an extra
--- covers the rest of the step, its crafts left (`st.left`, Plan.SetCover).
+-- became current (read at draw time, as a craft solves nothing); else `st.crafts`. An extra that
+-- covers the rest of the step leaves this count as it is; only the needs read `st.left`
+-- (Plan.SetCover).
 function Plan.StepCrafts(st)
-    if st and st.left then return st.left end
     local c = st and st.committed
     if not (c and st.first) then return st and st.crafts end
     return math.max(1, (st.full or st.crafts) - (c.made or 0))
@@ -1447,9 +1447,10 @@ function Plan.Supplement(live, step, held)
 end
 
 -- Owner, 2026-11-29: while an extra in `list` (Plan.Supplement's answer for `live`) covers the rest
--- of the current step, the step's crafts left are only what later steps keep of its product, so the
--- needs (Queue.Build) drop its materials. The step's recipe, range and row hold. True when that
--- changed.
+-- of the current step, the needs (Queue.Build, Gather.NextStep) count only the step's crafts that
+-- later steps keep of its product (`st.left`), so they drop its materials. The step's recipe, range
+-- and crafts as shown (Plan.StepCrafts) hold, since the player may mix both recipes. True when
+-- `st.left` changed.
 function Plan.SetCover(live, list)
     local cur = live and live.guide and live.plan and live.prof and currentStep(live)
     if not cur then return false end
@@ -1465,6 +1466,23 @@ function Plan.SetCover(live, list)
     if cur.left == left then return false end
     cur.left = left
     return true
+end
+
+-- While an extra covers the current step of `live` (Plan.SetCover), the step's materials the bags
+-- and bank hold, up to what its crafts beyond `st.left` use: { { itemID, count } }. They stay stock
+-- for the step, so they read "Guide Required" (Supplements.Note). Then the step's recipe name.
+-- Else {}.
+function Plan.CoverHolds(live)
+    local cur = live and live.guide and live.plan and live.prof and currentStep(live)
+    local main = cur and cur.left and live.guide.recipes[cur.spell]
+    if not main then return {} end
+    local crafts = math.max(0, (Plan.StepCrafts(cur) or 0) - cur.left)
+    local out = {}
+    for _, pair in ipairs(crafts > 0 and main.reagents or {}) do
+        local n = math.min(C_Item.GetItemCount(pair[1], true) or 0, pair[2] * crafts)
+        if n > 0 then out[#out + 1] = { itemID = pair[1], count = n } end
+    end
+    return out, main.name
 end
 
 -- The held stock `list` (Plan.Supplement's answer) uses: { [itemID] = count }, for "Guide Required".
