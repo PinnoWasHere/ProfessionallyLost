@@ -2331,8 +2331,8 @@ end
 
 -- The row the vendor Buy works from for `live`: the picked row while it belongs to this
 -- profession and is a craft (a main step, an "or" row or an extra under the current step),
--- else the current step, the first main craft row. `usePick` false skips the pick. Returns
--- the row, nil when none.
+-- else the current step, the first main craft row, or the extra that covers the rest of it.
+-- `usePick` false skips the pick. Returns the row, nil when none.
 CP.GuideTab.RowsOf = guideRows
 
 function CP.GuideTab.Selected(live, usePick)
@@ -2352,7 +2352,17 @@ function CP.GuideTab.Selected(live, usePick)
         end
     end
     for _, row in ipairs(rows) do
-        if craft(row) and not row.side then return row end
+        if craft(row) and not row.side then
+            -- An extra that covers the rest of the current step is the cheaper path, so Buy for
+            -- guide buys for it (Plan.SetCover). A picked step row still buys for the step.
+            local st = row.current and live.plan and live.plan[row.planIndex]
+            if st and st.left and live.guide then
+                for _, x in ipairs((withExtras(live, rows))) do
+                    if x.supplement and x.supplement.covers and craft(x) then return x end
+                end
+            end
+            return row
+        end
     end
 end
 

@@ -300,7 +300,10 @@ for _, case in ipairs({ { skill = 165, heavy = 194, crafts = 11 }, { skill = 171
         for _, m in ipairs(CP.Queue.Materials(entries)) do
             if m.itemID == WHELP_SCALE then shop = m.need end
         end
-        T.eq(shop, nil, "Buy for guide lists no scales")
+        T.eq(shop, nil, "the Shop lists no scales")
+        local sel = CP.GuideTab.Selected(live, false)
+        T.eq(sel and sel.supplement and sel.supplement.guideID, DUSKY, "Buy for guide buys for the extra")
+        T.eq(sel and sel.crafts, case.crafts, "for its crafts")
 
         -- The 6 scales held stay stock for the step, so they read Guide Required and keep their mark.
         T.eq(scaleNeeds(), CP.Supplements.REQUIRED, "the held scales read Guide Required, no guide need")
