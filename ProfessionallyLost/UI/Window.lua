@@ -1020,6 +1020,51 @@ end
 CP:On("PLAYER_REGEN_DISABLED", combatChanged)
 CP:On("PLAYER_REGEN_ENABLED", combatChanged)
 
+-- Windows opened over ours ------------------------------------------------------------
+
+-- A window opened while the guide or the detached gathering panel stands comes to the
+-- front, as a click on it would raise it. Daylight UI's Win.Feel.Open (Windows/Feel.lua)
+-- shows its windows without raising them, so they open at their first level under ours, and
+-- a click on a vendor window's edge lands on the guide's close X.
+-- Workaround: the real fix is Feel.Open raising the window it opens, in Daylight UI.
+-- ShowUIPanel opens the game's panels and is hooked the same way.
+local yieldHooks = setmetatable({}, { __mode = "k" })   -- table -> { [name] = the hooked function }
+
+-- Raises `f`, just shown, over our windows in its strata.
+function Window.Yield(f)
+    if type(f) ~= "table" or type(f.Raise) ~= "function" or not (f.IsShown and f:IsShown()) then return end
+    if InCombatLockdown() and f.IsProtected and f:IsProtected() then return end
+    local sheet = CP.GatherPanel and CP.GatherPanel.sheet
+    local strata = f:GetFrameStrata()
+    for _, o in ipairs({ panel, sheet }) do
+        if o and o ~= f and o:IsVisible() and o:GetFrameStrata() == strata then
+            f:Raise()
+            trace("a window opened over ours comes to the front: %s", tostring(f.GetName and f:GetName()))
+            return
+        end
+    end
+end
+
+local function hookOnce(tbl, name)
+    if type(tbl) ~= "table" or type(tbl[name]) ~= "function" then return end
+    local done = yieldHooks[tbl] or {}
+    yieldHooks[tbl] = done
+    if done[name] == tbl[name] then return end
+    hooksecurefunc(tbl, name, function(f) Window.Yield(f) end)
+    done[name] = tbl[name]
+end
+
+-- Hooks Daylight UI's window opening and the game's. Again at login, in case either
+-- arrived after this file.
+function Window.HookYield()
+    local core = rawget(_G, "DaylightUI")
+    local Win = type(core) == "table" and type(core.Win) == "table" and core.Win
+    hookOnce(Win and Win.Feel, "Open")
+    hookOnce(_G, "ShowUIPanel")
+end
+Window.HookYield()
+CP:On("PLAYER_LOGIN", Window.HookYield)
+
 -- Title bar ----------------------------------------------------------------------
 
 -- Close: hides the window until the player opens it again, saved (Window.Close).
