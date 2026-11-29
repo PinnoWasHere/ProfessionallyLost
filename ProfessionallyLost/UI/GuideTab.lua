@@ -1235,6 +1235,9 @@ end
 -- The card's one button reads Open until the profession window has the extra's recipe selected,
 -- then Craft.
 CP.GuideTab.EXTRA_REST = "covers the rest of this step"
+
+-- A step row's info column while an extra covers the rest of the step (owner, 2026-11-29).
+CP.GuideTab.COVERED = "covered"
 CP.GuideTab.EXTRA_STATUS = "Extra for this step"
 CP.GuideTab.EXTRA_POINTS = "~%d points"
 CP.GuideTab.EXTRA_POINT = "~1 point"
@@ -1456,7 +1459,8 @@ local function fillDetails(row)
     elseif row.learned then
         local keep = row.keep and ("  ·  keep %d for later"):format(row.keep.count) or ""
         local ups = CP.GuideTab.SkillUpsText(row)
-        local line = ("%d-%d  ·  %s%s%s  ·  %s"):format(row.from, row.to, CP.GuideTab.CraftsText(row.crafts, true),
+        local crafts = row.covered and CP.GuideTab.COVERED or CP.GuideTab.CraftsText(row.crafts, true)
+        local line = ("%d-%d  ·  %s%s%s  ·  %s"):format(row.from, row.to, crafts,
             ups and ("  ·  " .. ups) or "", keep, have)
         local fixed = not row.side and CP.Plan.CorrectedText(profID, row.spell)
         d.status:SetText(fixed and ("%s  ·  %s"):format(fixed, line) or line)
@@ -1726,7 +1730,8 @@ local function rowTexts(row)
         end
         return "", row.recipe.name .. lo .. upto, info .. mark
     end
-    local info = row.learned and CP.GuideTab.CraftsText(row.crafts, true) or CP.GuideTab.SourceInfo(row)
+    local info = row.covered and CP.GuideTab.COVERED
+        or row.learned and CP.GuideTab.CraftsText(row.crafts, true) or CP.GuideTab.SourceInfo(row)
     return ("%d-%d"):format(row.from, row.to), row.recipe.name, info .. mark
 end
 CP.GuideTab.RowTexts = rowTexts
@@ -1949,7 +1954,8 @@ local function initRow(btn, row)
     -- A recipe's name keeps the game's difficulty colour, learned or not.
     btn.name:SetTextColor(unpack(diffColor(difficultyAt(row.recipe, math.max(skill, row.from)))))
     local source = row.side and row.fallback and not row.learned or not row.side and not row.learned
-    local ink = patternHeld(row) and S.color.good or source and S.color.label or S.color.muted
+    local ink = row.covered and S.color.muted or patternHeld(row) and S.color.good or source and S.color.label
+        or S.color.muted
     btn.info:SetTextColor(unpack(ink))
 end
 CP.GuideTab.InitRow = initRow
@@ -2125,6 +2131,7 @@ local function stepRows(guide, plan, recipes, alias)
                 key = st.from, spell = st.spell, from = st.from, to = st.to, crafts = crafts, cost = st.cost,
                 recipe = guide.recipes[st.spell], learned = known[st.spell] == true,
                 craftable = craftable[st.spell] or 0, current = #rows == 0,
+                covered = st.first and st.left == 0 or nil,
             }
         end
     end

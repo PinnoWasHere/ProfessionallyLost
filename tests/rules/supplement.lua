@@ -4,7 +4,9 @@
 --   * each for the current step only: its key starts with that step's saved key;
 --   * each a recipe the world says is orange or yellow at the skill, not the step's own, and either known
 --     (no fee) or not known and taught now by a trainer that serves the character, at the world's fee;
---   * the held stock it uses is in the world's bags and bank, beyond what every plan still needs, and
+--   * the held stock it uses is in the world's bags and bank, beyond what every plan still needs plus
+--     what the step's crafts its points remove would use of it directly (never more than the needs
+--     hold), at every craft count, so stopping partway leaves the step enough (owner, 2026-11-29); and
 --     none of it is a material the solve reads as held (prep, craft-only gear, a rare byproduct), so the
 --     stock can move no step;
 --   * its points end no later than the step's end.
@@ -16,9 +18,22 @@
 
 setfenv(1, Rules.ENV)
 
+-- The crafts of step `cur` (recipe `main`) the needs count from `skill`, less those still left once
+-- `pts` points land (counted from the whole skill reached) and never below what later steps keep.
+local function freedCrafts(CP, cur, main, skill, pts)
+    local from = math.max(skill, cur.from)
+    local counted = CP.Guide.Crafts(main, from, cur.to)
+    if counted == math.huge then return 0 end
+    local reach = skill + pts
+    local left = reach >= cur.to - 1e-9 and 0 or CP.Guide.Crafts(main, math.max(from, math.floor(reach + 1e-9)), cur.to)
+    local made = cur.first and cur.committed and cur.committed.made or 0
+    local keep = math.max(0, CP.Guide.KeepCrafts(main, cur.keep or cur.keepCount) - made)
+    return math.max(0, counted - math.max(left, keep))
+end
+
 Rules.SUPPLEMENT_MAX = 2   -- owner, 2026-11-28: "at most 2 supplement rows, most points first"
 
--- @rule[Supplement] self: known, trainable and colour come from the world, the plans' needs and the current step's key from the addon
+-- @rule[Supplement] self: known, trainable and colour come from the world; the plans' needs, the current step's key and the chances and crafts the step's credit counts from the addon
 function Rules.Supplement(ctx)
     local CP, live, list = ctx.CP, ctx.live, ctx.list or {}
     local out = {}
@@ -74,11 +89,28 @@ function Rules.Supplement(ctx)
         if c and c ~= "orange" and c ~= "yellow" then
             out[#out + 1] = ("%s is %s at %d"):format(name, tostring(c), skill)
         end
+        local main = guide.recipes[cur.spell]
+        local stepUse = {}
+        for _, pair in ipairs(main and main.reagents or {}) do stepUse[pair[1]] = (stepUse[pair[1]] or 0) + pair[2] end
+        -- A covered step's saved needs leave out its crafts (Plan.SetCover); the credit counts them all.
+        local dropped = 0
+        if main and cur.left then
+            local all = CP.Guide.Crafts(main, math.max(skill, cur.from), cur.to)
+            if all < math.huge then dropped = math.max(0, all - cur.left) end
+        end
         for _, u in ipairs(s.uses or {}) do
-            local have, need = ctx.held(u.itemID), ctx.needs[u.itemID] or 0
-            if have - need < u.count then
-                out[#out + 1] = ("%s uses %d of item %d, but only %d of the %d held are beyond the plans' needs"):format(
-                    name, u.count, u.itemID, math.max(0, have - need), have)
+            local have = ctx.held(u.itemID)
+            local need = (ctx.needs[u.itemID] or 0) + dropped * (stepUse[u.itemID] or 0)
+            local per, pts, sk = u.count / math.max(1, s.crafts), 0, skill
+            for k = 1, s.crafts do
+                local p = r and CP.Guide.Chance(r, math.floor(sk)) * (r.ups or 1) or 1
+                pts, sk = math.min(pts + p, cur.to - skill), sk + p
+                local credit = main and math.min(need, freedCrafts(CP, cur, main, skill, pts) * (stepUse[u.itemID] or 0)) or 0
+                if k * per > math.max(0, have - need) + credit + 1e-9 then
+                    out[#out + 1] = ("%s uses %d of item %d at craft %d, but only %d of the %d held are beyond the plans' needs and %d more the step's removed crafts use"):format(
+                        name, k * per, u.itemID, k, math.max(0, have - need), have, credit)
+                    break
+                end
             end
             if supply[u.itemID] then
                 out[#out + 1] = ("%s uses item %d, which the solve reads as held"):format(name, u.itemID)

@@ -66,11 +66,20 @@ function Supplements.Note(id, list)
 end
 
 -- The extras for `live` (Plan.Current or Plan.Shut), saved as its profession's extras showing now.
+-- An extra that starts or stops covering the rest of the step (Plan.SetCover) saves the guide's
+-- needs again and redraws the panel, once the draw that found it ends.
 function Supplements.For(live)
     local id = live and live.prof and (CP.Window and CP.Window.KeyOf(live) or live.prof.id)
     if not id then return {} end
     local list = live.guide and live.plan and CP.Plan.Supplement(live) or {}
     Supplements.Note(id, list)
+    if live.guide and CP.Plan.SetCover(live, list) then
+        CP:Soon("supplementCover", function()
+            CP.Gather.SaveNeeds({ guide = live.guide, prof = live.prof, plan = live.plan, learned = live.learned,
+                                  shapedBy = live.shapedBy })
+            if CP.Panel and CP.Panel.frame and CP.Panel.frame:IsShown() then CP.Panel:Refresh() end
+        end)
+    end
     return list
 end
 
@@ -145,13 +154,19 @@ end
 
 -- Saved extras whose stock went while the guide was not drawn: each profession that has some is
 -- counted again after a bag change, so a sold stock leaves the list and circles when it returns.
+-- The open window's profession is counted too, so stock looted for it can start a cover.
 local function recount()
     for id in pairs(saved() or {}) do
         local live = CP.Window and CP.Window.LiveFor(id)
         if live then Supplements.For(live) else saved()[id] = nil end
     end
+    local open = CP.Window and CP.Window.OpenID()
+    if open and not saved()[open] then
+        local live = CP.Window.LiveFor(open)
+        if live then Supplements.For(live) end
+    end
 end
 
 CP:On("BAG_UPDATE_DELAYED", function()
-    if next(saved() or {}) then CP:Soon("supplements", recount) end
+    if next(saved() or {}) or (CP.Window and CP.Window.OpenID()) then CP:Soon("supplements", recount) end
 end)

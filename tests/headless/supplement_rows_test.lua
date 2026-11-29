@@ -3,8 +3,9 @@
 -- its card and changes nothing, Open until the window has its recipe selected and Craft after, a
 -- 10 s circle when it appears that a /reload does not replay, and "Guide Required" on the stock it
 -- uses. Available Skill Ups is gone.
--- Leatherworking 160: Green Leather Bracers is the current step; 48 spare Heavy Leather make 3 Dusky
--- Bracers, which also need Black Dye and Rune Thread from a vendor.
+-- Leatherworking 160: Green Leather Bracers is the current step; 48 spare Heavy Leather, with the 6 a
+-- Bracers craft each Dusky point replaces (owner, 2026-11-29), make 4 Dusky Bracers, which also need
+-- Black Dye and Rune Thread from a vendor.
 
 local CP = ProfLost
 local GT = CP.GuideTab
@@ -115,10 +116,10 @@ T.test("spare stock puts an extra right under the current step; none without it;
     T.eq(x.supplement.guideID, DUSKY, "Dusky Bracers")
     T.eq(indexOf(x.key), currentIndex() + 1, "right under the current step")
     T.eq(GT.ui.drawn[currentIndex()].spell, GREEN_BRACERS, "the step is still Green Leather Bracers")
-    T.eq(CP.GuideTab.ExtraInfo(x.supplement), "~3 crafts", "the info reads as a step row's")
+    T.eq(CP.GuideTab.ExtraInfo(x.supplement), "~4 crafts", "the info reads as a step row's")
     local b = painted(x)
     T.eq(b.name:GetText(), "Dusky Bracers", "the recipe name")
-    T.eq(b.info:GetText(), "~3 crafts", "the info column, as a step row")
+    T.eq(b.info:GetText(), "~4 crafts", "the info column, as a step row")
     T.eq(b.extraInfo, nil, "no extra text after the name")
     T.ok(b.extraIcon:IsShown() and b.arrow:IsShown(), "arrow and item icon show")
     T.ok(not b.orText:IsShown(), "no \"or\"")
@@ -148,7 +149,7 @@ T.test("a click on an extra shows its card and changes nothing", function()
     local d = GT.ui.details
     T.ok(d:IsShown(), "the card shows")
     T.eq(d.title:GetText(), "Dusky Bracers")
-    T.eq(d.status:GetText(), "Extra for this step  ·  x3  ·  ~3 points  ·  buy 3 Black Dye, 6 Silken Thread",
+    T.eq(d.status:GetText(), "Extra for this step  ·  x4  ·  ~4 points  ·  buy 4 Black Dye, 8 Silken Thread",
         "what it is, what it gives and what it costs")
     T.eq(d.sale:GetText(), "", "no explanation line")
     local counts = {}
@@ -156,7 +157,7 @@ T.test("a click on an extra shows its card and changes nothing", function()
         if line:IsShown() then counts[line.itemID] = { line.count:GetText(), line.tag:GetText(), line.done:IsShown() } end
     end
     T.eq(counts[HEAVY] and counts[HEAVY][3], true, "the stock is held: ticked")
-    T.eq(counts[BLACK_DYE] and counts[BLACK_DYE][2], "buy 3", "the vendor goods to buy")
+    T.eq(counts[BLACK_DYE] and counts[BLACK_DYE][2], "buy 4", "the vendor goods to buy")
     T.eq(plain(), plan, "the plan holds")
     T.eq(W.Selected(LW), picked, "the profession window's selection holds")
     CP.GuideTab.FillExtra(x)
@@ -311,7 +312,7 @@ T.test("the stock a shown extra uses reads Guide Required in its tooltip and bag
     end
     T.eq(required(HEAVY), nil, "no extra: no Guide Required")
     spare(3)
-    T.eq(required(HEAVY), "x48 for Dusky Bracers", "the stock it uses")
+    T.eq(required(HEAVY), "x64 for Dusky Bracers", "the stock it uses")
     T.eq(required(BLACK_DYE), nil, "vendor goods are not held stock")
     World.set(CP.charDB, "gatherNeeds", {})
     T.eq(CP.NeededMarks.Needed(HEAVY), LW, "the bag mark names Leatherworking with no other need")
@@ -327,7 +328,7 @@ T.test("the All view lists the extras under the card's step", function()
     local live = CP.Plan.Current()
     local card = GT.Card(live)
     T.eq(#(card.extras or {}), 1, "one extra line")
-    T.eq(card.extras[1].info, "~3 crafts")
+    T.eq(card.extras[1].info, "~4 crafts")
     local plainCard = GT.Card(live)
     plainCard.extras = nil
     T.eq(GT.CardHeight(card) - GT.CardHeight(plainCard), GT.ExtraHeight(), "the line adds its height")
@@ -336,7 +337,7 @@ T.test("the All view lists the extras under the card's step", function()
     GT.InitCard(b, card)
     T.ok(b.extras[1] and b.extras[1]:IsShown(), "the line shows")
     T.eq(b.extras[1].name:GetText(), "Dusky Bracers")
-    T.eq(b.extras[1].info:GetText(), "~3 crafts")
+    T.eq(b.extras[1].info:GetText(), "~4 crafts")
     GT.InitCard(b, plainCard)
     T.ok(not b.extras[1]:IsShown(), "a card without extras hides it")
     T.ok(not CP.Supplements.Circling(b.extras[1]), "and its circle")

@@ -48,11 +48,17 @@ end
 -- What the plans still need, every guided profession summed (Gather.Needs, to 300): { [itemID] = count }.
 -- A guide's saved needs already count what its own prep is made from (Gather.PrepShort). A made
 -- material that another guide makes (a bolt Tailoring weaves) adds what it is made from here.
-function Impromptu.Needs()
+-- `swap` (optional) = { [guide key] = needs } stands in for those guides' saved needs.
+function Impromptu.Needs(swap)
+    local saved = {}
+    for key, needs in pairs(CP.charDB and CP.charDB.gatherNeeds or {}) do saved[key] = needs end
+    for key, needs in pairs(swap or {}) do saved[key] = needs end
     local out = {}
-    for item, n in pairs(CP.Gather.Needs()) do out[item] = (out[item] or 0) + n end
+    for _, needs in pairs(saved) do
+        for item, n in pairs(needs) do out[item] = (out[item] or 0) + n end
+    end
     local direct = {}
-    for key, needs in pairs(CP.charDB and CP.charDB.gatherNeeds or {}) do
+    for key, needs in pairs(saved) do
         local own = CP.Guides and CP.Guides[key]
         for item, n in pairs(needs) do
             if not (own and own.prep and own.prep[item]) then direct[item] = (direct[item] or 0) + n end

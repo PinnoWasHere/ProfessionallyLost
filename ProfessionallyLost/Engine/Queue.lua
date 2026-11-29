@@ -58,7 +58,8 @@ function Queue.Build(guide, skill, maxSkill, target, plan, learned)
         if st.spell and st.from < target and st.to > skill then
             local recipe = guide.recipes[st.spell]
             local from, to = math.max(skill, st.from), math.min(st.to, target)
-            local n = recipe and CP.Guide.Crafts(recipe, from, to)
+            -- A current step an extra covers counts only its crafts left (Plan.SetCover).
+            local n = st.left or recipe and CP.Guide.Crafts(recipe, from, to)
             if n and n < math.huge and n > 0 then
                 crafts[#crafts + 1] = { kind = "craft", spell = st.spell, recipe = recipe, from = from, to = to, crafts = n,
                                         gives = recipe.deskill and CP.Deskill.Gives(n) or nil }

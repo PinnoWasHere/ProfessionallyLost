@@ -1185,8 +1185,10 @@ function Plan.Commit(guide, p, learned, dead, plan, plain, costs, c, locks, base
 end
 
 -- A saved step's crafts now: the current step's count less the crafts made of it since it
--- became current (read at draw time, as a craft solves nothing); else `st.crafts`.
+-- became current (read at draw time, as a craft solves nothing); else `st.crafts`. While an extra
+-- covers the rest of the step, its crafts left (`st.left`, Plan.SetCover).
 function Plan.StepCrafts(st)
+    if st and st.left then return st.left end
     local c = st and st.committed
     if not (c and st.first) then return st and st.crafts end
     return math.max(1, (st.full or st.crafts) - (c.made or 0))
@@ -1199,6 +1201,8 @@ end
 -- every plan still needs (Impromptu.Needs), so no later step loses a material, and only raw loot and
 -- vendor goods, so the held counts the solve reads (Plan.HeldKey) never move. Held stock is already
 -- gathered, so a supplement costs only its vendor goods, as prep in the bags costs the solve nothing.
+-- Owner, 2026-11-29: each point of a supplement removes crafts of the step, and the material those
+-- crafts would have used directly is the supplement's too (Plan.StepFreed).
 Plan.SUPPLEMENT_MAX = 2       -- offers under the current step, most points first
 Plan.SUPPLEMENT_HARD = 5      -- loots per unit the step's hardest material takes at least: a drop chance of 20% or less (owner)
 
@@ -1244,17 +1248,34 @@ local function vendorCost(live, id, r, vendor)
     return math.max(0, total)
 end
 
--- Recipe `r`'s crafts from `skill` toward `to`, at most `cover`, while it is orange or yellow, and
--- the points they are expected to give (Guide.Chance, the skill rising as they land).
-local function supplementPlay(r, skill, to, cover)
+-- Recipe `r`'s crafts from `skill` toward `to` while it is orange or yellow, and the points they are
+-- expected to give (Guide.Chance, the skill rising as they land). Each count must pass
+-- `fits(crafts, points)`; the first that fails ends the play, so every shorter count fits too.
+local function supplementPlay(r, skill, to, fits)
     local stop = math.min(to, CP.Solver.GreenFrom(r))
     local s, pts, n = skill, 0, 0
-    while n < cover and s < stop do
+    while s < stop do
         local p = CP.Guide.Chance(r, math.floor(s)) * (r.ups or 1)
-        if p <= 0 then break end
+        if p <= 0 or not fits(n + 1, math.min(pts + p, to - skill)) then break end
         pts, s, n = pts + p, s + p, n + 1
     end
     return n, math.min(pts, to - skill)
+end
+
+-- The crafts of current step `cur` (recipe `main`) that `pts` points from `skill` remove: the crafts
+-- the needs count to the step's end (Queue.Build) less those still left after the points. Crafts
+-- that later steps keep of the step's product (Guide.KeepCrafts) always stay. The crafts left count
+-- from the whole skill the points reach, so a part point frees nothing.
+function Plan.StepFreed(cur, main, skill, pts)
+    local from = math.max(skill, cur.from)
+    local counted = CP.Guide.Crafts(main, from, cur.to)
+    if counted == math.huge then return 0 end
+    local reach = skill + pts
+    local left = reach >= cur.to - 1e-9 and 0
+        or CP.Guide.Crafts(main, math.max(from, math.floor(reach + 1e-9)), cur.to)
+    local made = cur.first and cur.committed and cur.committed.made or 0
+    local keep = math.max(0, CP.Guide.KeepCrafts(main, cur.keep or cur.keepCount) - made)
+    return math.max(0, counted - math.max(left, keep))
 end
 
 -- The cost of a point of recipe `r` from `skill` up to `to`, each point its craft cost over its chance.
@@ -1300,6 +1321,29 @@ local function currentStep(live)
     end
 end
 
+-- What every plan needs (Impromptu.Needs), `live`'s guide counted afresh with current step `cur`'s
+-- every craft, so a cover its saved needs left out (Plan.SetCover) is not credited twice.
+local function fullNeeds(live, cur)
+    local key
+    for k, g in pairs(CP.Guides or {}) do
+        if g == live.guide then key = k break end
+    end
+    if not key then return CP.Impromptu.Needs() end
+    local plan = {}
+    for i, st in ipairs(live.plan) do
+        if st == cur and st.left then
+            local copy = {}
+            for k, v in pairs(st) do copy[k] = v end
+            copy.left = nil
+            st = copy
+        end
+        plan[i] = st
+    end
+    local own = CP.Gather.NeedsTo({ guide = live.guide, prof = live.prof, plan = plan, learned = live.learned },
+        CP.Queue.End(live.guide))
+    return CP.Impromptu.Needs({ [key] = own or {} })
+end
+
 -- Supplements for the current step of `live` (Plan.Current or Plan.Shut), at most SUPPLEMENT_MAX, most
 -- points first. `step` (optional) must be that step; `held` (optional) is { [item] = count } of the bags
 -- and bank, else read from them. Each:
@@ -1327,7 +1371,9 @@ function Plan.Supplement(live, step, held)
     if hard < Plan.SUPPLEMENT_HARD then return {} end
     local mainCost = craftCost(live, cur.spell, main)
     if not mainCost then return {} end
-    local needs = CP.Impromptu.Needs()
+    local needs = fullNeeds(live, cur)
+    local stepUse = {}
+    for _, pair in ipairs(main.reagents or {}) do stepUse[pair[1]] = (stepUse[pair[1]] or 0) + pair[2] end
     local function have(item)
         if held then return held[item] or 0 end
         return C_Item.GetItemCount(item, true) or 0
@@ -1339,25 +1385,36 @@ function Plan.Supplement(live, step, held)
         local ok = id ~= cur.spell and (learned[id] or fee) and not dead[id] and r.reagents and #r.reagents > 0
             and not (CP.Deskill and CP.Deskill.Is(r)) and not CP.Solver.IsGreen(r, skill)
             and CP.Guide.Chance(r, skill) > 0 and not CP.Guide.MissingTool(guide, r)
-        local cover, bagCover, stock, vendor = math.huge, math.huge, {}, {}
+        local bagCover, stock, vendor = math.huge, {}, {}
         for _, pair in ipairs(ok and r.reagents or {}) do
             local item = guide.items and guide.items[pair[1]]
             if item and item[2] then
                 vendor[#vendor + 1] = pair
             elseif CP.Impromptu.IsRaw(guide, pair[1]) then
-                local spare = math.max(0, have(pair[1]) - (needs[pair[1]] or 0))
-                local bags = math.min(spare, C_Item.GetItemCount(pair[1]) or 0)
-                cover = math.min(cover, math.floor(spare / pair[2]))
-                bagCover = math.min(bagCover, math.floor(bags / pair[2]))
+                bagCover = math.min(bagCover, math.floor((C_Item.GetItemCount(pair[1]) or 0) / pair[2]))
                 stock[#stock + 1] = pair
             else
                 ok = false
                 break
             end
         end
-        if ok and #stock > 0 and cover >= 1 then
+
+        -- At each count the stock used fits in what is spare, plus what the step's removed crafts
+        -- would have used of it directly, never more than the needs hold for it. A material the
+        -- step makes first (Cured Heavy Hide) earns no credit for what it is made from.
+        local function fits(k, pts)
+            local freed = Plan.StepFreed(cur, main, skill, pts)
+            for _, pair in ipairs(stock) do
+                local need = needs[pair[1]] or 0
+                local credit = math.min(need, freed * (stepUse[pair[1]] or 0))
+                if k * pair[2] > math.max(0, have(pair[1]) - need) + credit then return false end
+            end
+            return true
+        end
+        local n, pts = 0, 0
+        if ok and #stock > 0 then n, pts = supplementPlay(r, skill, cur.to, fits) end
+        if n >= 1 then
             local cost = vendorCost(live, id, r, vendor)
-            local n, pts = supplementPlay(r, skill, cur.to, cover)
             -- The fee is gold, so it counts only where costs are gold, as the solve's `fees` does.
             local spend = n * cost + (fee and not CP.db.collect and fee or 0)
             local mine = n > 0 and pts > 0 and spend / pts
@@ -1387,6 +1444,27 @@ function Plan.Supplement(live, step, held)
     for _, s in ipairs(out) do spells[s.spell], spells[s.guideID] = true, true end
     offered[p.id] = spells
     return out
+end
+
+-- Owner, 2026-11-29: while an extra in `list` (Plan.Supplement's answer for `live`) covers the rest
+-- of the current step, the step's crafts left are only what later steps keep of its product, so the
+-- needs (Queue.Build) drop its materials. The step's recipe, range and row hold. True when that
+-- changed.
+function Plan.SetCover(live, list)
+    local cur = live and live.guide and live.plan and live.prof and currentStep(live)
+    if not cur then return false end
+    local left
+    for _, s in ipairs(list or {}) do
+        if s.covers then
+            local main = live.guide.recipes[cur.spell]
+            local made = cur.first and cur.committed and cur.committed.made or 0
+            left = math.max(0, CP.Guide.KeepCrafts(main, cur.keep or cur.keepCount) - made)
+            break
+        end
+    end
+    if cur.left == left then return false end
+    cur.left = left
+    return true
 end
 
 -- The held stock `list` (Plan.Supplement's answer) uses: { [itemID] = count }, for "Guide Required".
@@ -1516,6 +1594,7 @@ function Plan.Solve(p, recipes)
     if cur then c.alias = alias[cur[3]] end
     if guide and CP.VendorWatch then CP.VendorWatch.Update(live) end
     if guide then
+        Plan.SetCover(live, Plan.Supplement(live))
         CP.Gather.SaveNeeds(live)
         CP.GatherList.Changed()
     end
@@ -1827,6 +1906,7 @@ function Plan.Shut(id, peek)
     live.recipes, live.alias, live.offline = recipes, {}, true
     live.sides, live.dead = live.sides or {}, live.dead or {}
     live.unread = unread or nil
+    if guide and live.plan then Plan.SetCover(live, Plan.Supplement(live)) end
     if peek then peeks[id] = { key = key, live = live, wrote = wrote } else shut[id] = { key = key, live = live } end
     return live
 end
