@@ -48,6 +48,9 @@ local function click(row)
     GT.PaintRow(b, row)
     b:GetScript("OnClick")(b)
     T.advance(1)
+
+    -- An extra's row circles on a 10 s timer; stop it so nothing is left pending.
+    if row.supplement then CP.Supplements.Paint(b.spawn or b, b, nil) end
 end
 
 local function rowOf(test)
