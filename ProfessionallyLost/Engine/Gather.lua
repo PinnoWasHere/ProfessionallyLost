@@ -1862,7 +1862,7 @@ function Gather.SkillRows(zone, skills, wide)
         local rank = n and n[2] and skills[n[4]]
         local useful
         if rank and rank >= n[2] then
-            useful = Gather.RouteFarming() or wide and rank < n[2] + 100 or rank < 300 and rank < n[2] + 50
+            useful = Gather.RouteFarming() or rank < 300 and (wide and rank < n[2] + 100 or rank < n[2] + 50)
         end
         if useful and not Gather.RouteSkipped(n[1]) and (n[4] == Gather.HERBALISM or n[4] == Gather.MINING) and Gather.Farmable("nodes", entry, zone) then
             local loot = D.loot[n[3]]

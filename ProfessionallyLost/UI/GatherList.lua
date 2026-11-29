@@ -2043,6 +2043,7 @@ end
 -- gives points at in its colour, how many spawn here, and a pin to its biggest cluster.
 function GatherList.SkillUpLines(zone, prof, rank)
     local out = {}
+    if rank >= GatherList.CRAFT_TOP_RANK then return out end
     for i, s in ipairs(GatherList.SkillUps(zone, prof, rank)) do
         if i > GatherList.SKILLUP_LINES then break end
         local t = s.target
@@ -2120,6 +2121,7 @@ end
 -- A gathering skill's lines in place of its section when `zone` gives it neither skill-ups nor
 -- anything the guides need: why, then the guide's better zones. Nil when it gives skill-ups.
 function GatherList.WhyLines(zone, prof, rank)
+    if rank >= GatherList.CRAFT_TOP_RANK then return nil end
     local why = GatherList.WhyText(zone, prof, rank)
     if not why then return nil end
     local out = { { kind = "plan", muted = true, text = why, why = prof } }
