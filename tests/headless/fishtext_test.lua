@@ -124,9 +124,10 @@ local function openPool()
         World.onEnd(function()
             local again, line = sagefishRow()
             if again and line.open then again:GetScript("OnClick")(again) end
+            T.advance(1)
         end)
     end
-    T.advance(0.1)
+    T.advance(1)
     return drawn(function(x) return x.kind == "source" and x.src and x.src.entry == SAGEFISH_POOL end)
 end
 
