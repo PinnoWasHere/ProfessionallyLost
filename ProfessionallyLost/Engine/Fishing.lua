@@ -59,6 +59,50 @@ function Fishing.CatchesTo(from, to)
     return math.floor(total + 0.5)
 end
 
+-- The rank that lands the first bite in water of base `base`, and the rank that lands every
+-- bite, with `mod` (a lure or pole) on top of the rank. Gather.LandChance rises one point
+-- per skill point, so its share at skill == base places both ends.
+function Fishing.LandRange(base, mod)
+    local at = CP.Gather.LandChance(base, base)
+    mod = mod or 0
+    return base - at + 1 - mod, base + 100 - at - mod
+end
+
+-- The rank that lands every bite, from the share `land` (between 0 and 100) that lands at `rank`.
+function Fishing.AllLandAt(rank, land)
+    return rank + 100 - land
+end
+
+-- Casts for `count` of a fish that `chance` percent of landed bites give (`avg` each), when
+-- `land` percent of bites land.
+function Fishing.CastsFor(count, chance, land, avg)
+    return math.ceil(count * 10000 / (chance * land * (avg or 1)) - 1e-9)
+end
+
+-- Pools in `zone` whose water lands no bite at `skill` (rank plus lure), as
+-- { { item, src } } with src a pool source as Gather.ForZone gives, `land` 0 and `locked` set.
+-- `here(kind, entry, zone)` keeps only the pools the game places there.
+function Fishing.LockedPools(zone, skill, here)
+    local D = CP.GatherData
+    local z = D.zones[zone]
+    if not (z and z.fish) or CP.Gather.LandChance(skill, z.fish.base) > 0 then return {} end
+    local out = {}
+    for entry in pairs(z.nodes or {}) do
+        local n = D.nodes[entry]
+        if n and n[4] == Fishing.SKILL and (not here or here("nodes", entry, zone)) then
+            for _, l in ipairs(D.loot[n[3]] or {}) do
+                out[#out + 1] = { item = l[1], src = { kind = "pool", entry = entry, name = n[1], chance = l[2],
+                    avg = l[3], land = 0, locked = true, prof = Fishing.SKILL } }
+            end
+        end
+    end
+    table.sort(out, function(a, b)
+        if a.item ~= b.item then return a.item < b.item end
+        return a.src.entry < b.src.entry
+    end)
+    return out
+end
+
 -- The rank step due at `skill` with cap `maxRank` (75, 150, 225) for `side`, or nil.
 function Fishing.RankStep(skill, maxRank, side)
     if maxRank >= 300 or skill < maxRank then return nil end
@@ -183,7 +227,7 @@ end
 -- `skill` is the fishing rank alone (rank steps, catches to go); `mod` (a lure or pole, default 0)
 -- joins it only for the chance a bite lands. `needs` is the Cooking guide's { [item] = n }, `have(item)` counts the bags and
 -- `distance(zone)` is how far the zone is (nil when unknown).
--- Returns { kind = "rank", rank } or { kind = "zone", zone, here, land, catches, feeds }
+-- Returns { kind = "rank", rank } or { kind = "zone", zone, here, land, skill, catches, feeds }
 -- or { kind = "none" } when no safe water lands any bite.
 Fishing.NEAR_YD = 1500
 
@@ -214,7 +258,7 @@ function Fishing.Plan(s)
     if here and (not s.cook or here.score >= pick.score) then pick = here end
     if here and here.value >= pick.value then pick = here end
     return {
-        kind = "zone", zone = pick.zone, here = pick.zone == s.zone, land = pick.land,
+        kind = "zone", zone = pick.zone, here = pick.zone == s.zone, land = pick.land, skill = s.skill,
         catches = Fishing.CatchesTo(s.skill, s.maxRank), feeds = pick.feeds,
     }
 end
