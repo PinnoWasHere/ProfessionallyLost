@@ -778,12 +778,19 @@ Plan.Materials = function(guide, spell) return materials(guide, spell, {}, 0) en
 
 -- True when saved step `f` can still be done from `skill`: its recipe is known or can be
 -- learned where the step starts (its specialization held), is not grey in the game's window, is not an unlearned limited
--- pattern the vendor showed sold out, and gives a skill-up where the step starts.
+-- pattern the vendor showed sold out, and gives a skill-up where the step starts. Under Level-as-you-go its recipe
+-- takes no stock-only material, since that solve never plans a step on one (Solver.Plan's `rareFromStock`).
 -- Without `learned`, whether the recipe can be learned is not asked.
 local function doable(guide, spell, from, learned, dead)
     local r = guide.recipes[spell]
     if not r or (dead and dead[spell]) then return false end
     if r.deskill then return CP.Deskill.Reach(from) > from end
+    if CP.db and CP.db.collect then
+        for _, pair in ipairs(r.reagents or {}) do
+            local info = guide.items and guide.items[pair[1]]
+            if info and info[5] == true then return false end
+        end
+    end
     local known = learned and learned[spell]
     if learned and not known and (r.learn or 0) > from then return false end
     if learned and not known and r.spec and not Prof.Holds(r.spec) then return false end
