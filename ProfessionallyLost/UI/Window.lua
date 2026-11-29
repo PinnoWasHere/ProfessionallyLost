@@ -194,9 +194,7 @@ function Window.ShowTrace(fmt, ...)
     if type(debugstack) ~= "function" then return end
     local ok, stack = pcall(debugstack, 2, Window.SHOW_STACK, 0)
     if not (ok and type(stack) == "string") then return end
-    for line in stack:gmatch("[^\n]+") do
-        print("    " .. (line:gsub("^%s+", ""):gsub("Interface[\\/]AddOns[\\/]", "")))
-    end
+    for line in stack:gmatch("[^\n]+") do print("    " .. (line:gsub("^%s+", ""):gsub("Interface[\\/]AddOns[\\/]", ""))) end
 end
 
 function Window.SetShowTrace(on)
