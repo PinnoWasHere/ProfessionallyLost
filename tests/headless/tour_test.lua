@@ -331,6 +331,9 @@ end
 -- the guide window open and the tour waiting for its start delay.
 local function extrasScene(crafts)
     local E = scene({ professions = { [LW] = { rank = 160, max = 225, known = known(160) }, [MINING] = 30 } })
+
+    -- W.Open below shows the guide, so the tour's start delay runs from there.
+    World.set(CP.db, "openWithProfession", false)
     CraftWorld.Open(LW)
     T.advance(0.1)
     W.Open()

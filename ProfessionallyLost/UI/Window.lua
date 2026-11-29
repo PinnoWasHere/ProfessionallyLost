@@ -929,6 +929,42 @@ CP:On("TRADE_SKILL_CLOSE", function()
     selected = nil
 end)
 
+-- Opening with a profession window ----------------------------------------------------
+
+-- The openWithProfession setting: each time a profession window opens, whoever draws it,
+-- the closed guide window opens, and an attached gathering panel follows it. Once per
+-- opening, so a close while that window stays open holds until the next one opens.
+local openedWith = false   -- the open profession window has had its turn
+
+function Window.ProfessionShown()
+    if openedWith or not Window.ProfessionOpen() then return end
+    openedWith = true
+    if not (CP.db and CP.db.openWithProfession ~= false and Window.Closed()) then return end
+    CP.db.windowClosed = nil
+    Window.Update()
+end
+
+-- Every profession window has shut.
+function Window.ProfessionHidden()
+    if not Window.ProfessionOpen() then openedWith = false end
+end
+
+CP:On("TRADE_SKILL_SHOW", function()
+    Window.ProfessionShown()
+    -- The game can name the profession a frame after its event.
+    C_Timer.After(0, Window.ProfessionShown)
+end)
+
+-- The first open after login names its profession only when its data arrives.
+CP:On("TRADE_SKILL_DATA_SOURCE_CHANGED", Window.ProfessionShown)
+CP:On("TRADE_SKILL_LIST_UPDATE", Window.ProfessionShown)
+CP:On("TRADE_SKILL_CLOSE", Window.ProfessionHidden)
+
+-- A /reload with a profession window open opens nothing: that window already had its turn.
+CP:On("PLAYER_ENTERING_WORLD", function(_, _, reloading)
+    if reloading then openedWith = Window.ProfessionOpen() end
+end)
+
 -- Combat greys or frees Open when OPEN_IN_COMBAT is off.
 local function combatChanged()
     if not Window.OPEN_IN_COMBAT then Panel.Changed() end

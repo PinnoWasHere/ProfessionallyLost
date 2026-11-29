@@ -15,6 +15,7 @@ local DEFAULTS = {
     otherZones = false,   -- the world map also shows every other zone on the continent, dimmed
     vendorAlerts = true,  -- list pattern vendors of the zone on the Gather tab
     hideInCombat = true,  -- the free guide window hides during a fight
+    openWithProfession = true, -- the guide window opens each time a profession window opens
     gatherHideInCombat = true, -- the detached gathering panel hides during a fight
     windowHeight = 560,   -- the free window's largest height outside the One view's step list; it fits its content below that
     guideSteps = 4,       -- step rows the One view lists; 4 is what a default 560 px window showed whole

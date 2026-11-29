@@ -83,6 +83,9 @@ local function owner(spec)
                        items = sampleFacts(spec.skill or 150) })
     World.set(CP.db, "hideInCombat", false)
     World.set(CP.db, "windowClosed", spec.closed ~= false or nil)
+
+    -- The profession window opened below leaves the guide as `spec.closed` says.
+    World.set(CP.db, "openWithProfession", false)
     World.set(CP.db, "windowPoint", { "TOPLEFT", "BOTTOMLEFT", 100, 900 })
     World.set(W.managed, "mover", false)
     World.set(CP.GatherPanel.managed, "mover", false)

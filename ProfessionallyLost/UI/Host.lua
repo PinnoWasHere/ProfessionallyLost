@@ -116,12 +116,16 @@ end
 -- click waiting for this window selects its recipe in Daylight UI's list.
 local function craftShown()
     if CP.Panel then CP.Panel.Changed() end
-    if CP.Window then CP.Window.LandSoon("Daylight window") end
+    if CP.Window then
+        CP.Window.LandSoon("Daylight window")
+        CP.Window.ProfessionShown()
+    end
 end
 
 -- Daylight UI's window shut: the guide's craft buttons read Open again.
 local function craftHidden()
     if CP.Panel then CP.Panel.Changed() end
+    if CP.Window then CP.Window.ProfessionHidden() end
 end
 
 -- Plugin.Start hands over `me` (API.For) and the API. Without Daylight UI's Craft events
