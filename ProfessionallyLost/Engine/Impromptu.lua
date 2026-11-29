@@ -45,13 +45,19 @@ function Impromptu.IsRaw(guide, itemID)
     return classID == TRADE_GOODS and Impromptu.LOOT_SUBCLASS[subclassID] == true
 end
 
--- What the plans still need, every guided profession summed (Gather.Needs, to 300), plus what
--- a needed made material is made from (the cloth for a needed bolt): { [itemID] = count }.
+-- What the plans still need, every guided profession summed (Gather.Needs, to 300): { [itemID] = count }.
+-- A guide's saved needs already count what its own prep is made from (Gather.PrepShort). A made
+-- material that another guide makes (a bolt Tailoring weaves) adds what it is made from here.
 function Impromptu.Needs()
     local out = {}
     for item, n in pairs(CP.Gather.Needs()) do out[item] = (out[item] or 0) + n end
     local direct = {}
-    for item, n in pairs(out) do direct[item] = n end
+    for key, needs in pairs(CP.charDB and CP.charDB.gatherNeeds or {}) do
+        local own = CP.Guides and CP.Guides[key]
+        for item, n in pairs(needs) do
+            if not (own and own.prep and own.prep[item]) then direct[item] = (direct[item] or 0) + n end
+        end
+    end
     for item, n in pairs(direct) do
         for _, g in pairs(CP.Guides or {}) do
             local maker = g.prep and g.prep[item] and g.recipes[g.prep[item]]

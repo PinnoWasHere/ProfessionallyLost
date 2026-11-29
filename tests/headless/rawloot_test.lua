@@ -34,3 +34,24 @@ T.test("Needs holds what the plans still need", function()
     T.eq(CP.Impromptu.Needs()[WOLF_MEAT], CP.Gather.Needs()[WOLF_MEAT], "a raw need is the guides' own")
     CraftWorld.Close()
 end)
+
+-- Leatherworking 160: Green Leather Bracers takes Cured Heavy Hide, which the guide cures from Heavy
+-- Hide. The saved needs already count the hides for those cures (Gather.PrepShort).
+local HEAVY_HIDE, CURED_HEAVY_HIDE = 4235, 4236
+
+T.test("hides for a guide's own cured hides count once", function()
+    MapWorld.begin({ zone = 1411, level = 40, side = "Horde" })
+    local known = {}
+    for id, r in pairs(CP.Guides[LW].recipes) do
+        if (r.src == "trainer" or r.src == "auto") and (r.learn or 1) <= 160 then known[#known + 1] = id end
+    end
+    CraftWorld.begin({ professions = { [LW] = { rank = 160, max = 225, known = known } }, bags = {} })
+    World.set(CP.db, "collect", false)
+    CraftWorld.Open(LW)
+    T.advance(1)
+    local saved = CP.charDB.gatherNeeds[LW]
+    T.ok((saved[CURED_HEAVY_HIDE] or 0) > 0, "the plan needs Cured Heavy Hide")
+    T.ok((saved[HEAVY_HIDE] or 0) > 0, "the saved needs count Heavy Hide for the cures")
+    T.eq(CP.Impromptu.Needs()[HEAVY_HIDE], CP.Gather.Needs()[HEAVY_HIDE], "Heavy Hide counts once")
+    CraftWorld.Close()
+end)
