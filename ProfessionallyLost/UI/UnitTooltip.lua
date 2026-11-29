@@ -153,8 +153,8 @@ function UT.Add(tooltip, unit)
             -- What the player's guides still need to 300, beyond bags, bank, mail and purchases on the way.
             local short = (needs[it.item] or 0) - CP.ItemTooltip.Have(it.item)
             local want = short > 0 and ("  short x%d"):format(short) or ""
-            -- An item the guides are short of stands out in Daylight UI's accent.
-            local c = short > 0 and CP.Style.color.accent or WHITE
+            -- An item the guides are short of takes the have / need ramp.
+            local c = short > 0 and CP.Style.Ramp(CP.ItemTooltip.Have(it.item), needs[it.item]) or WHITE
             tooltip:AddDoubleLine("  " .. (name or ("item " .. it.item)) .. want, chanceText(it.chance),
                 c[1], c[2], c[3], 1, 1, 1)
         end

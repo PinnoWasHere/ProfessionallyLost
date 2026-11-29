@@ -115,7 +115,7 @@ local function smeltLines(item, lines, left)
             left = math.max(0, left - ore)
             lines[#lines + 1] = need.short > 0
                 and { ("Have %d · short x%d %s"):format(need.held, need.short, ItemTooltip.OreText(ore, mine)), nil,
-                      mine > 0 and c.warn or c.good }
+                      S.Ramp(need.held, need.total) }
                 or { ("Have %d · enough"):format(need.held), nil, c.good }
             mined = mined + mine
         end
@@ -143,7 +143,7 @@ function ItemTooltip.Lines(item)
         lines[#lines + 1] = { ("Have %d · the guide makes these"):format(held), nil, c.label }
     elseif #needs > 0 then
         lines[#lines + 1] = short > 0
-            and { ("Have %d · short x%d"):format(held, short), nil, c.warn }
+            and { ("Have %d · short x%d"):format(held, short), nil, S.Ramp(held, total) }
             or { ("Have %d · enough"):format(held), nil, c.good }
     end
     short = math.max(0, short) + smeltLines(item, lines, math.max(0, -short))
