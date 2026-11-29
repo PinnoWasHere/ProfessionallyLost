@@ -760,6 +760,8 @@ function Gather.BuildZone(zone, skills, opts)
             local need = prof == Gather.COOKING and 0 or Gather.CorpseSkill(m[2])
             if rank and rank >= need and prof ~= Gather.SKINNING then
                 each(key, function(item, chance, avg)
+                    -- A herb, ore, fish or leather a creature drops is only ever gathered.
+                    if Gather.Yielded(item) then return end
                     add(item, prof, { kind = "mob", entry = entry, name = m[1], minLevel = m[2], maxLevel = m[3],
                         skill = need, skillMax = prof == Gather.COOKING and 0 or Gather.CorpseSkill(m[3]),
                         chance = chance, avg = avg })
@@ -1328,8 +1330,8 @@ function Gather.GrindSource(itemID, src)
 end
 
 -- Items a gathering profession yields: what any node or water gives and what skinning
--- gives. Farm lists a creature's drop of one of these only through its profession, so a
--- mob that drops an herb is no Farm source; meat and eggs, which no profession yields, are.
+-- gives. A creature's drop of one of these is no source anywhere (Farm, the guide's rows, pins
+-- and routes), only the profession is; meat and eggs, which no profession yields, stay.
 local yielded, yieldedData
 function Gather.Yielded(item)
     local D = CP.GatherData
@@ -1654,7 +1656,7 @@ function Gather.CookRows(zone, skills, opts)
     if not (zone and skills[Gather.COOKING]) then return out end
     local level = Gather.PlayerLevel()
     for _, r in ipairs(Gather.ForZone(zone, skills, opts)) do
-        if r.prof == Gather.COOKING and not Gather.Yielded(r.itemID) then
+        if r.prof == Gather.COOKING then
             local kept = {}
             for _, src in ipairs(r.sources) do
                 if src.kind == "mob" and (src.minLevel or 0) <= level + Gather.FARM_SAFE_LEVELS then
