@@ -2328,8 +2328,9 @@ local function guideRows(live)
 end
 
 -- The row the vendor Buy works from for `live`: the picked row while it belongs to this
--- profession and is a craft (a main step or an "or" row), else the current step, the first
--- main craft row. `usePick` false skips the pick. Returns the row, nil when none.
+-- profession and is a craft (a main step, an "or" row or an extra under the current step),
+-- else the current step, the first main craft row. `usePick` false skips the pick. Returns
+-- the row, nil when none.
 CP.GuideTab.RowsOf = guideRows
 
 function CP.GuideTab.Selected(live, usePick)
@@ -2339,6 +2340,13 @@ function CP.GuideTab.Selected(live, usePick)
     if picked then
         for _, row in ipairs(rows) do
             if row.key == picked and craft(row) then return row end
+        end
+
+        -- The extras show only off the line view, as the list draws them.
+        if live.guide and not (ui.line and ui.live == live) then
+            for _, row in ipairs((withExtras(live, rows))) do
+                if row.supplement and row.key == picked and craft(row) then return row end
+            end
         end
     end
     for _, row in ipairs(rows) do
