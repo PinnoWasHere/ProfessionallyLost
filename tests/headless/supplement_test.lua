@@ -301,7 +301,7 @@ for _, case in ipairs({ { skill = 165, heavy = 194, crafts = 11 }, { skill = 171
             if m.itemID == WHELP_SCALE then shop = m.need end
         end
         T.eq(shop, nil, "the Shop lists no scales")
-        -- With nothing picked the selection is the step; Buy for guide splits it (Buying.Split).
+        -- With nothing picked the selection is the step.
         local sel = CP.GuideTab.Selected(live, false)
         T.eq(sel and sel.supplement, nil, "the selection is the step, not the extra")
         T.eq(sel and sel.spell, GREEN_WHELP, "the current step")

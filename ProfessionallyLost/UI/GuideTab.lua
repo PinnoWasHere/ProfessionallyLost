@@ -42,15 +42,6 @@ local function picks()
 end
 local function pickOf(id) return id and picks()[id] or nil end
 
--- The key the list fell back to per profession id (refreshOne), until the player picks a row:
--- the current step by default. Buy for guide reads it as nothing picked (Selected).
-local autoMemo = {}
-local function autoPicks()
-    if not CP.charDB then return autoMemo end
-    CP.charDB.guideAutoPicks = CP.charDB.guideAutoPicks or {}
-    return CP.charDB.guideAutoPicks
-end
-
 -- The last pick the fallback replaced, per profession id: { key, skill }. A setting switched
 -- off and on again re-plans without the picked step and then with it; at the same skill the
 -- pick comes back. The player's own pick clears it.
@@ -58,7 +49,6 @@ local displaced = {}
 local function setPick(id, key)
     if not id then return end
     picks()[id] = key
-    autoPicks()[id] = nil
     displaced[id] = nil
 end
 
@@ -2341,25 +2331,23 @@ end
 
 -- The row the vendor Buy works from for `live`: the picked row while it belongs to this
 -- profession and is a craft (a main step, an "or" row or an extra under the current step),
--- else the current step, the first main craft row. `usePick` false skips the pick, and the
--- list's own fallback (autoPicks) counts as no pick. Returns the row, nil when none, and true
--- when the row is the player's pick.
+-- else the current step, the first main craft row. `usePick` false skips the pick. Returns
+-- the row, nil when none.
 CP.GuideTab.RowsOf = guideRows
 
 function CP.GuideTab.Selected(live, usePick)
     local rows = guideRows(live)
     local function craft(row) return row.recipe and row.spell and not (row.rank or row.train or row.recipe.deskill) end
     local picked = usePick and pickOf(live.prof.id)
-    if picked and autoPicks()[live.prof.id] == picked then picked = nil end
     if picked then
         for _, row in ipairs(rows) do
-            if row.key == picked and craft(row) then return row, true end
+            if row.key == picked and craft(row) then return row end
         end
 
         -- The extras show only off the line view, as the list draws them.
         if live.guide and not (ui.line and ui.live == live) then
             for _, row in ipairs((withExtras(live, rows))) do
-                if row.supplement and row.key == picked and craft(row) then return row, true end
+                if row.supplement and row.key == picked and craft(row) then return row end
             end
         end
     end
@@ -2473,7 +2461,6 @@ local function refreshOne()
         chosen = rows[1]
         displaced[p.id] = picked ~= nil and { key = picked, skill = p.skill } or away
         picks()[p.id] = chosen.key
-        autoPicks()[p.id] = chosen.key
     end
     ui.switch:SetShown(not ui.line and CP.GuideTab.SwitchLines(live) ~= nil)
     local need = CP.GuideTab.Measure(rows)
