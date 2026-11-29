@@ -619,6 +619,15 @@ local function buildDetails(c)
     d.pin:HookScript("OnEnter", fishTip)
     d.pin:HookScript("OnLeave", GameTooltip_Hide)
 
+    -- The recipe's work spot and the tools on hand, between its name and the status line
+    -- (CP.GuideTab.SetRequires).
+    d.requires = S.Text(d, "small", S.color.label)
+    d.requires:SetPoint("TOPLEFT", d.title, "BOTTOMLEFT", 0, -3)
+    d.requires:SetPoint("RIGHT", d.pin, "LEFT", -4, 0)
+    d.requires:SetJustifyH("LEFT")
+    d.requires:SetWordWrap(true)
+    d.requires:Hide()
+
     d.status = S.Text(d, "small", S.color.label)
     d.status:SetPoint("TOPLEFT", d.title, "BOTTOMLEFT", 0, -3)
     d.status:SetPoint("RIGHT", d.pin, "LEFT", -4, 0)
@@ -1020,6 +1029,7 @@ local function fillDeskillDetails(row)
     noStrip()
     d.title:SetText(CP.Deskill.NAME)
     d.title:SetTextColor(unpack(S.color.title))
+    CP.GuideTab.SetRequires(d, nil)
     d.status:SetText(("%d-%d  ·  %s"):format(row.from, row.to, CP.Deskill.CardText(row.crafts)))
     d.status:SetTextColor(unpack(S.color.label))
     d.pin.target = nil
@@ -1124,14 +1134,31 @@ local function textHeight(fs, default)
     return math.ceil(h)
 end
 
--- Where the step card's material rows start: below the title and the status line,
--- either of which may wrap.
+-- Where the step card's material rows start: below the title, the Requires line when shown, and
+-- the status line, any of which may wrap.
 CP.GuideTab.TITLE_TOP, CP.GuideTab.TITLE_H, CP.GuideTab.STATUS_GAP = 8, 15, 3
+CP.GuideTab.REQUIRES_GAP = 1
 function CP.GuideTab.MaterialsTop(d)
     local h = textHeight(d.status, 0)
     if h <= 0 then return LIST_TOP end
     local G = CP.GuideTab
-    return math.min(LIST_TOP, -(G.TITLE_TOP + textHeight(d.title, G.TITLE_H) + G.STATUS_GAP + h + 4))
+    local req = d.requires and d.requires:IsShown() and textHeight(d.requires, 0) or 0
+    if req > 0 then req = req + G.REQUIRES_GAP end
+    return math.min(LIST_TOP, -(G.TITLE_TOP + textHeight(d.title, G.TITLE_H) + G.STATUS_GAP + req + h + 4))
+end
+
+-- The card's "Requires:" line under the recipe's name (Guide.RequiresText), or none: the status
+-- line moves up under the name.
+function CP.GuideTab.SetRequires(d, text)
+    d.requires:SetText(text or "")
+    d.requires:SetShown(text ~= nil)
+    d.status:ClearAllPoints()
+    if text then
+        d.status:SetPoint("TOPLEFT", d.requires, "BOTTOMLEFT", 0, -CP.GuideTab.REQUIRES_GAP)
+    else
+        d.status:SetPoint("TOPLEFT", d.title, "BOTTOMLEFT", 0, -CP.GuideTab.STATUS_GAP)
+    end
+    d.status:SetPoint("RIGHT", d.pin, "LEFT", -4, 0)
 end
 
 -- The card's height: DETAIL_H, or more when its texts wrap (layoutCard).
@@ -1382,6 +1409,7 @@ local function fillExtraDetails(row)
     local r = s.recipe
     d.title:SetText(s.name)
     d.title:SetTextColor(unpack(diffColor(difficultyAt(r, skill))))
+    CP.GuideTab.SetRequires(d, CP.Guide.RequiresText(ui.guide, r))
     -- Unlearned, a second line says where to train it and the card's pin goes there.
     d.pin.target = nil
     d.pin:Hide()
@@ -1441,6 +1469,7 @@ CP.GuideTab.FillExtra = fillExtraDetails
 
 local function fillDetails(row)
     ui.details.pin.gatherRow = nil
+    CP.GuideTab.SetRequires(ui.details, nil)
     for _, line in ipairs(ui.details.rows) do
         line.nav = nil
         line.pin:Hide()
@@ -1454,6 +1483,7 @@ local function fillDetails(row)
     local r = row.recipe
     d.title:SetText(r.name)
     d.title:SetTextColor(unpack(diffColor(difficultyAt(r, math.max(skill, row.from)))))
+    CP.GuideTab.SetRequires(d, CP.Guide.RequiresText(ui.guide, r))
 
     local reagents = Prof.Reagents(row.spell, r.reagents)
     -- `held` counts the bank and mail too, as the Shop does. `have` stays the bags, which is what a
