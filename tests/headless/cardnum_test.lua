@@ -54,6 +54,39 @@ T.test("the sale line counts the items a step makes: crafts times the recipe's y
     T.ok(text:find((crafts * 4) .. " for ~" .. CP.Pricing.Format(100 * crafts * 4), 1, true) ~= nil, text)
 end)
 
+T.test("the sale line weighs the auction price after the cut against the vendor's", function()
+    scene()
+    CraftWorld.Open(TAILOR)
+    CraftWorld.Close()
+    W.Pick(TAILOR)
+    CP.Panel.tabs.guide.button:GetScript("OnClick")()
+    local ui = CP.GuideTab.ui
+    local row
+    for _, r in ipairs(ui.rows) do
+        if r.spell and r.learned and r.recipe and not (r.rank or r.train or r.side or r.keep or r.forEnchanting) then row = r break end
+    end
+    T.ok(row ~= nil, "a learned step")
+    World.set(CP.Professions, "Output", function() return 2589 end)
+    World.set(row.recipe, "yield", 1)
+
+    -- Shown 1000, 950 after the cut, vendor 960: the vendor wins and the total uses it.
+    World.set(CP.Pricing, "SaleValue", function() return 960, 1000, 950, "auctionator", nil end)
+    CP.GuideTab.Pick(row)
+    local text = ui.details.sale:GetText() or ""
+    local crafts = tonumber(text:match("(%d+) for ~"))
+    T.ok(crafts and crafts > 1, "several crafts: " .. text)
+    T.ok(text:find("auction " .. CP.Pricing.Format(1000), 1, true) ~= nil, "auction shown before the cut: " .. text)
+    T.ok(text:find("vendor " .. CP.Pricing.Format(960) .. "|r", 1, true) ~= nil, "vendor is the green one: " .. text)
+    T.ok(text:find(crafts .. " for ~" .. CP.Pricing.Format(960 * crafts), 1, true) ~= nil, "total uses the vendor: " .. text)
+
+    -- Net 1100 beats the vendor: the total uses the net, not the shown price.
+    World.set(CP.Pricing, "SaleValue", function() return 960, 1200, 1100, "auctionator", nil end)
+    CP.GuideTab.Pick(row)
+    text = ui.details.sale:GetText() or ""
+    T.ok(text:find("auction " .. CP.Pricing.Format(1200) .. "|r", 1, true) ~= nil, "auction is the green one: " .. text)
+    T.ok(text:find(crafts .. " for ~" .. CP.Pricing.Format(1100 * crafts), 1, true) ~= nil, "total uses the net: " .. text)
+end)
+
 -- Dropdown --------------------------------------------------------------------------------
 
 T.test("the dropdown shows the rank the launcher shows; a modifier stands apart in brackets", function()

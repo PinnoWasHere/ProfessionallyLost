@@ -803,19 +803,24 @@ end
 local function saleText(row)
     local item = Prof.Output(row.spell)
     if not item then return "" end
-    local vendor, ah = CP.Pricing.SaleValue(item)
+    local vendor, ah, net, source, age = CP.Pricing.SaleValue(item)
     if not vendor and not ah then return "" end
-    local auctionWins = (ah or 0) > (vendor or 0)
+    net = net or ah
+
+    -- The auction price shown is before the house's cut; the comparison and total use what the sale leaves.
+    local auctionWins = (net or 0) > (vendor or 0)
     local parts = {}
     if ah then
         local t = "auction " .. CP.Pricing.Format(ah)
         parts[#parts + 1] = auctionWins and (GOOD_HEX .. t .. "|r") or t
+        local seen = CP.Pricing.Seen(source, age)
+        if seen then parts[#parts + 1] = seen end
     end
     if vendor then
         local t = "vendor " .. CP.Pricing.Format(vendor)
         parts[#parts + 1] = auctionWins and t or (GOOD_HEX .. t .. "|r")
     end
-    local best = math.max(ah or 0, vendor or 0)
+    local best = auctionWins and net or (vendor or 0)
     -- Each craft makes `yield` items, and the sale line counts items.
     local made = row.crafts * ((row.recipe and row.recipe.yield) or 1)
     if made > 1 then
