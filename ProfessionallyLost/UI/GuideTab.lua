@@ -1219,8 +1219,14 @@ local function itemText(id)
     return name
 end
 
--- "~3 crafts": the info column of extra `s` (Plan.Supplement's), as a step row reads it.
+-- "~3 crafts": the info column of extra `s` (Plan.Supplement's), as a step row reads it. Until a
+-- trainer recipe is learned it reads the fee, "train 18s", as a trainer visit's row does.
+CP.GuideTab.EXTRA_TRAIN = "train %s"
+
 function CP.GuideTab.ExtraInfo(s)
+    if s.train then
+        return s.train.fee > 0 and CP.GuideTab.EXTRA_TRAIN:format(CP.Pricing.Format(s.train.fee)) or "train"
+    end
     return ("~%d crafts"):format(s.crafts)
 end
 
@@ -1260,7 +1266,7 @@ local function extraRows(list, cur)
     local out = {}
     for _, s in ipairs(list) do
         out[#out + 1] = { supplement = s, key = s.key, spell = s.guideID, recipe = s.recipe, crafts = s.crafts,
-                          from = cur.from, to = cur.to, learned = true, stepName = cur.recipe and cur.recipe.name }
+                          from = cur.from, to = cur.to, learned = s.train == nil, stepName = cur.recipe and cur.recipe.name }
     end
     return out
 end
@@ -1319,9 +1325,13 @@ local function fillExtraDetails(row)
     local r = s.recipe
     d.title:SetText(s.name)
     d.title:SetTextColor(unpack(diffColor(difficultyAt(r, skill))))
-    d.status:SetText(G.ExtraStatus(s))
-    d.status:SetTextColor(unpack(S.color.label))
+    -- Unlearned, a second line says where to train it and the card's pin goes there.
+    d.pin.target = nil
     d.pin:Hide()
+    local status = G.ExtraStatus(s)
+    if s.train then status = status .. "\n" .. sourceInk(row, learnLine(row)) end
+    d.status:SetText(status)
+    d.status:SetTextColor(unpack(S.color.label))
     local reagents = Prof.Reagents(s.spell, r.reagents)
     local buyFor = {}
     for _, b in ipairs(s.buy or {}) do buyFor[b.itemID] = b.count end
@@ -1355,6 +1365,9 @@ local function fillExtraDetails(row)
     d.craftAll:SetShown(not strip)
     if strip then
         d.making:Update()
+    elseif s.train then
+        -- A trainer step's Go to trainer: it sets the waypoint and crafts nothing.
+        learnState(d, row)
     else
         local a = G.ExtraAction(ui.live, s, reagents)
         local b = d.craftAll
@@ -1878,8 +1891,10 @@ local function initRow(btn, row)
     btn.orText:SetShown(row.side == true)
     extraLayout(btn, row.supplement and row or nil)
     if row.supplement then
-        btn.info:SetTextColor(unpack(S.color.muted))
-        btn.pin:Hide()
+        -- Unlearned, a trainer's fee reads in text ink and the pin goes to the nearest trainer.
+        local target = not row.learned and CP.Guide.WaypointFor(row, ui.live and ui.live.prof)
+        btn.info:SetTextColor(unpack(row.learned and S.color.muted or S.color.text))
+        btn.pin:SetShown(target and row.key ~= pickOf(profID) or false)
         btn.mark:Hide()
         btn.name:SetTextColor(unpack(diffColor(difficultyAt(row.recipe, skill))))
         return

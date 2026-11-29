@@ -1268,6 +1268,23 @@ local function perPoint(r, cost, skill, to)
     return total / n
 end
 
+-- What training unlearned recipe `r` costs profession `p` now, or nil when a trainer of the player's side can't
+-- teach it yet: a trainer recipe at or below the skill, with no level, standing, specialization or
+-- rank quest in the way. The fee is the lowest those trainers charge, as a trainer visit quotes.
+local function trainFee(guide, r, p)
+    if r.src ~= "trainer" or r.after or (r.learn or 1) > p.skill then return nil end
+    if Plan.Locked(nil, r) or CP.Guide.LearnGate(r, p) then return nil end
+    local side, fee = CP.Sourcing.Side(), nil
+    for _, entry in ipairs(r.npcs or {}) do
+        local npc = guide.npcs and guide.npcs[entry]
+        if npc and (npc[2] == "N" or npc[2] == side) then
+            local f = CP.Guide.Fee(r, entry)
+            if not fee or f < fee then fee = f end
+        end
+    end
+    return fee
+end
+
 -- The key a supplement keeps while it shows: the current step's saved key and the recipe.
 function Plan.SupplementKey(step, id)
     local f = step and step.entry
@@ -1286,14 +1303,18 @@ end
 -- Supplements for the current step of `live` (Plan.Current or Plan.Shut), at most SUPPLEMENT_MAX, most
 -- points first. `step` (optional) must be that step; `held` (optional) is { [item] = count } of the bags
 -- and bank, else read from them. Each:
---   { key, spell, guideID, recipe, name, crafts, points, covers, now, uses, buy, perPoint, stepPerPoint }
+--   { key, spell, guideID, recipe, name, crafts, points, covers, now, uses, buy, perPoint, stepPerPoint, train }
 -- `spell` is the player's own spell, `crafts` what the stock covers toward the step's end, `covers` true
 -- when those reach it, `now` the crafts the bags alone cover, `uses` { { itemID, count } } of held stock
--- and `buy` { { itemID, count } } of vendor goods the bags lack.
--- A recipe qualifies when the player knows it, it is not the step's, it is orange or yellow now, held
--- raw loot beyond every plan's needs covers a craft, and a point of it costs at least BETTER_BY less
--- than a point of the step's recipe over the same points. Only while the step's hardest material takes
--- at least SUPPLEMENT_HARD loots a unit.
+-- and `buy` { { itemID, count } } of vendor goods the bags lack. `train` = { fee } while the recipe is
+-- unlearned; its waypoint goes to the nearest trainer of the player's side.
+-- A recipe qualifies when the player knows it or a trainer teaches it now (trainFee), it is not the
+-- step's, it is orange or yellow now, held raw loot beyond every plan's needs covers a craft, and a
+-- point of it costs at least BETTER_BY less than a point of the step's recipe over the same points. A
+-- fee is spread over the extra's points where costs are gold (Buy-and-power-level); Level-as-you-go
+-- costs are loots, and its solve leaves fees out too. Only while the step's hardest material takes at
+-- least SUPPLEMENT_HARD loots a unit. An unread profession offers only known recipes, since its
+-- learned list is a guess.
 function Plan.Supplement(live, step, held)
     local guide, p = live and live.guide, live and live.prof
     if not (guide and p and live.plan) then return {} end
@@ -1314,7 +1335,8 @@ function Plan.Supplement(live, step, held)
     local learned, dead = live.learned or {}, live.dead or {}
     local out = {}
     for id, r in pairs(guide.recipes) do
-        local ok = id ~= cur.spell and learned[id] and not dead[id] and r.reagents and #r.reagents > 0
+        local fee = id ~= cur.spell and not learned[id] and not live.unread and trainFee(guide, r, p) or nil
+        local ok = id ~= cur.spell and (learned[id] or fee) and not dead[id] and r.reagents and #r.reagents > 0
             and not (CP.Deskill and CP.Deskill.Is(r)) and not CP.Solver.IsGreen(r, skill)
             and CP.Guide.Chance(r, skill) > 0 and not CP.Guide.MissingTool(guide, r)
         local cover, bagCover, stock, vendor = math.huge, math.huge, {}, {}
@@ -1336,7 +1358,9 @@ function Plan.Supplement(live, step, held)
         if ok and #stock > 0 and cover >= 1 then
             local cost = vendorCost(live, id, r, vendor)
             local n, pts = supplementPlay(r, skill, cur.to, cover)
-            local mine = n > 0 and pts > 0 and n * cost / pts
+            -- The fee is gold, so it counts only where costs are gold, as the solve's `fees` does.
+            local spend = n * cost + (fee and not CP.db.collect and fee or 0)
+            local mine = n > 0 and pts > 0 and spend / pts
             local theirs = mine and perPoint(main, mainCost, skill, math.min(cur.to, math.ceil(skill + pts)))
             if mine and mine <= theirs * (1 - Plan.BETTER_BY) then
                 local uses, buy, now = {}, {}, math.min(n, bagCover)
@@ -1349,7 +1373,7 @@ function Plan.Supplement(live, step, held)
                 out[#out + 1] = { key = Plan.SupplementKey(cur, id), spell = live.alias and live.alias[id] or id,
                                   guideID = id, recipe = r, name = r.name, crafts = n, points = pts,
                                   covers = skill + pts >= cur.to - 1e-9, now = now, uses = uses, buy = buy,
-                                  perPoint = mine, stepPerPoint = theirs }
+                                  perPoint = mine, stepPerPoint = theirs, train = fee and { fee = fee } or nil }
             end
         end
     end

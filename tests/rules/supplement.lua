@@ -2,21 +2,23 @@
 -- (Plan.Supplement). Each look, for the guide's plan:
 --   * at most Rules.SUPPLEMENT_MAX, most points first;
 --   * each for the current step only: its key starts with that step's saved key;
---   * each a recipe the world says is known and orange or yellow at the skill, not the step's own;
+--   * each a recipe the world says is orange or yellow at the skill, not the step's own, and either known
+--     (no fee) or not known and taught now by a trainer that serves the character, at the world's fee;
 --   * the held stock it uses is in the world's bags and bank, beyond what every plan still needs, and
 --     none of it is a material the solve reads as held (prep, craft-only gear, a rare byproduct), so the
 --     stock can move no step;
 --   * its points end no later than the step's end.
 --
 -- ctx: CP, line, live (the plan), list (Plan.Supplement's answer), held(item) (bags and bank),
--- known(id) (the world's known recipes), colour(id, skill) (the world's colour on the truth's recipe:
+-- known(id) (the world's known recipes), trainable(id, skill) (the world's lowest fee from a trainer that
+-- serves the character and teaches it at that skill, nil when none does), colour(id, skill) (the world's colour on the truth's recipe:
 -- "orange", "yellow", "green" or "grey", nil when the truth lacks it), needs (Impromptu.Needs's answer).
 
 setfenv(1, Rules.ENV)
 
 Rules.SUPPLEMENT_MAX = 2   -- owner, 2026-11-28: "at most 2 supplement rows, most points first"
 
--- @rule[Supplement] self: known and colour come from the world, the plans' needs and the current step's key from the addon
+-- @rule[Supplement] self: known, trainable and colour come from the world, the plans' needs and the current step's key from the addon
 function Rules.Supplement(ctx)
     local CP, live, list = ctx.CP, ctx.live, ctx.list or {}
     local out = {}
@@ -55,8 +57,18 @@ function Rules.Supplement(ctx)
             out[#out + 1] = ("%s keyed %s, not under the current step %s"):format(name, s.key, stepKey)
         end
         if s.guideID == cur.spell then out[#out + 1] = name .. " is the step's own recipe" end
-        if not (ctx.known(s.guideID) or ctx.known(s.spell)) then
-            out[#out + 1] = name .. " is offered, but the character doesn't know it"
+        local known = ctx.known(s.guideID) or ctx.known(s.spell)
+        if known and s.train then
+            out[#out + 1] = name .. " is offered to train, but the character knows it"
+        elseif not known then
+            local fee = ctx.trainable and ctx.trainable(s.guideID, skill)
+            if not fee then
+                out[#out + 1] = ("%s is offered, but the character doesn't know it and no trainer teaches it at %d"):format(name, skill)
+            elseif not s.train then
+                out[#out + 1] = name .. " is offered as known, but the character must train it"
+            elseif s.train.fee ~= fee then
+                out[#out + 1] = ("%s costs %d to train, offered at %d"):format(name, fee, s.train.fee)
+            end
         end
         local c = ctx.colour(s.guideID, skill)
         if c and c ~= "orange" and c ~= "yellow" then
