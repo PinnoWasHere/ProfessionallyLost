@@ -1337,8 +1337,12 @@ function Gather.Yielded(item)
     local D = CP.GatherData
     if yieldedData ~= D then
         yielded, yieldedData = {}, D
+        -- A pool's loot counts by Pricing.IsFish's rule, so a rare find keeps its creatures.
         for _, n in pairs(D.nodes) do
-            for _, l in ipairs(D.loot[n[3]] or {}) do yielded[l[1]] = true end
+            local pool = n[4] == Gather.FISHING
+            for _, l in ipairs(D.loot[n[3]] or {}) do
+                if not pool or CP.Pricing.IsFish(l[1]) then yielded[l[1]] = true end
+            end
         end
         for _, z in pairs(D.zones) do
             if z.fish then
