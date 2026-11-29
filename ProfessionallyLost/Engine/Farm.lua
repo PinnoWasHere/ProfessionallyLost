@@ -22,7 +22,7 @@ local function sources(item)
         local farm = D.Index("farm")
         for i = 1, #farm, 5 do
             local entry, prof = farm[i + 1], farm[i + 2]
-            if G.Gives(entry, prof) then
+            if G.Gives(entry, prof) and not (prof == G.COOKING and G.Yielded(farm[i])) then
                 local list = index[farm[i]] or {}
                 index[farm[i]] = list
                 list[#list + 1] = { kind = "mobs", entry = entry, prof = prof, chance = farm[i + 3], level = farm[i + 4] }

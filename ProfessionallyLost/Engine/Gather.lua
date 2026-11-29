@@ -1327,6 +1327,30 @@ function Gather.GrindSource(itemID, src)
     return (src.chance or 0) >= Gather.LOOT_MIN_CHANCE * 100
 end
 
+-- Items a gathering profession yields: what any node or water gives and what skinning
+-- gives. Farm lists a creature's drop of one of these only through its profession, so a
+-- mob that drops an herb is no Farm source; meat and eggs, which no profession yields, are.
+local yielded, yieldedData
+function Gather.Yielded(item)
+    local D = CP.GatherData
+    if yieldedData ~= D then
+        yielded, yieldedData = {}, D
+        for _, n in pairs(D.nodes) do
+            for _, l in ipairs(D.loot[n[3]] or {}) do yielded[l[1]] = true end
+        end
+        for _, z in pairs(D.zones) do
+            if z.fish then
+                for _, l in ipairs(D.loot[z.fish.loot] or {}) do yielded[l[1]] = true end
+            end
+        end
+        local farm = D.Index("farm")
+        for i = 1, #farm, 5 do
+            if farm[i + 2] == Gather.SKINNING then yielded[farm[i]] = true end
+        end
+    end
+    return yielded[item] == true
+end
+
 -- Skinning materials that only come from critters and starter beasts, never listed or
 -- farmed. The data carries no creature type, so the list names them.
 Gather.SKIN_EXCLUDE = {
@@ -1630,7 +1654,7 @@ function Gather.CookRows(zone, skills, opts)
     if not (zone and skills[Gather.COOKING]) then return out end
     local level = Gather.PlayerLevel()
     for _, r in ipairs(Gather.ForZone(zone, skills, opts)) do
-        if r.prof == Gather.COOKING then
+        if r.prof == Gather.COOKING and not Gather.Yielded(r.itemID) then
             local kept = {}
             for _, src in ipairs(r.sources) do
                 if src.kind == "mob" and (src.minLevel or 0) <= level + Gather.FARM_SAFE_LEVELS then
