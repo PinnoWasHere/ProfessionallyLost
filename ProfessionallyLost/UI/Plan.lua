@@ -705,6 +705,8 @@ CP:On("UNIT_SPELLCAST_SUCCEEDED", function(_, unit, _, spell)
                 -- Only this profession's plans change: the open plan and its shut plan.
                 epoch = epoch + 1
                 readRev[id] = (readRev[id] or 0) + 1
+            else
+                Plan.ResaveNeeds(id)
             end
         end
     end
@@ -1268,7 +1270,7 @@ end
 -- from the whole skill the points reach, so a part point frees nothing.
 function Plan.StepFreed(cur, main, skill, pts)
     local from = math.max(skill, cur.from)
-    local counted = CP.Guide.Crafts(main, from, cur.to)
+    local counted = cur.first and cur.committed and Plan.StepCrafts(cur) or CP.Guide.Crafts(main, from, cur.to)
     if counted == math.huge then return 0 end
     local reach = skill + pts
     local left = reach >= cur.to - 1e-9 and 0
@@ -1639,6 +1641,16 @@ local shut = {}
 
 -- Plans solved with nothing saved (Plan.Shut's `peek`), per profession, cached the same way.
 local peeks = {}
+
+-- After a craft of profession `id`'s current step, its saved needs count the crafts left
+-- (Plan.StepCrafts) from the plan it shows, which a craft does not solve again.
+function Plan.ResaveNeeds(id)
+    local p = Prof.Current()
+    local live = cached and p and guideKeyOf(p) == id and cached or (shut[id] and shut[id].live)
+    if not (live and live.guide and live.prof and live.plan) then return end
+    CP.Gather.SaveNeeds({ guide = live.guide, prof = live.prof, plan = live.plan, learned = live.learned,
+                          shapedBy = live.shapedBy })
+end
 
 -- Professions whose guide recipes were asked of the spellbook this session.
 local booked = {}
