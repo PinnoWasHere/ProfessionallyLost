@@ -46,6 +46,14 @@ Style.color = {
     selected = { 0.12, 0.56, 1, 0.14 },
 }
 
+-- The "Professionally Lost" line that opens ProfLost's lines on a tooltip: its icon, then the
+-- name in the wordmark gradient. Daylight UI's rich card reads a line that starts with an icon
+-- as a heading and redraws it in its own upper-case accent, dropping icon and colour codes. The
+-- game's tooltip and Daylight UI's simple look show the gradient.
+function Style.TipHeader(tooltip)
+    tooltip:AddLine("|T" .. CP.MEDIA .. "Icon:14:14|t " .. CP.Gradient("Professionally Lost"), 1, 1, 1)
+end
+
 -- The colour of a have / need count: bad at nothing, warn at half, good once `have` reaches
 -- `need`, blended smoothly between. A need of 0 or less is done. Reads Style.color on each
 -- call, so Daylight UI's colours apply.

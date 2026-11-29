@@ -170,7 +170,7 @@ T.test("ProfLost's tooltip lines carry a header so they're easy to find", functi
     local ok, err = pcall(CP.ItemTooltip.Add, tip, 2319)
     CP.charDB.gatherNeeds, C_Item.GetItemCount, CP.db.itemTooltip = saved.needs, saved.count, saved.on
     T.ok(ok, err)
-    T.ok(added[2] and added[2]:find("Professionally Lost$") ~= nil, "header after a gap: " .. tostring(added[2]))
+    T.ok(added[2] and added[2]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):find("Professionally Lost$") ~= nil, "header after a gap: " .. tostring(added[2]))
 end)
 
 T.test("each profession's next step is saved, listed under Next up, and shown by the launcher", function()

@@ -174,8 +174,7 @@ function ItemTooltip.Add(tooltip, item)
     local lines = ItemTooltip.Lines(item)
     if #lines == 0 then return false end
     tooltip:AddLine(" ")
-    local a = S.color.accent
-    tooltip:AddLine("|T" .. CP.MEDIA .. "Icon:14:14|t Professionally Lost", a[1], a[2], a[3])
+    S.TipHeader(tooltip)
     for _, l in ipairs(lines) do
         local lc, rc = l[3] or S.color.text, l[4] or S.color.muted
         if l[2] then

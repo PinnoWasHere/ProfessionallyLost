@@ -74,7 +74,7 @@ T.test("world tips: a pool at skill shows its catch, price, guide need, bites an
     world({ skills = { [G.FISHING] = 150, [G.COOKING] = 100 }, prices = { [SAGEFISH] = 110 },
         needs = { [SAGEFISH] = { { name = "Cooking", need = 68 } } } })
     local tip = render("Greater Sagefish School", "Fishing")
-    T.ok(tip.added[1] == " " and tip.added[2]:find("Professionally Lost", 1, true), "spacer and header")
+    T.ok(tip.added[1] == " " and tip.added[2]:find(CP.Gradient("Professionally Lost"), 1, true), "spacer and header")
     T.eq(body(tip), {
         "Raw Greater Sagefish|85%",
         "Auction|1s 10c each",

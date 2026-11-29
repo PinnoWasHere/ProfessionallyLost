@@ -270,8 +270,7 @@ function WT.Add(tooltip, name)
     local lines = entry and WT.Lines(entry) or {}
     if #lines == 0 then return false end
     tooltip:AddLine(" ")
-    local a = S.color.accent
-    tooltip:AddLine("|T" .. CP.MEDIA .. "Icon:14:14|t Professionally Lost", a[1], a[2], a[3])
+    S.TipHeader(tooltip)
     for _, l in ipairs(lines) do
         local lc, rc = l[3], l[4]
         tooltip:AddDoubleLine(l[1], l[2], lc[1], lc[2], lc[3], rc[1], rc[2], rc[3])
