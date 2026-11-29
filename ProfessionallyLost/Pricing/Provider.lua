@@ -557,7 +557,8 @@ local fishSet
 -- A pool's loot counts as a reliable catch only for the pool's own fish (a school gives its
 -- fish 85% of the time), or a material that nodes give as well and the pool gives at
 -- ALSO_FROM_NODES percent (Stranglekelp). Crates, wreckage and elemental patches give
--- their items too rarely to plan on.
+-- their items too rarely to plan on. scripts/guidegen/loot.py prices pool loot by the same two
+-- numbers, and a test holds them equal.
 local POOL_CATCH = 80
 local ALSO_FROM_NODES = 20
 
@@ -591,11 +592,19 @@ function Pricing.FishingFree()
     return rank > 0 and rank < 300
 end
 
+-- True when `guideItem` is Cooking's guide entry for `itemID`. "Fish for Cooking" pairs Fishing
+-- with Cooking only, so other guides cost a fish its casts: for them fishing is a detour.
+local COOKING = 185
+local function forCooking(itemID, guideItem)
+    local cooking = CP.Guides and CP.Guides[COOKING]
+    return guideItem ~= nil and cooking ~= nil and cooking.items ~= nil and cooking.items[itemID] == guideItem
+end
+
 -- `skills` (optional) is Sourcing.PlayerSkills()'s answer when the caller has it.
 function Pricing.GetCollect(itemID, guideItem, skills)
     if guideItem and guideItem[2] then return VENDOR_EFFORT, "vendor" end
     local effort = Pricing.Effort(guideItem)
-    if effort > FISH_EFFORT and Pricing.IsFish(itemID) and Pricing.FishingFree() then
+    if effort > FISH_EFFORT and forCooking(itemID, guideItem) and Pricing.IsFish(itemID) and Pricing.FishingFree() then
         return FISH_EFFORT, "fishing"
     end
     -- Enchanting materials: disenchanting greens the player crafts can beat world drops.
