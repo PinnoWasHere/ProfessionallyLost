@@ -87,5 +87,6 @@ T.test("the window trace names an Escape mark and its take", function()
     text = printedSince(before)
     T.ok(text:find("Escape takes ProfLost_GuideEscape's mark", 1, true) ~= nil, text)
     T.ok(not shown(), "Escape closed it")
+    T.advance(0.1)   -- the mark's drop, a frame later
     W.Open()
 end)
