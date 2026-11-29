@@ -326,6 +326,33 @@ function CP.GuideTab.GatherStatus(row)
     return text
 end
 
+-- A fishing stretch's status line: "101-150  ·  ~120 catches".
+function CP.GuideTab.FishStatus(row)
+    return ("%d-%d  ·  ~%d catches"):format(row.from, row.to, row.gathers)
+end
+
+-- A fishing stretch's pin tooltip: its water, then { label, value } lines for the catches to
+-- its end and the share of bites that land.
+function CP.GuideTab.FishTip(row)
+    local f = row.fish
+    local land = f.land >= 100 and "100%"
+        or ("%d%% · all at %d"):format(f.land, CP.Fishing.AllLandAt(row.from, f.land))
+    return { ("Fish in %s"):format(zoneName(f.zone)), { ("Catches to %d"):format(row.to), ("~%d"):format(row.gathers) },
+        { "Bites land", land } }
+end
+
+local function fishTip(pin)
+    local row = pin.gatherRow
+    if not (row and row.fish) then return end
+    local tip = CP.GuideTab.FishTip(row)
+    GameTooltip:SetOwner(pin, "ANCHOR_RIGHT")
+    GameTooltip:SetText(tip[1], 1, 1, 1, 1, true)
+    local c = S.color.label
+    for i = 2, #tip do GameTooltip:AddDoubleLine(tip[i][1], tip[i][2], c[1], c[2], c[3], c[1], c[2], c[3]) end
+    GameTooltip:Show()
+end
+CP.GuideTab.ShowFishTip = fishTip
+
 local function fillGatherDetails(row)
     local d = ui.details
     setCraftShown(false)
@@ -344,7 +371,7 @@ local function fillGatherDetails(row)
     elseif row.fish then
         local f = row.fish
         d.title:SetText(("Fish in %s"):format(zoneName(f.zone)))
-        d.status:SetText(("%d-%d  ·  ~%d catches  ·  lands %d%%"):format(row.from, row.to, row.gathers, f.land))
+        d.status:SetText(CP.GuideTab.FishStatus(row))
         d.status:SetTextColor(unpack(S.color.label))
         for _, feed in ipairs(f.feeds or {}) do
             lines[#lines + 1] = { item = feed.item, count = ("%d / %d"):format(feed.have, feed.need), tag = "Cooking" }
@@ -579,6 +606,8 @@ local function buildDetails(c)
         if self.target and ui.guide then CP.Waypoint.ToRecipe(ui.guide, self.target) end
     end)
     d.pin:SetPoint("TOPRIGHT", d.title, "BOTTOMRIGHT", 0, -1)
+    d.pin:HookScript("OnEnter", fishTip)
+    d.pin:HookScript("OnLeave", GameTooltip_Hide)
 
     d.status = S.Text(d, "small", S.color.label)
     d.status:SetPoint("TOPLEFT", d.title, "BOTTOMLEFT", 0, -3)
