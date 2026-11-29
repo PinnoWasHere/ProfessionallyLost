@@ -36,7 +36,7 @@ T.test("the tooltip gets a Skinning line and one line per item", function()
     T.eq(lines[1], "Skinning", "the profession alone, no skill number")
     T.ok(lines[2]:find("%%$"), "chance on the right: " .. lines[2])
 
-    -- An item the guides are short of is drawn in the accent, the rest in white.
+    -- An item the guides are short of takes the have / need ramp, the rest is white.
     local colours = {}
     tip.AddDoubleLine = function(_, l, _, r, g, b) colours[#colours + 1] = { l, r, g, b } end
     local needs = ProfLost.Gather.Needs
@@ -51,9 +51,9 @@ T.test("the tooltip gets a Skinning line and one line per item", function()
     first = UT.Blocks(UT.CreatureID(GUID), { [393] = 1 }, 6)[1].items[1].item
     colours = {}
     T.ok(UT.Add(tip, "mouseover"))
-    local a = ProfLost.Style.color.accent
+    local a = ProfLost.Style.Ramp(ProfLost.ItemTooltip.Have(first), 5)
     T.ok(colours[1][1]:find("short x5", 1, true) ~= nil, colours[1][1])
-    T.eq({ colours[1][2], colours[1][3], colours[1][4] }, { a[1], a[2], a[3] }, "short: the accent")
+    T.eq({ colours[1][2], colours[1][3], colours[1][4] }, { a[1], a[2], a[3] }, "short: the ramp")
     ProfLost.Gather.Needs = needs
     tip.AddDoubleLine = function(_, l, r) lines[#lines + 1] = l .. "|" .. r end
     CP.db.unitTooltip = false

@@ -143,7 +143,8 @@ T.test("lines hold only items a guide uses, by profession", function()
     local text = CP.GatherList.SourceText({ kind = "mob", name = "x", minLevel = 12, maxLevel = 13,
         skill = 20, chance = 61.2 })
     T.eq(text, "lvl 12-13 · 61%")
-    T.eq((CP.GatherList.SourceText({ kind = "water", name = "x", chance = 50, land = 26 })), "50% · lands 26%")
+    T.eq((CP.GatherList.SourceText({ kind = "water", name = "x", chance = 50, land = 26 },
+        { itemID = 1, name = "y", need = 13, have = 0 })), "50% · ~100 casts", "casts count fish that get away")
 end)
 
 T.test("grey creatures are left out", function()

@@ -310,7 +310,8 @@ local function gatherLines(row)
     end
     local have = function(i) return C_Item.GetItemCount(i, true) end
     for _, feed in ipairs(GG.Feeds(b.targets, CP.Gather.Needs(), have)) do
-        lines[#lines + 1] = { item = feed.item, count = ("%d / %d"):format(feed.have, feed.need), tag = "guides" }
+        lines[#lines + 1] = { item = feed.item, count = ("%d / %d"):format(feed.have, feed.need),
+            countColor = S.Ramp(feed.have, feed.need), tag = "guides" }
     end
     return lines
 end
@@ -325,6 +326,33 @@ function CP.GuideTab.GatherStatus(row)
     if gate and gate.need > (gate.have or 0) then text = gate.text .. ".  " .. text end
     return text
 end
+
+-- A fishing stretch's status line: "101-150  ·  ~120 catches".
+function CP.GuideTab.FishStatus(row)
+    return ("%d-%d  ·  ~%d catches"):format(row.from, row.to, row.gathers)
+end
+
+-- A fishing stretch's pin tooltip: its water, then { label, value } lines for the catches to
+-- its end and the share of bites that land.
+function CP.GuideTab.FishTip(row)
+    local f = row.fish
+    local land = f.land >= 100 and "100%"
+        or ("%d%% · all at %d"):format(f.land, CP.Fishing.AllLandAt(row.from, f.land))
+    return { ("Fish in %s"):format(zoneName(f.zone)), { ("Catches to %d"):format(row.to), ("~%d"):format(row.gathers) },
+        { "Bites land", land } }
+end
+
+local function fishTip(pin)
+    local row = pin.gatherRow
+    if not (row and row.fish) then return end
+    local tip = CP.GuideTab.FishTip(row)
+    GameTooltip:SetOwner(pin, "ANCHOR_RIGHT")
+    GameTooltip:SetText(tip[1], 1, 1, 1, 1, true)
+    local c = S.color.label
+    for i = 2, #tip do GameTooltip:AddDoubleLine(tip[i][1], tip[i][2], c[1], c[2], c[3], c[1], c[2], c[3]) end
+    GameTooltip:Show()
+end
+CP.GuideTab.ShowFishTip = fishTip
 
 local function fillGatherDetails(row)
     local d = ui.details
@@ -344,10 +372,11 @@ local function fillGatherDetails(row)
     elseif row.fish then
         local f = row.fish
         d.title:SetText(("Fish in %s"):format(zoneName(f.zone)))
-        d.status:SetText(("%d-%d  ·  ~%d catches  ·  lands %d%%"):format(row.from, row.to, row.gathers, f.land))
+        d.status:SetText(CP.GuideTab.FishStatus(row))
         d.status:SetTextColor(unpack(S.color.label))
         for _, feed in ipairs(f.feeds or {}) do
-            lines[#lines + 1] = { item = feed.item, count = ("%d / %d"):format(feed.have, feed.need), tag = "Cooking" }
+            lines[#lines + 1] = { item = feed.item, count = ("%d / %d"):format(feed.have, feed.need),
+                countColor = S.Ramp(feed.have, feed.need), tag = "Cooking" }
         end
         local also = {}
         for i = 2, math.min(4, #(f.zones or {})) do also[#also + 1] = zoneName(f.zones[i].zone) end
@@ -379,7 +408,7 @@ local function fillGatherDetails(row)
             line.name:SetText(l.label or (l.item and CP.ItemName(l.item)) or "?")
             line.name:SetTextColor(unpack(l.color or S.color.label))
             line.count:SetText(l.count or "")
-            line.count:SetTextColor(unpack(S.color.label))
+            line.count:SetTextColor(unpack(l.countColor or S.color.label))
             line.tag:SetText(l.tag or "")
             line.done:Hide()
         end
@@ -579,6 +608,8 @@ local function buildDetails(c)
         if self.target and ui.guide then CP.Waypoint.ToRecipe(ui.guide, self.target) end
     end)
     d.pin:SetPoint("TOPRIGHT", d.title, "BOTTOMRIGHT", 0, -1)
+    d.pin:HookScript("OnEnter", fishTip)
+    d.pin:HookScript("OnLeave", GameTooltip_Hide)
 
     d.status = S.Text(d, "small", S.color.label)
     d.status:SetPoint("TOPLEFT", d.title, "BOTTOMLEFT", 0, -3)
@@ -1219,6 +1250,11 @@ local function itemText(id)
     return name
 end
 
+-- "1 craft" or "3 crafts"; `about` puts "~" in front.
+function CP.GuideTab.CraftsText(n, about)
+    return ("%s%d craft%s"):format(about and "~" or "", n, n == 1 and "" or "s")
+end
+
 -- "~3 crafts": the info column of extra `s` (Plan.Supplement's), as a step row reads it. Until a
 -- trainer recipe is learned it reads the fee, "train 18s", as a trainer visit's row does.
 CP.GuideTab.EXTRA_TRAIN = "train %s"
@@ -1227,7 +1263,7 @@ function CP.GuideTab.ExtraInfo(s)
     if s.train then
         return s.train.fee > 0 and CP.GuideTab.EXTRA_TRAIN:format(CP.Pricing.Format(s.train.fee)) or "train"
     end
-    return ("~%d crafts"):format(s.crafts)
+    return CP.GuideTab.CraftsText(s.crafts, true)
 end
 
 -- "Extra for this step · x3 · ~3 points · no new spend": the card's status line for extra `s`.
@@ -1347,8 +1383,7 @@ local function fillExtraDetails(row)
             line.name:SetText(m.name)
             if not C_Item.GetItemNameByID(m.itemID) then watchName(m.itemID) end
             line.count:SetText(("%d / %d"):format(held, need))
-            local color = held >= need and S.color.good or held >= m.need and S.color.warn or S.color.bad
-            line.count:SetTextColor(unpack(color))
+            line.count:SetTextColor(unpack(S.Ramp(held, need)))
             local tag = buyFor[m.itemID] and ("buy " .. buyFor[m.itemID]) or ""
             line.tag:SetText(tag)
             line.done:SetShown(tag == "" and held >= need)
@@ -1421,7 +1456,7 @@ local function fillDetails(row)
     elseif row.learned then
         local keep = row.keep and ("  ·  keep %d for later"):format(row.keep.count) or ""
         local ups = CP.GuideTab.SkillUpsText(row)
-        local line = ("%d-%d  ·  ~%d crafts%s%s  ·  %s"):format(row.from, row.to, row.crafts,
+        local line = ("%d-%d  ·  %s%s%s  ·  %s"):format(row.from, row.to, CP.GuideTab.CraftsText(row.crafts, true),
             ups and ("  ·  " .. ups) or "", keep, have)
         local fixed = not row.side and CP.Plan.CorrectedText(profID, row.spell)
         d.status:SetText(fixed and ("%s  ·  %s"):format(fixed, line) or line)
@@ -1463,14 +1498,7 @@ local function fillDetails(row)
             line.name:SetText(m.name)
             if not C_Item.GetItemNameByID(m.itemID) then watchName(m.itemID) end
             line.count:SetText(("%d / %d"):format(m.held, need))
-            -- Green: enough for the whole step. Yellow: at least one craft. Red: none.
-            local color = S.color.bad
-            if m.held >= need then
-                color = S.color.good
-            elseif m.held >= m.need then
-                color = S.color.warn
-            end
-            line.count:SetTextColor(unpack(color))
+            line.count:SetTextColor(unpack(S.Ramp(m.held, need)))
             local tag = ""
             if row.learned and buyFor[m.itemID] then
                 tag = "buy " .. buyFor[m.itemID]
@@ -1617,11 +1645,14 @@ local function pick(row)
     local recipe = row.spell and not (row.rank or row.train or isGatherRow(row))
     if recipe and row.learned and ui.live then
         local id = CP.Window.KeyOf(ui.live)
+        -- The window's echo of this selection needs no redraw of its own: one follows here.
+        CP.GuideTab.picking = true
         if not ui.live.offline then
             if CP.Window.SelectIn(id, row.spell) and CP.Host.DaylightWindow() then S.Tick() end
         elseif CP.Window.ProfessionOpen() and not CP.Professions.preview then
             CP.Window.OpenTo(id, row.spell, true)
         end
+        CP.GuideTab.picking = false
     end
     CP.Panel:Refresh()
 end
@@ -1691,11 +1722,11 @@ local function rowTexts(row)
         if row.fallback and not row.learned then
             info = "trainer"
         else
-            info = row.fallback and ("~" .. row.crafts) or (row.crafts == 1 and "1 craft" or (row.crafts .. " crafts"))
+            info = row.fallback and ("~" .. row.crafts) or CP.GuideTab.CraftsText(row.crafts)
         end
         return "", row.recipe.name .. lo .. upto, info .. mark
     end
-    local info = row.learned and ("~%d crafts"):format(row.crafts) or CP.GuideTab.SourceInfo(row)
+    local info = row.learned and CP.GuideTab.CraftsText(row.crafts, true) or CP.GuideTab.SourceInfo(row)
     return ("%d-%d"):format(row.from, row.to), row.recipe.name, info .. mark
 end
 CP.GuideTab.RowTexts = rowTexts

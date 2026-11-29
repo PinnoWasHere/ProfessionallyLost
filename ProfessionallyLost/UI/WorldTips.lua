@@ -29,7 +29,7 @@ end
 
 -- The colour of a have / need count.
 local function countColour(have, need)
-    return have >= need and S.color.good or S.color.warn
+    return S.Ramp(have, need)
 end
 
 -- Money as Daylight UI's coins while it is loaded, else "9s 50c" (gold drops the copper).

@@ -984,6 +984,14 @@ end
 
 local rows = {}
 
+-- One tooltip line: a string, or { label, value, color } in two columns, the label in the
+-- label ink and the value in `color` (the label ink by default).
+local function tipLine(l)
+    if type(l) ~= "table" then return GameTooltip:AddLine(l, 0.9, 0.9, 0.9, true) end
+    local a, b = S.color.label, l[3] or S.color.label
+    GameTooltip:AddDoubleLine(l[1], l[2], a[1], a[2], a[3], b[1], b[2], b[3])
+end
+
 local function itemTip(self)
     local line = self.line
     if line and line.kind == "cont" then line = line.of end
@@ -994,14 +1002,14 @@ local function itemTip(self)
         if not (tip and tip[1]) then return end
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         GameTooltip:SetText(tip[1], 1, 1, 1, 1, true)
-        for i = 2, #tip do GameTooltip:AddLine(tip[i], 0.9, 0.9, 0.9, true) end
+        for i = 2, #tip do tipLine(tip[i]) end
         GameTooltip:Show()
         return
     end
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
     GameTooltip:SetHyperlink("item:" .. itemID)
     -- A cloth row adds where to farm it under the item.
-    for _, text in ipairs(line.kind == "item" and line.tip or {}) do GameTooltip:AddLine(text, 0.9, 0.9, 0.9, true) end
+    for _, l in ipairs(line.kind == "item" and line.tip or {}) do tipLine(l) end
     GameTooltip:Show()
 end
 
@@ -1205,6 +1213,9 @@ local function setLine(r, line)
         elseif not line.row.soonDone then
             r.info:SetTextColor(unpack(S.color.warn))
         end
+        if line.row.need and not line.infoColor then
+            r.info:SetTextColor(unpack(S.Ramp(line.row.have, line.row.need)))
+        end
     elseif line.kind == "plan" then
         if line.fold ~= nil then
             r.toggle:SetOpen(line.fold)
@@ -1254,7 +1265,7 @@ local function setLine(r, line)
         r.arrow:Show()
         r.name:SetPoint("LEFT", r.arrow, "RIGHT", 4, 0)
         r.name:SetText(line.text)
-        r.name:SetTextColor(unpack(line.rank and S.color.title or S.color.text))
+        r.name:SetTextColor(unpack(line.rank and S.color.title or line.muted and S.color.muted or S.color.text))
     end
 end
 
@@ -1270,8 +1281,48 @@ GatherList.Pct = pct   -- "20%", "4.5%": a chance as the panel shows it
 GatherList.ESTIMATED = "estimated"
 GatherList.ESTIMATED_TIP = "Chances estimated from classic beasts of its level"
 
--- Sub-row text: the right-hand info and the tooltip lines for one source.
-function GatherList.SourceText(src)
+-- `zone`'s water as ranks: `from` lands the first bite, `all` lands every bite, the player's
+-- lure or pole counted (Fishing.LandRange). Nil for a zone without fishing water.
+function GatherList.FishReach(zone)
+    local z = zone and CP.GatherData.zones[zone]
+    if not (z and z.fish) then return nil end
+    local info = CP.Professions.SkillLine(CP.Fishing.SKILL)
+    local from, all = CP.Fishing.LandRange(z.fish.base, info and info.modifier or 0)
+    return { from = from, all = all }
+end
+
+-- The tooltip's "Bites land" line for a share `land` that lands at the zone's `reach`.
+local function landTip(land, reach)
+    if land >= 100 or not reach then return { "Bites land", ("%d%%"):format(land) } end
+    return { "Bites land", ("%d%% · all at %d"):format(land, reach.all) }
+end
+
+-- A pool's or open water's text: "85% · ~100 casts" for the item row's shortfall, or "from
+-- Fishing 126" for a pool whose water lands no bite yet. Two-part tip lines are
+-- { label, value, color }.
+local function fishText(src, row, reach)
+    if src.locked and reach then
+        return ("from Fishing %d"):format(reach.from),
+            { { "Bites land", ("from %d · all at %d"):format(reach.from, reach.all), S.color.bad } }
+    end
+    local parts, tip = { pct(src.chance) }, {}
+    if row then tip[#tip + 1] = { row.name or CP.ItemName(row.itemID) or ("item " .. row.itemID), pct(src.chance) } end
+    local land = src.land or 100
+    if land < 100 then tip[#tip + 1] = landTip(land, reach) end
+    local short = row and row.need and row.need - (row.have or 0) or 0
+    if short > 0 and land > 0 then
+        local casts = CP.Fishing.CastsFor(short, src.chance, land, src.avg)
+        parts[#parts + 1] = ("~%d %s"):format(casts, casts == 1 and "cast" or "casts")
+        tip[#tip + 1] = { ("Casts for %d"):format(short), ("~%d"):format(casts) }
+    end
+    return table.concat(parts, " · "), tip
+end
+GatherList.FishText = fishText
+
+-- Sub-row text: the right-hand info and the tooltip lines for one source. `row` (its item row)
+-- and `reach` (GatherList.FishReach) give a pool or open water its casts and skills.
+function GatherList.SourceText(src, row, reach)
+    if src.kind == "pool" or src.kind == "water" then return fishText(src, row, reach) end
     local parts, tip = {}, {}
     if src.kind == "mob" then
         parts[#parts + 1] = src.minLevel == src.maxLevel and ("lvl %d"):format(src.minLevel)
@@ -1292,12 +1343,7 @@ function GatherList.SourceText(src)
         tip[#tip + 1] = ("From %d of your skins"):format(src.skins or 0)
     end
     if src.avg and src.avg >= 1.5 then tip[#tip + 1] = ("About %.1f each time it drops"):format(src.avg) end
-    if src.land and src.land < 100 then
-        parts[#parts + 1] = ("lands %d%%"):format(src.land)
-        tip[#tip + 1] = "Fish get away on some bites until your Fishing is higher."
-    end
-    tip[#tip + 1] = ("%s chance per %s"):format(pct(src.chance),
-        src.kind == "mob" and "corpse" or src.kind == "node" and "node" or "catch")
+    tip[#tip + 1] = ("%s chance per %s"):format(pct(src.chance), src.kind == "mob" and "corpse" or "node")
     return table.concat(parts, " · "), tip
 end
 
@@ -1550,17 +1596,21 @@ function GatherList.SourceLines(row, zone)
     for _, src in ipairs(row.sources) do
         if not rare(src, floor) then ranked[#ranked + 1] = { src = src, yield = z and perClear(zone, src) or nil } end
     end
+    -- A pool the player can't land yet goes last.
     table.sort(ranked, function(a, b)
+        if (a.src.locked or false) ~= (b.src.locked or false) then return not a.src.locked end
         local ya, yb = a.yield or -1, b.yield or -1
         if ya ~= yb then return ya > yb end
         return a.src.chance > b.src.chance
     end)
+    local reach = GatherList.FishReach(zone)
     for _, r in ipairs(ranked) do
         local src = r.src
-        local info, tip = GatherList.SourceText(src)
+        local info, tip = GatherList.SourceText(src, row, reach)
         table.insert(tip, 1, src.name)
         if zone then GatherList.AddMixTip(tip, zone, src) end
-        local line = { kind = "source", src = src, text = src.name, info = info, tip = tip, yield = r.yield }
+        local line = { kind = "source", src = src, text = src.name, info = info, tip = tip, yield = r.yield,
+            muted = src.locked }
         if z and (src.kind == "mob" or src.kind == "node") then
             local one = { itemID = row.itemID, need = 1, sources = { src } }
             local level, from = grindFrom(zone)
@@ -2493,10 +2543,10 @@ function GatherList.FishLines(plan, zone, maxRank)
     end
     local out = {}
     local where = plan.here and not GatherList.away and "Fish here" or ("Fish in %s"):format(zoneName(plan.zone))
-    out[1] = { kind = "plan", text = ("%s to %d"):format(where, maxRank),
-        info = plan.land < 100 and ("lands %d%%"):format(plan.land) or ("~%d catches"):format(plan.catches),
-        tip = { plan.land < 100 and "The easiest water you can fish. Some fish get away until your skill rises."
-            or "Every bite lands there, and skill-ups don't depend on the zone." },
+    local text = ("%s to %d"):format(where, maxRank)
+    local reach = plan.skill and { all = CP.Fishing.AllLandAt(plan.skill, plan.land) }
+    out[1] = { kind = "plan", text = text, info = ("~%d catches"):format(plan.catches),
+        tip = { text, { ("Catches to %d"):format(maxRank), ("~%d"):format(plan.catches) }, landTip(plan.land, reach) },
         pin = toSpot(plan.zone) }
     -- What the fishing feeds, under the heading behind a down-right arrow (kind "feed").
     for i, feed in ipairs(plan.feeds or {}) do
@@ -2905,6 +2955,7 @@ local function nameColor(line)
     if line.kind == "feed" then return line.textColor or c.muted end
     if line.kind == "pattern" then return line.limited and c.accent or c.text end
     if line.kind == "section" or line.kind == "vendor" or line.kind == "label" then return c.label end
+    if line.kind == "source" and line.muted then return c.muted end
     return c.text
 end
 
@@ -3099,6 +3150,39 @@ function GatherList.RouteRows(zone, items, wide, opts)
     return out
 end
 
+-- `items` with the pools in `zone` that land no bite at Fishing `skill` (rank plus lure) added
+-- as locked sources: on the item's row, or on a new Fishing row for an item the guides still
+-- need. Changed rows are copies, so Gather.ForZone's cached rows stay whole. Only the list
+-- draws these; routes and plans read `items` as it was.
+function GatherList.WithLocked(items, zone, skill, needs, soon)
+    local locked = CP.Fishing.LockedPools(zone, skill, GatherList.ZONE_OPTS.here)
+    if #locked == 0 then return items end
+    local out, at, copied = {}, {}, {}
+    for i, r in ipairs(items) do out[i], at[r.itemID] = r, i end
+    for _, p in ipairs(locked) do
+        local row = copied[p.item]
+        if not row and at[p.item] then
+            local base = out[at[p.item]]
+            local sources = {}
+            for i, s in ipairs(base.sources or {}) do sources[i] = s end
+            row = setmetatable({ sources = sources }, { __index = base })
+            out[at[p.item]] = row
+        elseif not row then
+            local need, got, later = needs[p.item], have(p.item) or 0, soon[p.item]
+            if need and got < need then
+                row = { itemID = p.item, prof = Gather.FISHING, best = 0, sources = {}, need = need, soon = later,
+                    have = got, done = false, soonDone = later == nil or got >= later, name = nameOf(p.item) }
+                out[#out + 1] = row
+            end
+        end
+        if row then
+            copied[p.item] = row
+            row.sources[#row.sources + 1] = p.src
+        end
+    end
+    return out
+end
+
 -- The player's own zone's route rows while they plan a picked zone: the checklist's rows
 -- with its ticks, as the list builds them with nothing picked. Uncached, so the picked
 -- zone keeps Gather.ForZone's one cached list.
@@ -3223,7 +3307,12 @@ function GatherList.Refresh()
     local farming = Gather.RouteFarming()
     local pick = GatherList.PanelProf()
     local fishing = not pick or pick == Gather.FISHING
-    lines = GatherList.Lines(items, skills,
+    -- Follow the guide also lists the pools here the player can't land yet, muted.
+    local shown = items
+    if zone and not inst and not farming and landSkills[Gather.FISHING] then
+        shown = GatherList.WithLocked(items, zone, landSkills[Gather.FISHING], needs, soon)
+    end
+    lines = GatherList.Lines(shown, skills,
         zone and not inst and not farming and fishing and skills[Gather.FISHING] and fishPlan(zone))
     -- The vendor patterns are the listed zone's: VendorWatch's scan where the player stands, or
     -- the picked zone's own watched patterns.

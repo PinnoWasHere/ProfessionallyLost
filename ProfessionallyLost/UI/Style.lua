@@ -46,6 +46,18 @@ Style.color = {
     selected = { 0.12, 0.56, 1, 0.14 },
 }
 
+-- The colour of a have / need count: bad at nothing, warn at half, good once `have` reaches
+-- `need`, blended smoothly between. A need of 0 or less is done. Reads Style.color on each
+-- call, so Daylight UI's colours apply.
+function Style.Ramp(have, need)
+    local c = Style.color
+    if not need or need <= 0 or have >= need then return c.good end
+    local f = math.max(0, have) / need
+    local a, b, t = c.bad, c.warn, f * 2
+    if f >= 0.5 then a, b, t = c.warn, c.good, (f - 0.5) * 2 end
+    return { a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t }
+end
+
 -- The game's own recipe difficulty colours, for recipe names.
 Style.difficulty = {
     [0] = { 1, 0.5, 0.25 },     -- orange
