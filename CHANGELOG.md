@@ -1,5 +1,22 @@
 # Professionally Lost (DaylightUI Plugin) changelog
 
+## 1.8.0
+Extras under your current step: cheaper crafts from what you already hold, or a recipe your trainer teaches.
+
+### New
+- Guide: Extra crafts from what you hold appear under your current step, and circle when they first show
+- Tooltips: Materials an extra under your step uses read Guide Required, in tooltips and bag marks
+
+### Changed
+- Guide: Available Skill Ups is gone; its recipes show as extras under your step
+- Gathering: Right-click the zone name to go back to your zone
+- Tour: Covers going back to your zone and the extras under your step
+- Guide: Extras can be recipes your trainer teaches, with the fee and a waypoint
+
+### Fixed
+- Guide: Points from another recipe now lower your current step's crafts left
+- Guide: Extras use your spare hides; the hides your cured hides take no longer count twice
+
 ## 1.7.1
 Shining patterns, fishing chances from Forever's own catches, and fishing pools only where your bites land.
 

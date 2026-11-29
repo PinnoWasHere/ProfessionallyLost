@@ -5,6 +5,22 @@ local _, CP = ...
 if CP.stopped then return end
 
 CP.CHANGES = {
+    { version = "1.8.0", summary = "Extras under your current step: cheaper crafts from what you already hold, or a recipe your trainer teaches.", sections = {
+        { "New", {
+            "Guide: Extra crafts from what you hold appear under your current step, and circle when they first show",
+            "Tooltips: Materials an extra under your step uses read Guide Required, in tooltips and bag marks",
+        } },
+        { "Changed", {
+            "Guide: Available Skill Ups is gone; its recipes show as extras under your step",
+            "Gathering: Right-click the zone name to go back to your zone",
+            "Tour: Covers going back to your zone and the extras under your step",
+            "Guide: Extras can be recipes your trainer teaches, with the fee and a waypoint",
+        } },
+        { "Fixed", {
+            "Guide: Points from another recipe now lower your current step's crafts left",
+            "Guide: Extras use your spare hides; the hides your cured hides take no longer count twice",
+        } },
+    } },
     { version = "1.7.1", summary = "Shining patterns, fishing chances from Forever's own catches, and fishing pools only where your bites land.", sections = {
         { "Changed", {
             "Gathering: New patterns and patterns you can learn shine until you open them; the auction house Scan button circles",
@@ -77,29 +93,6 @@ CP.CHANGES = {
             "Guide: A prep row such as Mithril Casing no longer asks for a craft or two more than it needs",
             "Gathering: Guides, farm spots, pins and map routes never send you into the other faction's territory, such as the Barrens for the Alliance",
             "Guide: Steps planned before the material cost fix are checked once more, and the step card says \"Guide updated\" when your step changed",
-        } },
-    } },
-    { version = "1.6.0", summary = "A first-run tour, planning another zone's gathering before you go, foldable gathering lists, and a backup recipe for every pattern step.", sections = {
-        { "New", {
-            "Guide: A short tour shows the guide's main parts the first time you open it",
-            "Gathering: Click the zone name to plan another zone's gathering before you go",
-            "API: Other addons can open Professionally Lost with a button of their own",
-            "Gathering: Skill-ups and For your guides fold like the sections above them",
-        } },
-        { "Changed", {
-            "Gathering: The zone menu lists every zone by name under its continent, with the skill range it holds for your gathering skills",
-            "Gathering: A picked zone's header says where you are, and back returns to your own zone",
-            "Gathering: Skill-ups lists the herbs, ore and beasts that give you points, and a skill with nothing in the zone says why and where to go instead",
-            "Gathering: Farm leads with what the zone's goods sell for, or says it sells for little and names better zones to farm",
-            "Gathering: Rows say how many spawns or nodes a zone has, and a beast's level",
-        } },
-        { "Fixed", {
-            "Guide: A pattern step says \"buy pattern\" until you have it, then where the pattern is (in bags, in bank, in mail)",
-            "Gathering: Follow the guide lists only materials a guide still needs, and leather grind spots sit under For your guides, not Skill-ups",
-            "Gathering: Patterns to buy here follows the zone you picked",
-            "Gathering: A zone you picked stays picked after you die, release or enter Dire Maul, so the list and the header name the same zone",
-            "Guide: A pattern step always offers a recipe you can train or already know",
-            "Guide: An \"or\" row's card no longer shows an empty \"Changed because you have\" line",
         } },
     } },
 }
