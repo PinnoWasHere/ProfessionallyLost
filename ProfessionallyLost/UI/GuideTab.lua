@@ -351,6 +351,7 @@ local function fishTip(pin)
     for i = 2, #tip do GameTooltip:AddDoubleLine(tip[i][1], tip[i][2], c[1], c[2], c[3], c[1], c[2], c[3]) end
     GameTooltip:Show()
 end
+CP.GuideTab.ShowFishTip = fishTip
 
 local function fillGatherDetails(row)
     local d = ui.details

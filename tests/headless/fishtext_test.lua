@@ -204,6 +204,12 @@ T.test("the Guide tab's Fishing card counts catches; its pin's tooltip holds the
     local row = { fish = { zone = TIRISFAL, land = 80, feeds = {} }, from = 5, to = 75, gathers = 70 }
     T.eq(CP.GuideTab.FishStatus(row), "5-75  \194\183  ~70 catches")
     T.eq(flat(CP.GuideTab.FishTip(row)), flat { "Fish in Tirisfal Glades", { "Catches to 75", "~70" }, { "Bites land", "80%" .. DOT .. "all at 25" } })
+    local L = rgb(S.color.label)
+    T.eq(flat(hover({ gatherRow = row, GetScript = function() return CP.GuideTab.ShowFishTip end })),
+        flat { { "Fish in Tirisfal Glades" }, { "Catches to 75", "~70", L }, { "Bites land", "80%" .. DOT .. "all at 25", L } },
+        "the pin's hover draws them in two columns")
+    T.eq(hover({ gatherRow = { gather = {} }, GetScript = function() return CP.GuideTab.ShowFishTip end }), {},
+        "no fishing tooltip on another step's pin")
     row.fish.land = 100
     T.eq(flat(CP.GuideTab.FishTip(row)[3]), flat { "Bites land", "100%" })
 end)
