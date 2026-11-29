@@ -49,6 +49,15 @@ local function money(copper)
 end
 WT.Money = money
 
+WT.EACH, WT.SEEN_SEP = " each", " · "
+
+-- An Auction line's price, as Daylight UI's tooltip shows it: "<coins> each", then
+-- " · Seen 22 h ago" when `seen` (Pricing.Seen) has its age.
+function WT.Price(copper, seen)
+    local text = money(copper) .. WT.EACH
+    return seen and text .. WT.SEEN_SEP .. seen or text
+end
+
 -- GatherMate2's node names in the player's language back to the English ones the data uses.
 local english
 local function fromLocale(name)
@@ -185,7 +194,7 @@ function WT.Lines(entry)
     local up = can and not pool and skillUp(prof, rank, need)
     if up then head[#head + 1] = { "Skill-up", up, c.warn, c.label } end
 
-    local _, price = CP.Pricing.SaleValue(top.item)
+    local _, price, _, source, age = CP.Pricing.SaleValue(top.item)
     local priced = readable(price) and price and price > 0
     local unit = UNIT[prof] or "nodes"
 
@@ -221,7 +230,9 @@ function WT.Lines(entry)
                 local right = pool and ("%d%%"):format(math.floor(it.chance + 0.5)) or ("~%.1f each"):format(it.each)
                 out[#out + 1] = { itemName(it.item), right, can and c.text or c.muted, can and c.label or c.muted }
             end
-            if i == 1 and priced then out[#out + 1] = { "Auction", money(price) .. " each", c.label, c.text } end
+            if i == 1 and priced then
+                out[#out + 1] = { "Auction", WT.Price(price, CP.Pricing.Seen(source, age)), c.label, c.text }
+            end
             for _, l in ipairs(lines) do out[#out + 1] = l end
         end
     end

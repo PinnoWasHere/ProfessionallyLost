@@ -187,10 +187,11 @@ function ItemTooltip.Lines(item)
             lines[#lines + 1] = { ItemTooltip.FARM, CP.GatherGuide.WARM.waiting, c.text, c.muted }
         end
     end
-    -- One item's auction price after the cut, as world tooltips show it.
-    local _, ah = CP.Pricing.SaleValue(item)
+    -- One item's auction price as world tooltips show it: Daylight UI's tooltip number and age
+    -- when the price is its (Pricing.SaleValue, WorldTips.Price).
+    local _, ah, _, source, age = CP.Pricing.SaleValue(item)
     if readable(ah) and ah and ah > 0 then
-        lines[#lines + 1] = { ItemTooltip.AUCTION, CP.WorldTips.Money(ah) .. " each", c.text, c.text }
+        lines[#lines + 1] = { ItemTooltip.AUCTION, CP.WorldTips.Price(ah, CP.Pricing.Seen(source, age)), c.text, c.text }
     end
     return lines
 end
