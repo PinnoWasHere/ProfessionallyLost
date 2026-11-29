@@ -340,6 +340,21 @@ function Buying.RowName(row)
     return ("%s%s (%d craft%s)"):format(row.side and "or " or "", r.name or ("spell " .. tostring(row.spell)), n, n == 1 and "" or "s")
 end
 
+-- "For Dusky Bracers (6 crafts)", or with `bare` "For Dusky Bracers": the rows the offer buys
+-- for, as the tooltip and the confirmation name them.
+function Buying.ForText(bare)
+    local parts = {}
+    for _, e in ipairs(Buying.selected or {}) do
+        local r = e.row and e.row.recipe
+        if r then
+            local n = e.row.crafts or 0
+            local name = r.name or ("spell " .. tostring(e.row.spell))
+            parts[#parts + 1] = bare and name or ("%s (%d craft%s)"):format(name, n, n == 1 and "" or "s")
+        end
+    end
+    return "For " .. (#parts > 0 and table.concat(parts, ", ") or "your guide step")
+end
+
 -- What this merchant sells that the selected rows need, priced. Returns the material
 -- lines and their total copper, then the pattern lines (any step of the guides) and theirs.
 function Buying.Wants(stock)
@@ -482,11 +497,11 @@ function Buying.Confirm(lines, total, kind, after)
     for _, l in ipairs(lines) do
         text[#text + 1] = patterns and ("%s  %s"):format(Buying.PatternText(l), CP.Pricing.Format(l.cost)) or nil
     end
-    f.title:SetText((patterns and "Patterns here" or "Buy for your guide step") .. "  ·  " .. CP.Pricing.Format(total))
+    f.title:SetText((patterns and "Patterns here" or Buying.LABEL) .. "  ·  " .. CP.Pricing.Format(total))
     if patterns then
         f.lines[1]:SetText(table.concat(text, "\n"))
     else
-        f.lines[1]:SetText(#lines > 0 and ("Materials: " .. summary(lines)) or "Materials: none here")
+        f.lines[1]:SetText(Buying.ForText(true) .. ": " .. (#lines > 0 and summary(lines) or "none here"))
     end
     f.lines[2]:SetText("")
     f.lines[2]:SetShown(false)
@@ -600,8 +615,8 @@ end
 
 local function tooltip(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
-    GameTooltip:SetText("Buy for your guide step", 1, 1, 1)
-    GameTooltip:AddLine(Buying.SelectedText(), 0.7, 0.7, 0.7, true)
+    GameTooltip:SetText(Buying.LABEL, 1, 1, 1)
+    GameTooltip:AddLine(Buying.ForText(), 0.7, 0.7, 0.7, true)
     local reason = Buying.Reason()
     if reason then GameTooltip:AddLine(reason, 1, 0.5, 0.4, true) end
     -- Rows past the cap buy nothing, even while patterns here are on offer.
