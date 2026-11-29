@@ -1248,6 +1248,11 @@ local function itemText(id)
     return name
 end
 
+-- "1 craft" or "3 crafts"; `about` puts "~" in front.
+function CP.GuideTab.CraftsText(n, about)
+    return ("%s%d craft%s"):format(about and "~" or "", n, n == 1 and "" or "s")
+end
+
 -- "~3 crafts": the info column of extra `s` (Plan.Supplement's), as a step row reads it. Until a
 -- trainer recipe is learned it reads the fee, "train 18s", as a trainer visit's row does.
 CP.GuideTab.EXTRA_TRAIN = "train %s"
@@ -1256,7 +1261,7 @@ function CP.GuideTab.ExtraInfo(s)
     if s.train then
         return s.train.fee > 0 and CP.GuideTab.EXTRA_TRAIN:format(CP.Pricing.Format(s.train.fee)) or "train"
     end
-    return ("~%d crafts"):format(s.crafts)
+    return CP.GuideTab.CraftsText(s.crafts, true)
 end
 
 -- "Extra for this step · x3 · ~3 points · no new spend": the card's status line for extra `s`.
@@ -1450,7 +1455,7 @@ local function fillDetails(row)
     elseif row.learned then
         local keep = row.keep and ("  ·  keep %d for later"):format(row.keep.count) or ""
         local ups = CP.GuideTab.SkillUpsText(row)
-        local line = ("%d-%d  ·  ~%d crafts%s%s  ·  %s"):format(row.from, row.to, row.crafts,
+        local line = ("%d-%d  ·  %s%s%s  ·  %s"):format(row.from, row.to, CP.GuideTab.CraftsText(row.crafts, true),
             ups and ("  ·  " .. ups) or "", keep, have)
         local fixed = not row.side and CP.Plan.CorrectedText(profID, row.spell)
         d.status:SetText(fixed and ("%s  ·  %s"):format(fixed, line) or line)
@@ -1720,11 +1725,11 @@ local function rowTexts(row)
         if row.fallback and not row.learned then
             info = "trainer"
         else
-            info = row.fallback and ("~" .. row.crafts) or (row.crafts == 1 and "1 craft" or (row.crafts .. " crafts"))
+            info = row.fallback and ("~" .. row.crafts) or CP.GuideTab.CraftsText(row.crafts)
         end
         return "", row.recipe.name .. lo .. upto, info .. mark
     end
-    local info = row.learned and ("~%d crafts"):format(row.crafts) or CP.GuideTab.SourceInfo(row)
+    local info = row.learned and CP.GuideTab.CraftsText(row.crafts, true) or CP.GuideTab.SourceInfo(row)
     return ("%d-%d"):format(row.from, row.to), row.recipe.name, info .. mark
 end
 CP.GuideTab.RowTexts = rowTexts
