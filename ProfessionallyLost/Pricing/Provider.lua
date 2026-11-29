@@ -629,9 +629,11 @@ end
 local AH_CUT = 0.95
 
 -- What one of `itemID` sells for: vendor price, and auction price after the 5% cut
--- (nil without auction data). For display only; never ranks recipes.
+-- (nil without auction data). For display only; never ranks recipes. Both are for one item.
+-- An item not loaded yet has no vendor price, so it is asked for and its arrival redraws.
 function Pricing.SaleValue(itemID)
-    local vendor = select(11, C_Item.GetItemInfo(itemID))
+    local name, _, _, _, _, _, _, _, _, _, vendor = C_Item.GetItemInfo(itemID)
+    if not name then CP.RequestItem(itemID) end
     local ah = auctionPrice(itemID)
     return vendor and vendor > 0 and vendor or nil, ah and math.floor(ah * AH_CUT) or nil
 end
