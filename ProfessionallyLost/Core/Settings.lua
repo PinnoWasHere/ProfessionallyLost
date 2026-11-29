@@ -163,7 +163,7 @@ Settings.LIST = {
       apply = function() if CP.Window then CP.Window.Update() end end },
     { key = "openWithProfession", group = "Guide window", kind = "toggle",
       label = "Open with profession window",
-      desc = "Opens the guide window each time you open a profession window. The attached Gathering window opens with it. Closed by you, it stays closed until you open a profession window again.",
+      desc = "Opens the guide window each time you open a profession window, and closes it again when that window closes. A guide you opened yourself stays open. The attached Gathering window follows it. Closed by you, it stays closed until you open a profession window again.",
       apply = function() end },
     { key = "minimapButton", group = "Guide window", kind = "toggle",
       label = "Minimap button",

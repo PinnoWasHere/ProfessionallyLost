@@ -148,6 +148,8 @@ end
 local inCombat = false
 Window.opened = false   -- opened in a fight while hideInCombat hides it; stays for that fight
 Window.byHand = false   -- opened by the player this session; shows while the guide is left to Glowey's Recipes
+Window.autoOpened = false -- the profession window opened the guide, so its close shuts it
+Window.autoShut = false   -- shut by the last profession window closing; not saved
 
 -- True when the player closed the free window. Saved: it stays shut through combat,
 -- loading screens, profession windows closing and reloads, until the minimap button,
@@ -169,7 +171,7 @@ end
 
 -- True when the window should show now.
 function Window.Wanted()
-    if Window.Closed() then return false end
+    if Window.Closed() or Window.autoShut then return false end
     if not Window.byHand and CP.Glowey and CP.Glowey.Handed("guide") then return false end
     return Window.opened or not combatHidden()
 end
@@ -548,6 +550,7 @@ end
 
 function Window.Open()
     if CP.db then CP.db.windowClosed = nil end
+    Window.autoShut, Window.autoOpened = false, false
     Window.opened = combatHidden()
     Window.byHand = true
     Window.Update()
@@ -555,6 +558,7 @@ end
 
 function Window.Close()
     if CP.db then CP.db.windowClosed = true end
+    Window.autoShut, Window.autoOpened = false, false
     Window.opened = false
     Window.byHand = false
     Window.Update()
@@ -934,19 +938,32 @@ end)
 -- The openWithProfession setting: each time a profession window opens, whoever draws it,
 -- the closed guide window opens, and an attached gathering panel follows it. Once per
 -- opening, so a close while that window stays open holds until the next one opens.
+--
+-- The guide this opened closes again when the last profession window shuts. A guide the
+-- player opened or closed by hand is never closed this way. The close is not saved
+-- (windowClosed stays unset), so the next profession window opens the guide again.
 local openedWith = false   -- the open profession window has had its turn
 
 function Window.ProfessionShown()
     if openedWith or not Window.ProfessionOpen() then return end
     openedWith = true
-    if not (CP.db and CP.db.openWithProfession ~= false and Window.Closed()) then return end
+    if not (CP.db and CP.db.openWithProfession ~= false) then return end
+    if not (Window.Closed() or Window.autoShut) then return end
     CP.db.windowClosed = nil
+    Window.autoShut = false
+    Window.autoOpened = true
     Window.Update()
 end
 
 -- Every profession window has shut.
 function Window.ProfessionHidden()
-    if not Window.ProfessionOpen() then openedWith = false end
+    if Window.ProfessionOpen() then return end
+    openedWith = false
+    if not (Window.autoOpened and CP.db and CP.db.openWithProfession ~= false) then return end
+    Window.autoOpened = false
+    if Window.Closed() then return end
+    Window.autoShut = true
+    Window.Update()
 end
 
 CP:On("TRADE_SKILL_SHOW", function()
