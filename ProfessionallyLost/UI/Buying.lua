@@ -6,7 +6,8 @@ if CP.stopped then return end
 -- without it. It offers what the selected guide row needs from this merchant: the row's
 -- materials for its remaining crafts, less what the player holds (the step card's reagent
 -- counts). The selected row is the picked one (a main step or an "or" row) in One mode,
--- the current step otherwise; All mode takes each guided profession's current step.
+-- the current step otherwise; All mode takes each guided profession's current step. A current
+-- step with extras and nothing picked buys for what held stock makes (Buying.Split).
 -- Patterns and books are never part of that purchase. Once the materials are bought, a
 -- second confirmation lists the patterns this merchant sells for any step of the guides
 -- (learnable yet or not) with the skill each needs, and Buy or Skip. With no materials to
@@ -316,9 +317,9 @@ function Buying.Lives()
     return CP.Window.Mode() == "one" and { CP.Window.Live() } or CP.Window.AllLives()
 end
 
--- The rows the offer works from: { { live, row } }, one per guided profession. One mode
--- takes the chosen profession's selected row (its pick, else its current step); All mode
--- takes every guided profession's current step.
+-- The rows the offer works from: { { live, row, picked } }, one per guided profession. One
+-- mode takes the chosen profession's selected row (its pick, else its current step); All
+-- mode takes every guided profession's current step. `picked` is true for a picked row.
 function Buying.Targets()
     local out = {}
     local one = CP.Window.Mode() == "one"
@@ -326,33 +327,120 @@ function Buying.Targets()
     Buying.lives = lives
     for _, live in ipairs(lives) do
         if live.guide and live.plan then
-            out[#out + 1] = { live = live, row = CP.GuideTab.Selected(live, one) }
+            local row, picked = CP.GuideTab.Selected(live, one)
+            out[#out + 1] = { live = live, row = row, picked = picked == true }
         end
     end
     return out
 end
 
--- A row as the trace and tooltip name it.
-function Buying.RowName(row)
+-- The current step of `live`: the first plan step that ends above the skill.
+local function currentStep(live)
+    for _, st in ipairs(live.plan or {}) do
+        if st.spell and st.to > live.prof.skill then return st end
+    end
+end
+
+-- A craft's expected points of recipe `r` at `skill` (Guide.Chance).
+local function points(r, skill)
+    return CP.Guide.Chance(r, math.floor(skill)) * (r.ups or 1)
+end
+
+-- The skill `crafts` crafts of recipe `r` reach from `skill`.
+local function reach(r, skill, crafts)
+    for _ = 1, crafts do
+        local p = points(r, skill)
+        if p <= 0 then break end
+        skill = skill + p
+    end
+    return skill
+end
+
+-- The crafts of recipe `r` from `skill` toward `to` while it is orange or yellow, as
+-- Plan.Supplement plays them, at most `cap`.
+local function toward(r, skill, to, cap)
+    local stop, n = math.min(to, CP.Solver.GreenFrom(r)), 0
+    while skill < stop and n < cap do
+        local p = points(r, skill)
+        if p <= 0 then break end
+        skill, n = skill + p, n + 1
+    end
+    return n
+end
+
+local function perCraft(r, item)
+    for _, pair in ipairs(r.reagents or {}) do
+        if pair[1] == item then return pair[2] end
+    end
+    return 0
+end
+
+-- Owner, 2026-11-29: what held stock makes of current step `row` of `live` and its extras
+-- (Plan.Supplement), with nothing picked. The step takes the crafts its gathered materials
+-- cover (Guide.VendorTopUp). The extras take the points left, most points first, each up to
+-- the crafts its own held stock covers, less what the rows before it use of that stock.
+-- Returns { { row, crafts } }, or nil to buy for the row's every craft: no extra, or the
+-- step's held stock covers every craft.
+function Buying.Split(live, row)
+    local guide, cur = live.guide, currentStep(live)
+    if not (guide and cur and row.current and row.spell and not (row.side or row.supplement)) then return nil end
+    local list = CP.Supplements.For(live)
+    if #list == 0 then return nil end
+    local crafts = CP.Plan.StepCrafts(cur) or row.crafts or 0
+    local reagents = CP.Professions.Reagents(row.spell, row.recipe.reagents)
+    local made = CP.Guide.VendorTopUp(guide, reagents, crafts)
+    if made >= crafts then return nil end
+    local parts, used = {}, {}
+    if made > 0 then parts[1] = { row = row, crafts = made } end
+    for _, m in ipairs(reagents) do used[m.itemID] = m.need * made end
+    local skill = reach(guide.recipes[cur.spell] or row.recipe, live.prof.skill, made)
+    for _, s in ipairs(list) do
+        local r, cap = s.recipe, s.crafts or 0
+        for _, u in ipairs(s.uses or {}) do
+            local each = perCraft(r, u.itemID)
+            if each > 0 then cap = math.min(cap, math.floor(math.max(0, u.count - (used[u.itemID] or 0)) / each)) end
+        end
+        local n = skill < cur.to and toward(r, skill, cur.to, cap) or 0
+        if n > 0 then
+            parts[#parts + 1] = { crafts = n, row = { supplement = s, key = s.key, spell = s.guideID, recipe = r,
+                                                      crafts = n, from = row.from, to = row.to } }
+            for _, pair in ipairs(r.reagents or {}) do used[pair[1]] = (used[pair[1]] or 0) + pair[2] * n end
+            skill = reach(r, skill, n)
+        end
+    end
+    return #parts > 0 and parts or nil
+end
+
+-- A row as the trace and tooltip name it, for `crafts` (default its own).
+function Buying.RowName(row, crafts)
     local r = row and row.recipe
     if not r then return "no step" end
-    local n = row.crafts or 0
+    local n = crafts or row.crafts or 0
     return ("%s%s (%d craft%s)"):format(row.side and "or " or "", r.name or ("spell " .. tostring(row.spell)), n, n == 1 and "" or "s")
 end
 
--- "For Dusky Bracers (6 crafts)", or with `bare` "For Dusky Bracers": the rows the offer buys
--- for, as the tooltip and the confirmation name them.
+Buying.SPLIT_SEP = " · "
+
+-- The rows the offer buys for, as the tooltip and the confirmation name them: "For Dusky
+-- Bracers (6 crafts)", or with `bare` "For Dusky Bracers". A split (Buying.Split) names each
+-- row's crafts: "Green Whelp Bracers 1 · Dusky Bracers 4", with `bare` "For Green Whelp
+-- Bracers 1, Dusky Bracers 4".
 function Buying.ForText(bare)
-    local parts = {}
+    local plain, counted, split = {}, {}, false
     for _, e in ipairs(Buying.selected or {}) do
         local r = e.row and e.row.recipe
         if r then
-            local n = e.row.crafts or 0
+            local n = e.crafts or e.row.crafts or 0
             local name = r.name or ("spell " .. tostring(e.row.spell))
-            parts[#parts + 1] = bare and name or ("%s (%d craft%s)"):format(name, n, n == 1 and "" or "s")
+            split = split or e.split == true
+            plain[#plain + 1] = bare and name or ("%s (%d craft%s)"):format(name, n, n == 1 and "" or "s")
+            counted[#counted + 1] = ("%s %d"):format(name, n)
         end
     end
-    return "For " .. (#parts > 0 and table.concat(parts, ", ") or "your guide step")
+    if split then
+        return bare and ("For " .. table.concat(counted, ", ")) or table.concat(counted, Buying.SPLIT_SEP)
+    end
+    return "For " .. (#plain > 0 and table.concat(plain, ", ") or "your guide step")
 end
 
 -- What this merchant sells that the selected rows need, priced. Returns the material
@@ -365,28 +453,38 @@ function Buying.Wants(stock)
     local books = Buying.GatherBooks()
     Buying.guided = #targets + #books
     for _, t in ipairs(targets) do
-        Buying.selected[#Buying.selected + 1] = { prof = t.live.prof and t.live.prof.name, row = t.row, name = Buying.RowName(t.row) }
+        local prof = t.live.prof and t.live.prof.name
         -- A row past the cap buys nothing: its crafts give no skill until the rank is learned.
         local p = t.live.prof or {}
         local held = t.row and t.live.guide and CP.Guide.PastCap(t.live.guide, t.row.from, p.skill, p.max)
+        local split = t.row and not (held or t.picked) and Buying.Split(t.live, t.row) or nil
+        t.parts = split or (t.row and { { row = t.row, crafts = t.row.crafts or 0 } }) or {}
+        if split then
+            for _, part in ipairs(split) do
+                Buying.selected[#Buying.selected + 1] = { prof = prof, row = part.row, crafts = part.crafts, split = true,
+                                                          name = Buying.RowName(part.row, part.crafts) }
+            end
+        else
+            Buying.selected[#Buying.selected + 1] = { prof = prof, row = t.row, name = Buying.RowName(t.row) }
+        end
         if held then
             Buying.capped[#Buying.capped + 1] = CP.Guide.CapText(held)
-            t.row = nil
+            t.row, t.parts = nil, {}
         end
     end
     if next(stock) == nil then return {}, 0, {}, 0 end
     local mats, order = {}, {}
     local pool = {}   -- stock of each item not yet claimed by an earlier row
     for _, t in ipairs(targets) do
-        local live, row = t.live, t.row
-        if row then
+        for _, part in ipairs(t.parts) do
+            local row = part.row
             for _, m in ipairs(CP.Professions.Reagents(row.spell, row.recipe.reagents)) do
-                local want = m.need * (row.crafts or 0)
+                local want = m.need * part.crafts
                 local avail = pool[m.itemID] or m.have
                 local short = math.max(0, want - avail)
                 pool[m.itemID] = math.max(0, avail - want)
                 Buying.watched[#Buying.watched + 1] = m.itemID
-                Buying.needs[#Buying.needs + 1] = { itemID = m.itemID, need = m.need * (row.crafts or 0), have = m.have,
+                Buying.needs[#Buying.needs + 1] = { itemID = m.itemID, need = want, have = m.have,
                                                     left = short, sold = stock[m.itemID] ~= nil }
                 if short > 0 and stock[m.itemID] then
                     local w = mats[m.itemID]
