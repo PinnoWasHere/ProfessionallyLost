@@ -90,3 +90,46 @@ T.test("the window trace names an Escape mark and its take", function()
     T.advance(0.1)   -- the mark's drop, a frame later
     W.Open()
 end)
+
+-- A click on the close X, with the trace on, says where it landed before the close: the
+-- cursor, the X's hit area, the frames under the cursor and each talk or vendor window shown.
+T.test("the window trace places a click on the close X among the vendor windows", function()
+    scene()
+    -- Daylight UI's vendor window at the owner's spot, 520 wide with its top at 1034. The
+    -- harness lays nothing out, so the stand-in gives its own rect.
+    local npc = CreateFrame("Frame", nil, UIParent)
+    World.set(_G, "DaylightUINpc", npc)
+    npc.GetLeft = function() return 1027.5 end
+    npc.GetBottom = function() return 494 end
+    npc.GetWidth = function() return 520 end
+    npc.GetHeight = function() return 540 end
+    npc.GetFrameStrata = function() return "MEDIUM" end
+    npc.GetFrameLevel = function() return 7 end
+    npc:Show()
+    World.onEnd(function() npc:Hide() end)
+    World.set(_G, "GetCursorPosition", function() return 1030, 810 end)
+    World.set(_G, "GetMouseButtonClicked", function() return "LeftButton" end)
+    World.set(_G, "GetMouseFoci", function() return { W.closeButton } end)
+    W.SetShowTrace(true)
+    local before = #T.prints()
+    W.closeButton:GetScript("OnClick")(W.closeButton)
+    local text = printedSince(before)
+    T.ok(not shown(), "the click closed it")
+    T.ok(text:find("the close X was clicked", 1, true) ~= nil, text)
+    T.ok(text:find("cursor x 1030.0, y 810.0; button LeftButton", 1, true) ~= nil, text)
+    T.ok(text:find("close X hit area ", 1, true) ~= nil, text)
+    T.ok(text:find("under the cursor: the close X", 1, true) ~= nil, text)
+    T.ok(text:find("DaylightUINpc x 1027.5-1547.5, y 494.0-1034.0, MEDIUM 7", 1, true) ~= nil, text)
+    T.ok(text:find("the close X was clicked", 1, true) < text:find("Window.Close;", 1, true), "before the close")
+    W.Open()
+    W.SetShowTrace(false)
+end)
+
+T.test("a click on the close X prints nothing while the trace is off", function()
+    scene()
+    local before = #T.prints()
+    W.closeButton:GetScript("OnClick")(W.closeButton)
+    T.ok(not shown())
+    T.eq(printedSince(before), "")
+    W.Open()
+end)

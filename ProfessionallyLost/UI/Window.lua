@@ -1024,7 +1024,75 @@ CP:On("PLAYER_REGEN_ENABLED", combatChanged)
 
 -- Close: hides the window until the player opens it again, saved (Window.Close).
 -- Daylight UI's own close X (API.Close) in a 16 px box; a plain "x" without it.
-local closeBtn = S.Close(panel, function() Window.Close() end, ICON)
+local closeBtn
+
+-- Where a click on the close X landed, as lines: the cursor and the mouse button, the X's
+-- hit area, the frames under the cursor, and each talk or vendor window that shows, all in
+-- UIParent units with strata and level. With the window trace on, each click on the X prints
+-- them before the close, and /run ProfLost.Window.ClickReport() prints them on demand, so the
+-- cursor held over the X at a vendor shows what lies there.
+Window.CLICK_WINDOWS = { "DaylightUINpc", "DaylightUINpcScene", "MerchantFrame", "GossipFrame" }
+
+local function scaleOf(f)
+    local k = f:GetEffectiveScale()
+    return (type(k) == "number" and k > 0) and k or 1
+end
+
+local function inUI(f, v)
+    return v * scaleOf(f) / scaleOf(UIParent)
+end
+
+local function placeOf(f, insets)
+    local l, b, w, h = f:GetLeft(), f:GetBottom(), f:GetWidth(), f:GetHeight()
+    local where = "no rect"
+    if l and b and w and h then
+        local il, ir, it, ib
+        if insets and f.GetHitRectInsets then il, ir, it, ib = f:GetHitRectInsets() end
+        il, ir, it, ib = il or 0, ir or 0, it or 0, ib or 0
+        where = ("x %.1f-%.1f, y %.1f-%.1f"):format(inUI(f, l + il), inUI(f, l + w - ir), inUI(f, b + ib),
+            inUI(f, b + h - it))
+    end
+    return ("%s, %s %d"):format(where, tostring((f:GetFrameStrata())), f:GetFrameLevel() or 0)
+end
+
+local function nameOf(f)
+    local name = f.GetName and f:GetName()
+    if name then return name end
+    if f == closeBtn then return "the close X" end
+    if f == panel then return "the guide window" end
+    local parent = f.GetParent and f:GetParent()
+    return parent and ("a child of " .. nameOf(parent)) or "a nameless frame"
+end
+
+function Window.ClickReport()
+    local s = scaleOf(UIParent)
+    local x, y = GetCursorPosition()
+    local button = type(GetMouseButtonClicked) == "function" and GetMouseButtonClicked() or nil
+    local out = {
+        ("cursor x %.1f, y %.1f; button %s"):format((x or 0) / s, (y or 0) / s, tostring(button)),
+        "close X hit area " .. placeOf(closeBtn, true) .. "; guide window " .. placeOf(panel),
+    }
+    if type(GetMouseFoci) == "function" then
+        for _, f in ipairs(GetMouseFoci() or {}) do
+            local ok, line = pcall(function() return nameOf(f) .. ", " .. placeOf(f, true) end)
+            out[#out + 1] = "under the cursor: " .. (ok and line or "a frame closed to addons")
+        end
+    end
+    for _, name in ipairs(Window.CLICK_WINDOWS) do
+        local f = rawget(_G, name)
+        if type(f) == "table" and f.IsVisible and f:IsVisible() then out[#out + 1] = name .. " " .. placeOf(f) end
+    end
+    for _, line in ipairs(out) do CP.TraceLine("window", GetTime(), "%s", line) end
+    return out
+end
+
+closeBtn = S.Close(panel, function()
+    if CP.trace.window then
+        Window.ShowTrace("the close X was clicked")
+        Window.ClickReport()
+    end
+    Window.Close()
+end, ICON)
 Window.closeButton = closeBtn
 
 -- Folded or not, per mode: One mode keeps CP.db.windowCollapsed (default open), All
