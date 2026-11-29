@@ -4,7 +4,7 @@
 The guide opens with your profession window again, with a setting to turn it off.
 
 ### Fixed
-- Guide: The guide opens with your profession window again (Options: Open with profession window)
+- Guide: The guide opens with your profession window again, and closes with it unless you opened it yourself (Options: Open with profession window)
 
 ## 1.8.0
 Extras under your current step: cheaper crafts from what you already hold, or a recipe your trainer teaches.
