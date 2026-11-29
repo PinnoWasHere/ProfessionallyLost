@@ -174,6 +174,36 @@ function Window.Wanted()
     return Window.opened or not combatHidden()
 end
 
+-- Window trace -------------------------------------------------------------------
+
+-- Hidden: /run ProfLost.Window.SetShowTrace(true) prints each hide of the guide window, each
+-- close and each Escape mark to chat, with what Window.Wanted reads and the calls that led
+-- there. On for this session only.
+Window.SHOW_STACK = 10
+
+function Window.ShowState()
+    local G = CP.Glowey
+    return ("closed %s, by hand %s, Glowey's %s, combat-hidden %s, shown %s"):format(tostring(Window.Closed()),
+        tostring(Window.byHand), tostring(G ~= nil and G.Handed("guide")), tostring(combatHidden()),
+        tostring(panel:IsShown()))
+end
+
+function Window.ShowTrace(fmt, ...)
+    if not CP.trace.window then return end
+    CP.TraceLine("window", GetTime(), fmt .. "; " .. Window.ShowState(), ...)
+    if type(debugstack) ~= "function" then return end
+    local ok, stack = pcall(debugstack, 2, Window.SHOW_STACK, 0)
+    if not (ok and type(stack) == "string") then return end
+    for line in stack:gmatch("[^\n]+") do print("    " .. (line:gsub("^%s+", ""):gsub("Interface[\\/]AddOns[\\/]", ""))) end
+end
+
+function Window.SetShowTrace(on)
+    CP.SetTracing("window", on)
+    CP:Print("Window trace " .. (on and "on: open a vendor and paste what follows." or "off."))
+end
+
+panel:HookScript("OnHide", function() Window.ShowTrace("the guide window hid") end)
+
 -- Placement ----------------------------------------------------------------------
 
 -- The window hangs from this anchor's top-left, so folding keeps its top edge put. The
@@ -554,6 +584,7 @@ function Window.Open()
 end
 
 function Window.Close()
+    Window.ShowTrace("Window.Close")
     if CP.db then CP.db.windowClosed = true end
     Window.opened = false
     Window.byHand = false
@@ -999,6 +1030,7 @@ function Window.EscapeProxy(name, want, onEscape)
     esc:SetScript("OnHide", function(self)
         if syncing or self:IsShown() or marked then return end
         marked = true
+        Window.ShowTrace("%s hid: an Escape mark", name)
         C_Timer.After(0, drop)
     end)
     sync = function()
@@ -1011,6 +1043,7 @@ function Window.EscapeProxy(name, want, onEscape)
     escapes[#escapes + 1] = function()
         if not marked then return end
         marked = false
+        Window.ShowTrace("Escape takes %s's mark", name)
         onEscape()
     end
     return sync, esc
