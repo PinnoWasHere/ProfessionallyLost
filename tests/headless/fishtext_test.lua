@@ -3,13 +3,13 @@
 -- skill is muted and reads "from Fishing N". Tooltips hold two columns: "Bites land  80% · all
 -- at 25", "Casts for 68  ~100", and below the skill "Bites land  from 126 · all at 225" in red.
 -- Every number comes from Gather.LandChance. Scenes: Fishing 5 in Tirisfal Glades (water base
--- -70) and in Alterac Mountains (base 130), the Cooking guide short of 68 Raw Greater Sagefish.
+-- -70) and in Alterac Mountains (base 130), the Cooking guide short of 68 Raw Sagefish.
 
 local CP = ProfLost
 local F, G, GL, S = CP.Fishing, CP.Gather, CP.GatherList, CP.Style
 local FISH, COOK = 356, 185
 local TIRISFAL, ALTERAC = 1420, 1416
-local SAGEFISH_POOL, GREATER_SAGEFISH = 180684, 21153
+local SAGEFISH_POOL, RAW_SAGEFISH = 180656, 21071
 local DOT = " \194\183 "
 
 T.test("the skills where bites start and finish landing come from Gather.LandChance", function()
@@ -39,11 +39,11 @@ T.test("casts count the fish that get away", function()
 end)
 
 T.test("a pool's text: casts while it lands, the opening skill while it doesn't", function()
-    local row = { itemID = GREATER_SAGEFISH, name = "Raw Greater Sagefish", need = 1, have = 0 }
+    local row = { itemID = RAW_SAGEFISH, name = "Raw Sagefish", need = 1, have = 0 }
     local reach = { from = 126, all = 225 }
     local info, tip = CP.GatherList.FishText({ kind = "pool", chance = 85, land = 100 }, row, reach)
     T.eq(info, "85%" .. DOT .. "~2 casts")
-    T.eq(tip, { { "Raw Greater Sagefish", "85%" }, { "Casts for 1", "~2" } }, "no Bites land line once all land")
+    T.eq(tip, { { "Raw Sagefish", "85%" }, { "Casts for 1", "~2" } }, "no Bites land line once all land")
     info = CP.GatherList.FishText({ kind = "pool", chance = 100, land = 100 }, row, reach)
     T.eq(info, "100%" .. DOT .. "~1 cast", "one cast, singular")
     info, tip = CP.GatherList.FishText({ kind = "pool", chance = 85, land = 0, locked = true }, row, reach)
@@ -55,7 +55,7 @@ T.test("a pool's text: casts while it lands, the opening skill while it doesn't"
 end)
 
 -- The player at Fishing `rank` (+`mod`, cap 75) in `zone`, level 20, the Cooking guide short of
--- 68 Raw Greater Sagefish.
+-- 68 Raw Sagefish.
 local function scene(zone, rank, mod)
     Visual.begin()
     MapWorld.begin({ zone = zone, x = 0.5, y = 0.5, level = 20, side = "Horde" })
@@ -63,13 +63,13 @@ local function scene(zone, rank, mod)
     World.set(CP.db, "fishCook", false)
     World.set(CP.db, "routeSkip", nil)
     World.set(CP.db, "routeMode", nil)
-    World.set(CP.charDB, "gatherNeeds", { [COOK] = { [GREATER_SAGEFISH] = 68 } })
-    World.set(CP.charDB, "gatherSoon", { [COOK] = { [GREATER_SAGEFISH] = 68 } })
+    World.set(CP.charDB, "gatherNeeds", { [COOK] = { [RAW_SAGEFISH] = 68 } })
+    World.set(CP.charDB, "gatherSoon", { [COOK] = { [RAW_SAGEFISH] = 68 } })
     World.set(C_SkillInfo, "GetSkillLineInfoByID", function(id)
         return id == FISH and { skillID = id, rank = rank, modifier = mod or 0, maxRank = 75 } or nil
     end)
     World.patch("C_Item.GetItemCount", function() return 0 end)
-    World.set(CP, "ItemName", function(id) return id == GREATER_SAGEFISH and "Raw Greater Sagefish" or ("item " .. id) end)
+    World.set(CP, "ItemName", function(id) return id == RAW_SAGEFISH and "Raw Sagefish" or ("item " .. id) end)
     World.set(G, "UpdateAllNeeds", function() end)
     World.set(CP.GatherPanel, "Showing", function() return true end)
 end
@@ -109,14 +109,14 @@ local function flat(v)
 end
 
 local function sagefishRow()
-    return drawn(function(l) return l.kind == "item" and l.row.itemID == GREATER_SAGEFISH end)
+    return drawn(function(l) return l.kind == "item" and l.row.itemID == RAW_SAGEFISH end)
 end
 
--- Opens the Raw Greater Sagefish row and returns its drawn pool row and line. The row folds
+-- Opens the Raw Sagefish row and returns its drawn pool row and line. The row folds
 -- again when the test ends, since the list keeps which rows are open.
 local function openPool()
     local item, l = sagefishRow()
-    T.ok(item ~= nil, "the Raw Greater Sagefish row is drawn")
+    T.ok(item ~= nil, "the Raw Sagefish row is drawn")
     if not item then return end
     T.eq(item.info:GetText(), "0 / 68")
     if not l.open then
@@ -147,7 +147,7 @@ T.test("Tirisfal at Fishing 5: the plan line counts catches and the pool counts 
     T.ok(not line.muted, "a pool that lands is not muted")
     T.eq(pool.info:GetText(), "85%" .. DOT .. "~100 casts", "68 at 85%, 80% landing")
     T.eq(flat(rgb({ pool.name:GetTextColor() })), flat(rgb(S.color.text)))
-    T.eq(flat(hover(pool)), flat { { "Greater Sagefish School" }, { "Raw Greater Sagefish", "85%", L },
+    T.eq(flat(hover(pool)), flat { { "Sagefish School" }, { "Raw Sagefish", "85%", L },
         { "Bites land", "80%" .. DOT .. "all at 25", L }, { "Casts for 68", "~100", L } })
 end)
 
@@ -162,7 +162,7 @@ T.test("Alterac at Fishing 5: the pool above the skill is muted and says when it
     T.eq(pool.info:GetText(), "from Fishing 126", "130 - 5 + 1")
     T.eq(flat(rgb({ pool.name:GetTextColor() })), flat(rgb(S.color.muted)))
     T.ok(line.pin == nil, "no waypoint to water that lands nothing")
-    T.eq(flat(hover(pool)), flat { { "Greater Sagefish School" },
+    T.eq(flat(hover(pool)), flat { { "Sagefish School" },
         { "Bites land", "from 126" .. DOT .. "all at 225", rgb(S.color.bad) } })
 end)
 
@@ -195,8 +195,8 @@ T.test("Farm lists no pool above the skill", function()
     World.set(CP.db, "routeMode", "farm")
     GL.Refresh()
     T.advance(0.1)
-    T.ok(drawn(function(l) return l.kind == "item" and l.row.itemID == GREATER_SAGEFISH end) == nil,
-        "no Raw Greater Sagefish row in Farm")
+    T.ok(drawn(function(l) return l.kind == "item" and l.row.itemID == RAW_SAGEFISH end) == nil,
+        "no Raw Sagefish row in Farm")
 end)
 
 T.test("the Guide tab's Fishing card counts catches; its pin's tooltip holds the land share", function()

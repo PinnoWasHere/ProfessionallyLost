@@ -7,7 +7,7 @@ local CP = ProfLost
 local G, GL, RM = CP.Gather, CP.GatherList, CP.RouteMap
 local HBD = LibStub("HereBeDragons-2.0")
 local SKIN, FISH = 393, 356
-local DUROTAR, MULGORE, BARRENS, UNGORO, SILITHUS = 1411, 1412, 1413, 1449, 1451
+local DUROTAR, MULGORE, BARRENS, DESOLACE, UNGORO, SILITHUS = 1411, 1412, 1413, 1443, 1449, 1451
 local LIGHT, MEDIUM, HEAVY, THICK = 2318, 2319, 4234, 4304
 
 -- Scene: the player in Durotar at `spec.level` (38) with Skinning `spec.skin` (233) and
@@ -35,7 +35,7 @@ local function scene(spec, act)
     local ok, err = pcall(function()
         if spec.ticked then
             CP.db.skinSkip = {}
-            for _, zone in ipairs({ DUROTAR, BARRENS }) do
+            for _, zone in ipairs({ DUROTAR, BARRENS, DESOLACE }) do
                 for _, m in ipairs(G.SkinMaterials(zone, G.Skills())) do
                     if not spec.ticked[m.item] then CP.db.skinSkip[m.item] = true end
                 end
@@ -83,7 +83,8 @@ end)
 
 T.test("farming: every source of a ticked leather is too high", function()
     scene({ mode = "farm", level = 20, ticked = { [THICK] = true } }, function()
-        has(GL.SkinReason(BARRENS), ("all above level %d (lowest "):format(20 + G.FARM_SAFE_LEVELS))
+        -- Desolace's Thick Leather beasts are level 36 and up.
+        has(GL.SkinReason(DESOLACE), ("all above level %d (lowest "):format(20 + G.FARM_SAFE_LEVELS))
     end)
 end)
 

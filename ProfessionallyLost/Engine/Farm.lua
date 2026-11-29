@@ -326,7 +326,8 @@ local function fishReach(item, out)
             for _, l in ipairs(D.loot[n[3]] or {}) do
                 if l[1] == item and l[2] >= Farm.REACH_MIN_CHANCE then
                     for zone, z in pairs(D.zones) do
-                        if z.fish and reachZone(zone, z) and G.Holds(zone, "nodes", entry) then
+                        if z.fish and reachZone(zone, z) and G.Holds(zone, "nodes", entry)
+                            and G.Fits("nodes", entry, zone) then
                             out[#out + 1] = { skill = math.max(1, landsAt(z.fish.base)), level = z.lvl and z.lvl[1] or 1 }
                         end
                     end

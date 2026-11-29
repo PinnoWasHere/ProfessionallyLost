@@ -197,10 +197,11 @@ local SNAPSHOT = {
         .. " / source|Silver Vein|skill 75 · 9 nodes",
 }
 -- Taken again 2026-11-24, when nodes above the player's skill left the map. The other faction's
--- territory (Teldrassil, Darkshore) holds none.
+-- territory (Teldrassil, Darkshore) holds none. Mulgore and the Barrens taken again 2026-11-29,
+-- when neighbours' creatures far above a zone's levels left it (Gather.Fits).
 local FLOORS = {
     offMaps = { [1411] = 7, [1414] = 3 },
-    onMaps = { [1411] = 7, [1412] = 15, [1413] = 17, [1414] = 40, [1440] = 25,
+    onMaps = { [1411] = 7, [1412] = 12, [1413] = 15, [1414] = 40, [1440] = 25,
                [1441] = 22, [1442] = 16, [1443] = 14, [1444] = 3, [1445] = 22, [1448] = 19, [1452] = 10,
                [1454] = 3, [1456] = 3, [2652] = 3 },
 }

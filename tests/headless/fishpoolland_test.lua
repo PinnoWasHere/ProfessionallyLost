@@ -1,9 +1,9 @@
--- A fishing pool is a source only in water where bites land: at Fishing 5, Greater Sagefish
+-- A fishing pool is a source only in water where bites land: at Fishing 5, the Sagefish
 -- School shows in Tirisfal Glades (lands 80%) and not in Alterac Mountains (lands 0%).
 
 local CP = ProfLost
 local G = CP.Gather
-local TIRISFAL, ALTERAC, SAGEFISH_POOL = 1420, 1416, 180684
+local TIRISFAL, ALTERAC, SAGEFISH_POOL = 1420, 1416, 180656
 
 local function poolSources(zone, fishing)
     local out = {}
@@ -15,7 +15,7 @@ local function poolSources(zone, fishing)
     return out
 end
 
-T.test("Tirisfal Glades lists the Greater Sagefish pool at Fishing 5 with its land chance", function()
+T.test("Tirisfal Glades lists the Sagefish pool at Fishing 5 with its land chance", function()
     local found = poolSources(TIRISFAL, 5)
     T.ok(#found > 0, "the pool is a source")
     for _, s in ipairs(found) do T.eq(s.land, 80, "base -70 at skill 5") end

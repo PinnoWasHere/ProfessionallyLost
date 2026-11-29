@@ -437,6 +437,101 @@ end
 -- never checked against a neighbour's rectangle (Mount Hyjal's overlap Darkshore's).
 Gather.OWN_NODES = { [2482] = true }
 
+-- Zone fit. The data lists a neighbour's creatures and pools under a zone's rectangle, and
+-- the game's map lookup keeps some of them: Western Plaguelands' bears on Tirisfal's east
+-- edge, Lordamere Lake's Greater Sagefish on Tirisfal's map. Gather.Fits drops these.
+
+-- A creature whose lowest level tops the zone's range by more than this is a neighbour's.
+Gather.ZONE_FIT_LEVELS = 10
+
+-- A pool is a neighbour's when the water its other spawns sit in asks more than this much
+-- skill above the zone's own water. That water is the spawn-weighted median fishing base of
+-- the other zones the data places the pool in.
+Gather.ZONE_FIT_SKILL = 150
+
+-- Creatures that live in a zone far above its range, kept despite ZONE_FIT_LEVELS:
+-- Grim Batol's red dragonflight, the Emerald Dream portals' guards, the Isle of Dread,
+-- Alcaz Island's Strashaz naga and the Caverns of Time's guardian.
+Gather.ZONE_FIT_RESIDENTS = {
+    [1437] = { [1045] = true, [1046] = true, [1047] = true, [1048] = true, [1049] = true,
+               [1050] = true, [12899] = true },
+    [1440] = { [12474] = true, [12475] = true, [12476] = true },
+    [1425] = { [12477] = true, [12478] = true, [12479] = true, [12496] = true },
+    [1444] = { [5317] = true, [5319] = true, [5320] = true, [12800] = true, [12801] = true,
+               [12802] = true, [12803] = true },
+    [1445] = { [4366] = true, [4368] = true, [4370] = true, [4371] = true, [4374] = true },
+    [1446] = { [8197] = true },
+}
+
+-- A zone's level range, { low, high }: GatherGuide's override, else the data's. Nil when
+-- neither knows it.
+function Gather.ZoneLevels(zone)
+    local GG = CP.GatherGuide
+    local z = CP.GatherData.zones[zone]
+    return GG and GG.ZONE_LEVELS and GG.ZONE_LEVELS[zone] or z and z.lvl
+end
+
+-- Each pool's zones: entry -> { { zone, base, n } }, for the zones with fishing water.
+local poolZones, poolData = {}, nil
+
+local function waterOf(entry)
+    local D = CP.GatherData
+    if poolData ~= D then poolZones, poolData = {}, D end
+    local list = poolZones[entry]
+    if list then return list end
+    list = {}
+    for zone, z in pairs(D.zones) do
+        if z.fish and Gather.Holds(zone, "nodes", entry) then
+            local n = 0
+            for _, c in ipairs(Gather.Decode(z.nodes[entry])) do n = n + c[3] end
+            list[#list + 1] = { zone = zone, base = z.fish.base, n = n }
+        end
+    end
+    table.sort(list, function(a, b)
+        if a.base ~= b.base then return a.base < b.base end
+        return a.zone < b.zone
+    end)
+    poolZones[entry] = list
+    return list
+end
+
+-- The fishing base of the water pool `entry` sits in outside `zone`: the spawn-weighted
+-- median of its other zones' bases. Nil when no other zone holds it.
+function Gather.PoolWater(entry, zone)
+    local list, total = waterOf(entry), 0
+    for _, w in ipairs(list) do
+        if w.zone ~= zone then total = total + w.n end
+    end
+    if total == 0 then return nil end
+    local sum = 0
+    for _, w in ipairs(list) do
+        if w.zone ~= zone then
+            sum = sum + w.n
+            if sum >= total / 2 then return w.base end
+        end
+    end
+end
+
+-- False when creature ("mobs") or node ("nodes") `entry` obviously belongs to a zone next to
+-- `zone`: a creature far above the zone's levels, or a pool from much deeper water. Herbs, ore,
+-- instances and zones with no levels or water always fit.
+function Gather.Fits(kind, entry, zone)
+    local D = CP.GatherData
+    local z = D.zones[zone]
+    if not z or z.inst then return true end
+    if kind == "mobs" then
+        local keep = Gather.ZONE_FIT_RESIDENTS[zone]
+        if keep and keep[entry] then return true end
+        local lvl = Gather.ZoneLevels(zone)
+        local _, lo = Gather.MobInfo(entry)
+        return not (lvl and lo) or lo <= lvl[2] + Gather.ZONE_FIT_LEVELS
+    end
+    local n = D.nodes[entry]
+    if not (n and n[4] == Gather.FISHING and z.fish) then return true end
+    local water = Gather.PoolWater(entry, zone)
+    return not water or water <= z.fish.base + Gather.ZONE_FIT_SKILL
+end
+
 -- `tick` (optional, else the running job's) runs after each map lookup the first build makes.
 function Gather.Clusters(zone, kind, entry, tick)
     local byKind = inZone[zone]
@@ -446,22 +541,25 @@ function Gather.Clusters(zone, kind, entry, tick)
     tick = tick or Gather.RunningTick()
     local began = resets
     kept = {}
-    for i, c in ipairs(dataInside(kind .. entry .. ":" .. zone, zone, kind, entry, tick)) do kept[i] = c end
-    local name = kind == "nodes" and CP.GatherData.nodes[entry] and CP.GatherData.nodes[entry][1]
-    if name and CP.GatherMate and firstEntry(name) == entry then
-        for _, c in ipairs(CP.GatherMate.Nodes(zone)[name] or {}) do kept[#kept + 1] = c end
-    end
-    -- Beasts the player skinned or saw here (Engine/Finds.lua), and peers' agreed spots.
-    local function keepInside(list)
-        for _, c in ipairs(list or {}) do
-            if Gather.Inside(zone, c[1], c[2]) then kept[#kept + 1] = c end
+    -- A neighbour's creature or pool (Gather.Fits) has no spawn, find or peer's spot here.
+    if Gather.Fits(kind, entry, zone) then
+        for i, c in ipairs(dataInside(kind .. entry .. ":" .. zone, zone, kind, entry, tick)) do kept[i] = c end
+        local name = kind == "nodes" and CP.GatherData.nodes[entry] and CP.GatherData.nodes[entry][1]
+        if name and CP.GatherMate and firstEntry(name) == entry then
+            for _, c in ipairs(CP.GatherMate.Nodes(zone)[name] or {}) do kept[#kept + 1] = c end
         end
+        -- Beasts the player skinned or saw here (Engine/Finds.lua), and peers' agreed spots.
+        local function keepInside(list)
+            for _, c in ipairs(list or {}) do
+                if Gather.Inside(zone, c[1], c[2]) then kept[#kept + 1] = c end
+            end
+        end
+        if kind == "mobs" and CP.Finds then
+            keepInside(CP.Finds.Mobs(zone)[entry])
+            keepInside(CP.Finds.Seen(zone)[entry])
+        end
+        if kind == "mobs" and CP.Peers then keepInside(CP.Peers.Mobs(zone)[entry]) end
     end
-    if kind == "mobs" and CP.Finds then
-        keepInside(CP.Finds.Mobs(zone)[entry])
-        keepInside(CP.Finds.Seen(zone)[entry])
-    end
-    if kind == "mobs" and CP.Peers then keepInside(CP.Peers.Mobs(zone)[entry]) end
     if resets ~= began then return kept end
     byKind = inZone[zone]
     if not byKind then byKind = {}; inZone[zone] = byKind end
@@ -702,7 +800,8 @@ end
 -- `prof` is the skill line of the item's best source, so a fish caught here files
 -- under Fishing even when a mob also drops it.
 -- opts.greyLevel hides creatures at or below it; opts.here(kind, entry, zone) confirms
--- a creature ("mobs") or node ("nodes") is really in the zone (all pass without it).
+-- a creature ("mobs") or node ("nodes") is really in the zone (all pass without it). A
+-- neighbour's creature or pool (Gather.Fits) never passes.
 -- Mob, node and pool sources carry `entry` for Gather.Clusters.
 -- opts.cache keeps the list for the same zone, skill ranks and greyLevel until the spawn
 -- data changes (Gather.ResetClusters); only callers whose opts.here is Gather.Farmable
@@ -748,7 +847,7 @@ function Gather.BuildZone(zone, skills, opts)
     end
 
     local function here(kind, entry)
-        return not opts.here or opts.here(kind, entry, zone)
+        return Gather.Fits(kind, entry, zone) and (not opts.here or opts.here(kind, entry, zone))
     end
     local grey = opts.greyLevel or 0
 

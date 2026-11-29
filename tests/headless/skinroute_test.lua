@@ -8,7 +8,7 @@ local CP = ProfLost
 local G, GL, RM = CP.Gather, CP.GatherList, CP.RouteMap
 local HBD = LibStub("HereBeDragons-2.0")
 local SKIN = 393
-local DUROTAR, BARRENS = 1411, 1413
+local DUROTAR, BARRENS, DESOLACE = 1411, 1413, 1443
 local LIGHT, MEDIUM, HEAVY, THICK, RUINED = 2318, 2319, 4234, 4304, 2934
 
 -- Scene: the player in `spec.zone` (Durotar) at `spec.level`, with Skinning at
@@ -34,7 +34,7 @@ local function scene(spec, act)
     local ok, err = pcall(function()
         if spec.ticked then
             CP.db.skinSkip = {}
-            for _, zone in ipairs({ DUROTAR, BARRENS }) do
+            for _, zone in ipairs({ DUROTAR, BARRENS, DESOLACE }) do
                 for _, m in ipairs(G.SkinMaterials(zone, G.Skills())) do
                     if not spec.ticked[m.item] then CP.db.skinSkip[m.item] = true end
                 end
@@ -84,14 +84,14 @@ end)
 
 T.test("the menu's skinning materials are this zone's, each with the skill it needs", function()
     scene({}, function()
-        local mats = G.SkinMaterials(BARRENS, { [SKIN] = 300 })
+        local mats = G.SkinMaterials(DESOLACE, { [SKIN] = 300 })
         local has = {}
         for _, m in ipairs(mats) do has[m.item] = m.skill end
         T.ok(has[LIGHT] and has[MEDIUM] and has[HEAVY] and has[THICK], table.concat(keys(has), ","))
         T.ok(mats[1].skill <= mats[#mats].skill, "lowest skill first")
-        T.eq(#G.SkinMaterials(BARRENS, {}), 0, "nothing without Skinning")
+        T.eq(#G.SkinMaterials(DESOLACE, {}), 0, "nothing without Skinning")
         local low = {}
-        for _, m in ipairs(G.SkinMaterials(BARRENS, { [SKIN] = 1 })) do
+        for _, m in ipairs(G.SkinMaterials(DESOLACE, { [SKIN] = 1 })) do
             low[m.item] = true
             T.ok(m.skill <= 1, ("item %d needs %d"):format(m.item, m.skill))
         end
@@ -130,9 +130,9 @@ end)
 
 T.test("Light and Thick ticked, Heavy not: Heavy-only creatures add nothing", function()
     scene({ mode = "farm", level = 45, ticked = { [LIGHT] = true, [THICK] = true } }, function()
-        local rows = skinRows(BARRENS)
+        local rows = skinRows(DESOLACE)
         T.eq(keys(rows), { LIGHT, THICK })
-        T.ok(rows[THICK]["Murk Thresher"], "50% Thick")
+        T.ok(rows[THICK]["Rock Borer"], "80% Thick")
         T.eq(rows[THICK]["Rabid Bonepaw"], nil, "17% Thick, 78% Heavy: left out")
         T.eq(rows[THICK]["Hulking Gritjaw Basilisk"], nil, "21% Thick")
         drawHere()
@@ -157,11 +157,11 @@ end)
 
 T.test("farming leaves out only creatures too high for the player", function()
     scene({ mode = "farm", level = 30, ticked = { [HEAVY] = true, [THICK] = true, [LIGHT] = true } }, function()
-        local rows = skinRows(BARRENS)
+        local rows = skinRows(DESOLACE)
         local limit = 30 + G.FARM_SAFE_LEVELS
         for item, list in pairs(rows) do
             for name in pairs(list) do
-                for entry in pairs(CP.GatherData.zones[BARRENS].mobs) do
+                for entry in pairs(CP.GatherData.zones[DESOLACE].mobs) do
                     local m = CP.GatherData.mobs[entry]
                     if m[1] == name then
                         T.ok(m[2] <= limit, ("%s (%d) for %d"):format(name, m[2], item))

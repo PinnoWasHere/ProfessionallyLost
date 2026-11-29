@@ -156,6 +156,8 @@ T.test("grey creatures are left out", function()
 end)
 
 T.test("creatures and nodes the game places outside the zone are left out", function()
+    -- The map check alone: the zone-fit rule (Gather.Fits) would drop the raptors first.
+    World.set(G, "ZONE_FIT_LEVELS", math.huge)
     local here = function(kind, entry) return not (kind == "mobs" and CP.GatherData.mobs[entry][1]:find("Bloodfen")) end
     local all = G.ForZone(BARRENS, { [G.COOKING] = 1 })
     local kept = G.ForZone(BARRENS, { [G.COOKING] = 1 }, { here = here })

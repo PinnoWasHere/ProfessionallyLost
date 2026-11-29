@@ -11,7 +11,7 @@ local ZONE, MOB = 1411, 999001
 local function dropper(item)
     local D = CP.GatherData
     World.set(D.zones[ZONE].mobs, MOB, true)
-    World.set(D.mobs, MOB, { "Test Elemental", 40, 42, { [185] = "ctest" } })
+    World.set(D.mobs, MOB, { "Test Elemental", 10, 12, { [185] = "ctest" } })
     World.set(D.loot, "ctest", { { item, 50, 1 } })
 end
 

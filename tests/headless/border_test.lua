@@ -10,8 +10,11 @@ local HEAVY_LEATHER, THICK_LEATHER = 4234, 4304
 local YOUNG_MURK_THRESHER = 4388   -- Dustwallow's coast, listed under the Barrens' rectangle too
 local DEEP_DUSTWALLOW = { x = 0.72, y = 0.83 }   -- on the Barrens map
 
+-- These tests check the map lookup alone, on Dustwallow creatures the zone-fit rule
+-- (Gather.Fits) would drop first, so the rule is off.
 local function scene()
     MapWorld.begin({ zone = BARRENS, x = RATCHET.x, y = RATCHET.y, level = 40, side = "Horde" })
+    World.set(G, "ZONE_FIT_LEVELS", math.huge)
 end
 
 local function rowsFor(skills, wanted)

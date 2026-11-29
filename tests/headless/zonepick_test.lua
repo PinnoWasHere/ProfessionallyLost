@@ -9,7 +9,7 @@ local G, GL, RM = CP.Gather, CP.GatherList, CP.RouteMap
 local Pins = LibStub("HereBeDragons-Pins-2.0")
 local HERB, MINE = 182, 186
 local ALCHEMY, BS = 171, 164
-local DUROTAR, MULGORE, BARRENS, WINTERSPRING = 1411, 1412, 1413, 1452
+local DUROTAR, MULGORE, BARRENS, DUSTWALLOW, WINTERSPRING = 1411, 1412, 1413, 1445, 1452
 local PEACEBLOOM, COPPER, TIN = 2447, 2770, 2771
 
 -- Level 20 Horde with Herbalism and Mining at 50, the guides needing Peacebloom and Copper.
@@ -837,7 +837,7 @@ end)
 
 T.test("a skill-up line shows the skill it gives points at, in the profession window's colour", function()
     scene({ skills = { [SKIN] = 272 }, needs = {} })
-    local lines = CP.GatherList.SkillUpLines(BARRENS, SKIN, 272)
+    local lines = CP.GatherList.SkillUpLines(DUSTWALLOW, SKIN, 272)
     T.ok(#lines > 0 and #lines <= GL.SKILLUP_LINES, "a few lines: " .. #lines)
     for _, l in ipairs(lines) do
         local skill, n = l.info:match("^skill (%d+) · lvl [%d-]+ · (%d+) spawns?$")
@@ -886,7 +886,7 @@ end
 for _, mode in ipairs({ "farm", false }) do
     T.test(("a pick survives death, release, a corpse run, a spirit healer and Dire Maul (%s)"):format(
         mode or "Follow the guide"), function()
-        scene({ zone = DESOLACE, skills = { [SKIN] = 272 }, needs = { [LW] = { [HEAVY] = 232 } } })
+        scene({ zone = DESOLACE, skills = { [SKIN] = 272 }, needs = { [LW] = { [MEDIUM] = 232 } } })
         World.set(CP.db, "routeMode", mode or nil)
         World.set(CP.GatherPanel, "Showing", function() return true end)
         local dead = false
