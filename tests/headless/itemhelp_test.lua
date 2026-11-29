@@ -329,6 +329,7 @@ T.test("opening the Skinning window puts Skinning in the data text, with its ran
     -- The window opening marks the trade skill open; the test's end puts it back.
     World.set(CP.Professions, "tradeSkillOpen", CP.Professions.tradeSkillOpen)
     T.fire("TRADE_SKILL_SHOW")
+    T.advance(0.1)
     T.eq(CP.charDB.lastProf, G.SKINNING)
     T.eq(CP.Launcher.Text(), "Skinning 210")
     T.eq(CP.Launcher.object.text, "Skinning 210", "the slot updates at once")

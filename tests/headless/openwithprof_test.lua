@@ -8,12 +8,16 @@ local W, P, GP = CP.Window, CP.Panel, CP.GatherPanel
 local LW, TAILOR = 165, 197
 local DUROTAR = 1411
 
+local function settle() T.advance(0.5) end
+
 local function scene(host, opts)
     opts = opts or {}
     Visual.begin()
     DaylightWorld.begin({ plugin = true, craftWindow = host == "daylight" })
     MapWorld.begin({ zone = DUROTAR, level = 20, side = "Horde", shareSolves = true })
     CraftWorld.begin({ professions = { [LW] = 100, [TAILOR] = 60 } })
+    -- An earlier test can leave the open-with latch set; a close event resets it.
+    T.fire("TRADE_SKILL_CLOSE")
     World.set(CP.db, "openWithProfession", CP.DEFAULTS.openWithProfession)
     World.set(CP.db, "windowClosed", nil)
     World.set(CP.db, "hideInCombat", true)
@@ -22,6 +26,8 @@ local function scene(host, opts)
     World.set(CP.db, "gatherOpen", true)
     World.set(CP.db, "gatherPanelClosed", nil)
     World.set(CP.db, "windowPoint", { "TOPLEFT", "BOTTOMLEFT", 100, 900 })
+    World.set(CP.db, "gatherPoint", nil)
+    World.set(CP.db, "gatherSize", nil)
     World.set(CP.charDB, "guideMode", "one")
     World.set(W.managed, "mover", false)
     World.set(GP.managed, "mover", false)
@@ -29,6 +35,10 @@ local function scene(host, opts)
         CraftWorld.Close()
         W.CancelPick()
         W.opened = false
+        W.byHand = false
+        W.autoOpened, W.autoShut = false, false
+        CP.db.windowClosed = nil
+        CP.db.gatherPanelClosed = nil
         CP.db.gatherAttached = true
         GP.ModeChanged()
         GP.anchor:ClearAllPoints()
@@ -42,7 +52,7 @@ local function scene(host, opts)
     T.advance(0.5)
 end
 
-local function settle() T.advance(0.5) end
+
 
 local function open(line)
     CraftWorld.Open(line or LW)
