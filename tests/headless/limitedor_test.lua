@@ -59,7 +59,8 @@ T.test("Green Whelp Bracers keeps the main row; Guardian Gloves and Dusky Bracer
         T.ok(s:find("160-165 Dusky Bracers / 165 Train Cured Heavy Hide / 165-175 Green Whelp Bracers / or  Guardian Gloves / or  Dusky Bracers", 1, true), s)
         local main
         for _, row in ipairs(rows) do if row.spell == WHELP then main = row end end
-        T.eq(P.AlternativesText(live, main), P.LIMITED_ORS, "the card points at the rows, naming nothing twice")
+        T.eq(P.AlternativesText(live, main), P.LIMITED_ORS .. " " .. P.RestockText(CP.Guides[LW].recipes[WHELP]),
+            "the card points at the rows, naming nothing twice")
         local keys = {}
         for _, row in ipairs(rows) do
             T.ok(not keys[row.key], "unique row key " .. tostring(row.key))
