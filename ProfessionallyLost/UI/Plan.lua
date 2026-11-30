@@ -2172,13 +2172,20 @@ function Plan.AddFishSides(live)
     end
 end
 
+-- An unlearned limited-stock pattern: the vendor can be sold out of it.
+local function sellsOut(live, id, r)
+    return r.limited and r.pattern and not live.learned[id] or false
+end
+
 -- What the plan would use over `step`'s range without its recipe: up to
 -- ALTERNATIVES recipes, { recipe, spell, learned }, in plan order. With `reachable`, only
 -- known and trainer recipes count, as an "or" row needs: another pattern could be missing too.
-function Plan.Alternatives(live, step, reachable)
+-- With `steady`, no unlearned limited pattern counts, as if every one were sold out.
+function Plan.Alternatives(live, step, reachable, steady)
     local allow = allowFor(live.guide, live.learned, live.dead)
     local without = function(id, r)
         if reachable and not (live.learned[id] or CP.Guide.SourceWord(r) == "trainer") then return false end
+        if steady and sellsOut(live, id, r) then return false end
         return id ~= step.spell and allow(id, r)
     end
 
@@ -2192,6 +2199,7 @@ function Plan.Alternatives(live, step, reachable)
         opts.locked = function(id, r)
             return id == step.spell or not CP.Sourcing.CanLearn(live.guide, id, r, live.learned, side)
                 or (reachable and not (live.learned[id] or CP.Guide.SourceWord(r) == "trainer"))
+                or (steady and sellsOut(live, id, r))
                 or (locked ~= nil and locked(id, r))
         end
         local steps = CP.Solver.Plan(live.guide, step.from, live.learned, priceFor(), without, nil, Plan.Held(live.guide), opts)
@@ -2215,6 +2223,8 @@ function Plan.Alternatives(live, step, reachable)
             break
         end
     end
+    -- With every limited pattern gone, gap filling finds what still covers points (a dropped pattern).
+    if steady then return solve(true) end
     local out = any and solve(false) or {}
     if #out == 0 and CP.db.collect == true then out = solve(true) end
     return out
@@ -2222,11 +2232,74 @@ end
 
 -- What an unlearned limited pattern's step card says, else nil. It names the patterns the
 -- plan would use instead, "A (pattern)"; with "or" rows under the step, known and trainer
--- recipes stand there.
+-- recipes stand there. When every name is a limited pattern too, the recipes the plan would
+-- use with every limited pattern sold out follow, so the list never only points at other
+-- patterns that can sell out. A pattern that can be traded adds the auction house, with the
+-- price the player sees. The card ends with when the vendor restocks.
 Plan.LIMITED_ORS = 'Limited stock. If it\'s sold out, craft an "or" row below.'
-Plan.LIMITED_NONE = "Limited stock: may be sold out, and nothing else covers this range."
+Plan.LIMITED_NONE = "Limited stock. Nothing else covers this range."
+Plan.LIMITED_AH = "the auction house"
+Plan.RESTOCK = "Restocks over time."
+Plan.RESTOCK_EVERY = "Restocks every ~%s."
 
-function Plan.AlternativesText(live, step)
+-- 900 -> "15 min", 7200 -> "2 h", 9000 -> "2.5 h", 604800 -> "7 days": hours to the nearest half.
+local function span(secs)
+    if secs < 3600 then return ("%d min"):format(math.max(1, math.floor(secs / 60 + 0.5))), "min" end
+    if secs >= 2 * 86400 then return ("%d days"):format(math.floor(secs / 86400 + 0.5)), "days" end
+    local h = math.floor(secs / 1800 + 0.5) / 2
+    return (h == math.floor(h) and "%d h" or "%.1f h"):format(h), "h"
+end
+
+-- "Restocks every ~2 h.", "~2-2.5 h" across sellers that differ; without a known interval, over time.
+function Plan.RestockText(r)
+    if not r.restock then return Plan.RESTOCK end
+    local lo, unit = span(r.restock)
+    if not r.restockMax then return Plan.RESTOCK_EVERY:format(lo) end
+    local hi, hiUnit = span(r.restockMax)
+    if hi == lo then return Plan.RESTOCK_EVERY:format(lo) end
+    if hiUnit == unit then lo = lo:gsub(" %a+$", "") end
+    return Plan.RESTOCK_EVERY:format(lo .. "-" .. hi)
+end
+
+-- The cheapest recipe per point at `step`'s start that no vendor can sell out of and the plan never
+-- leads with (a dropped or quest pattern), for a card whose other names all sell out. It gives
+-- points from the step's start, its side can learn it, and it needs no standing. Else nil.
+local function lastResort(live, step)
+    local guide, from, side = live.guide, step.from, CP.Sourcing.Side()
+    local price = priceFor()
+    local best, bestCost
+    for id, r in pairs(guide.recipes) do
+        if id ~= step.spell and not sellsOut(live, id, r) and not r.faction and not r.cooldown
+            and not (live.dead and live.dead[id]) and r.learn <= from and CP.Guide.Chance(r, from) > 0
+            and CP.Sourcing.CanLearn(guide, id, r, live.learned, side) then
+            local cost = CP.Solver.CraftCost(guide, r, price) / (CP.Guide.Chance(r, from) * (r.ups or 1))
+            if cost < math.huge and (not bestCost or cost < bestCost or cost == bestCost and id < best) then
+                best, bestCost = id, cost
+            end
+        end
+    end
+    return best and { spell = best, recipe = guide.recipes[best], learned = live.learned[best] == true } or nil
+end
+
+-- "the auction house (1g 20s)" for a pattern that can be traded, the price as the player sees it
+-- (Pricing.AuctionShown); nil for one that binds on pickup.
+function Plan.AuctionText(r)
+    if r.bound or not r.pattern then return nil end
+    local price = CP.Pricing.AuctionShown(r.pattern)
+    return price and ("%s (%s)"):format(Plan.LIMITED_AH, CP.Pricing.Format(price)) or Plan.LIMITED_AH
+end
+
+-- True when `alt` can't sell out and gives points where `step` starts: a sold-out chain ends there.
+local function endsChain(live, step, alt)
+    return not sellsOut(live, alt.spell, alt.recipe) and alt.recipe.learn <= step.from
+        and CP.Guide.Chance(alt.recipe, step.from) > 0
+end
+
+-- What an unlearned limited pattern's card offers if it's sold out, else nil:
+-- { any = "or" rows stand under the step, names = { alt... }, last = the alt that ends the chain
+-- (Plan.Alternatives with `steady`, else lastResort) when every name sells out too, auction =
+-- Plan.AuctionText }. With an end, at most ALTERNATIVES names stand, the end last.
+function Plan.SoldOut(live, step)
     local r = step.recipe or live.guide.recipes[step.spell]
     if not (r and r.limited and r.pattern) or live.learned[step.spell] then return nil end
     local shown, any = {}, false
@@ -2238,16 +2311,46 @@ function Plan.AlternativesText(live, step)
     -- The plan keeps each answer, as Plan.Current's and Plan.Shut's keys cover what the
     -- solve reads.
     live.alts = live.alts or {}
-    local k = step.spell .. ":" .. step.from .. ":" .. step.to
-    local alts = live.alts[k] or Plan.Alternatives(live, step)
-    live.alts[k] = alts
-    local names = {}
-    for _, alt in ipairs(alts) do
+    local key = step.spell .. ":" .. step.from .. ":" .. step.to
+    local function cached(k, fn)
+        if live.alts[k] == nil then live.alts[k] = fn() or false end
+        return live.alts[k] or nil
+    end
+    local names, ended = {}, any
+    for _, alt in ipairs(cached(key, function() return Plan.Alternatives(live, step) end)) do
         if not (shown[alt.spell] or any and (alt.learned or CP.Guide.SourceWord(alt.recipe) == "trainer")) then
-            names[#names + 1] = alt.recipe.name .. (alt.learned and "" or (" (%s)"):format(CP.Guide.SourceWord(alt.recipe)))
+            shown[alt.spell] = true
+            names[#names + 1] = alt
+            ended = ended or endsChain(live, step, alt)
         end
     end
-    if #names == 0 then return any and Plan.LIMITED_ORS or Plan.LIMITED_NONE end
-    local lead = any and 'Limited stock. If it\'s sold out, craft an "or" row below, or ' or "Limited stock. If sold out: "
-    return lead .. table.concat(names, ", ")
+    local last
+    if not ended then
+        for _, alt in ipairs(cached(key .. ":steady", function() return Plan.Alternatives(live, step, nil, true) end)) do
+            if not last and not shown[alt.spell] and endsChain(live, step, alt) then last = alt end
+        end
+        last = last or cached(key .. ":last", function() return lastResort(live, step) end)
+        if last and shown[last.spell] then last = nil end
+        if last then
+            while #names >= ALTERNATIVES do names[#names] = nil end
+            names[#names + 1] = last
+        end
+    end
+    return { any = any, names = names, last = last, auction = Plan.AuctionText(r), recipe = r }
+end
+
+function Plan.AlternativesText(live, step)
+    local out = Plan.SoldOut(live, step)
+    if not out then return nil end
+    local list = {}
+    for _, alt in ipairs(out.names) do
+        list[#list + 1] = alt.recipe.name .. (alt.learned and "" or (" (%s)"):format(CP.Guide.SourceWord(alt.recipe)))
+    end
+    local restock = Plan.RestockText(out.recipe)
+    if #list == 0 and not out.auction then
+        return (out.any and Plan.LIMITED_ORS or Plan.LIMITED_NONE) .. " " .. restock
+    end
+    if out.auction then list[#list + 1] = #list > 0 and ("or " .. out.auction) or out.auction end
+    local lead = out.any and 'Limited stock. If it\'s sold out, craft an "or" row below, or ' or "Limited stock. If sold out: "
+    return lead .. table.concat(list, ", ") .. ". " .. restock
 end
