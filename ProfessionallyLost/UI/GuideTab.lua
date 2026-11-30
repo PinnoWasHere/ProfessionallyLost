@@ -19,7 +19,8 @@ local LIST_GAP = 8   -- between the step list and the details box
 
 local ui = {}
 -- Read by other tabs and tests: `ui.rows` holds the last step rows drawn, `ui.drawn` those rows with
--- the extras under the current step (the list's own rows).
+-- the extras under the current step, `ui.shown` the list's own rows (`ui.drawn` and the
+-- "No More Trainer Recipes" marker, which stands before `ui.markerRow`).
 CP.GuideTab = { ui = ui }
 
 -- px between a step card material's tag and the have / need count right of it.
@@ -1760,6 +1761,7 @@ end
 -- A step row's three texts: its range column, its name and its info column. An "or"
 -- row's range is empty; its arrow and "or" stand in the range column.
 local function rowTexts(row)
+    if row.marker then return "", CP.GuideTab.NO_TRAINER.text, "" end
     if isGatherRow(row) then return gatherTexts(row) end
     if row.supplement then return "", row.supplement.name, CP.GuideTab.ExtraInfo(row.supplement) end
     local words = row.cause and CP.GuideTab.CauseWords(row.cause) or ""
@@ -1935,6 +1937,64 @@ CP.GuideTab.CauseText = causeText
 CP.GuideTab.COLUMNS = { left = 8, gap = 4, arrowX = 12, arrow = 14, orGap = 2, edge = 4, list = 12 }
 ui.rangeW, ui.infoW = 56, 40
 
+-- The marker row: a line in the step list, never a step. It stands before the first main or stop
+-- row after which no row needs a trainer. `sources` are the recipe sources a trainer teaches.
+CP.GuideTab.NO_TRAINER = { text = "No More Trainer Recipes", key = "notrainer",
+                           sources = { trainer = true, auto = true } }
+
+-- True when `row` needs a trainer: a trainer visit, a trainer's rank, or a trainer recipe.
+function CP.GuideTab.UsesTrainer(row)
+    if row.marker then return false end
+    if row.train then return not row.train.pattern end
+    if row.rank then return row.rank.kind == "trainer" end
+    local r = row.recipe
+    return r ~= nil and not CP.Deskill.Is(r) and CP.GuideTab.NO_TRAINER.sources[r.src] == true
+end
+
+-- The index in `rows` (a drawn list: steps, stops, "or" rows, extras) the marker stands before,
+-- or nil when a trainer is needed to the end. At least one recipe step follows it.
+function CP.GuideTab.MarkerAt(rows)
+    local last = 0
+    for i, row in ipairs(rows) do
+        if CP.GuideTab.UsesTrainer(row) then last = i end
+    end
+    local at
+    for i = last + 1, #rows do
+        local row = rows[i]
+        if not at and not (row.side or row.supplement) then at = i end
+        if at and row.recipe and not CP.Deskill.Is(row.recipe) then return at end
+    end
+end
+
+-- `rows` with the marker in, and the row it stands before (nil without one).
+function CP.GuideTab.WithMarker(rows)
+    local at = CP.GuideTab.MarkerAt(rows)
+    if not at then return rows, nil end
+    local out = {}
+    for i, row in ipairs(rows) do
+        if i == at then out[#out + 1] = { marker = true, key = CP.GuideTab.NO_TRAINER.key } end
+        out[#out + 1] = row
+    end
+    return out, rows[at]
+end
+
+-- Lays row `btn` out as the marker (`on`: the name spans the row, centred) or back as a step row.
+local function markerLayout(btn, on)
+    if not (on or btn.markerLaid) then return end
+    local C = CP.GuideTab.COLUMNS
+    btn.markerLaid = on or nil
+    btn.name:ClearAllPoints()
+    if on then
+        btn.name:SetPoint("LEFT", C.left, 0)
+        btn.name:SetPoint("RIGHT", -C.edge, 0)
+        btn.name:SetJustifyH("CENTER")
+        return
+    end
+    btn.name:SetPoint("LEFT", btn.range, "RIGHT", C.gap, 0)
+    btn.name:SetPoint("RIGHT", btn.info, "LEFT", -C.edge, 0)
+    btn.name:SetJustifyH("LEFT")
+end
+
 local function initRow(btn, row)
     local C = CP.GuideTab.COLUMNS
     if not btn.name then
@@ -1965,10 +2025,26 @@ local function initRow(btn, row)
         btn.name:SetPoint("LEFT", btn.range, "RIGHT", C.gap, 0)
         btn.name:SetPoint("RIGHT", btn.info, "LEFT", -C.edge, 0)
         btn.name:SetJustifyH("LEFT")
-        btn:SetScript("OnClick", function(self) pick(self.row) end)
+        btn:SetScript("OnClick", function(self)
+            if not self.row.marker then pick(self.row) end
+        end)
     end
 
     btn.row = row
+    if row.marker then
+        extraLayout(btn, nil)
+        markerLayout(btn, true)
+        btn.range:SetText("")
+        btn.info:SetText("")
+        btn.name:SetText(CP.Gradient(CP.GuideTab.NO_TRAINER.text))
+        btn.name:SetTextColor(unpack(S.color.text))
+        btn.arrow:Hide()
+        btn.orText:Hide()
+        btn.pin:Hide()
+        btn.mark:Hide()
+        return
+    end
+    markerLayout(btn, false)
     btn.range:SetWidth(ui.rangeW)
     btn.info:SetWidth(ui.infoW)
     local range, name, info = rowTexts(row)
@@ -2024,9 +2100,13 @@ CP.GuideTab.NAME_MIN = 120
 function CP.GuideTab.Measure(rows)
     local C = CP.GuideTab.COLUMNS
     local ranges, infos, words = {}, {}, {}
+    local marker = 0
     for _, row in ipairs(rows) do
+        -- The marker's text spans the row on one line.
+        if row.marker then
+            marker = C.left + S.Measure(CP.GuideTab.NO_TRAINER.text, "body") + C.edge + C.list + 2 * CP.Panel.BODY_PAD
         -- An extra's info follows its name and its name gives way, so it widens nothing.
-        if not row.supplement then
+        elseif not row.supplement then
             local i, name = #ranges + 1, nil
             ranges[i], name, infos[i] = rowTexts(row)
             for word in tostring(name or ""):gmatch("%S+") do words[#words + 1] = word end
@@ -2044,7 +2124,7 @@ function CP.GuideTab.Measure(rows)
     if ui.prof and ui.skillText then
         header = CP.Panel.TextWidth(ui.prof) + C.gap * 4 + CP.Panel.TextWidth(ui.skillText) + 2 * CP.Panel.BODY_PAD
     end
-    return math.max(list, math.ceil(header))
+    return math.max(list, math.ceil(header), math.ceil(marker))
 end
 
 -- The skill text as lines that fit `room` px: one line when it fits, else the professions
@@ -2100,6 +2180,24 @@ end
 function CP.GuideTab.PaintRow(btn, row)
     btn:SetHeight(ROW_H)
     initRow(btn, row)
+    -- The marker takes no mouse and shines in Daylight UI's glow (the addon's pulse without it).
+    btn:EnableMouse(not row.marker)
+    if row.marker then
+        S.PickRow(btn, false)
+        S.OwnedRow(btn, false)
+        if btn.spawn then CP.Supplements.Paint(btn.spawn, btn, nil) end
+        btn.name:SetAlpha(1)
+        btn.range:SetAlpha(1)
+        if not btn.markerGlow then
+            btn.markerGlow = true
+            S.Glow(btn, true, "shine")
+        end
+        return
+    end
+    if btn.markerGlow then
+        btn.markerGlow = nil
+        S.Glow(btn, false, "shine")
+    end
     S.PickRow(btn, row.key == pickOf(profID))
     S.OwnedRow(btn, CP.GuideTab.PatternOwned(row.recipe, row.learned, row.rank or row.train))
     -- A new extra circles; a pooled row drawn for anything else drops the circle it had.
@@ -2457,7 +2555,7 @@ local function refreshOne()
         ui.bar:SetValue(0)
         ui.empty:SetText("No profession to guide yet. Learn one at a trainer.")
         ui.empty:Show()
-        ui.rows, ui.drawn, ui.extraCount = {}, {}, 0
+        ui.rows, ui.drawn, ui.shown, ui.markerRow, ui.extraCount = {}, {}, {}, nil, 0
         CP.Panel.SetNeed("guide", nil)
         ui.details:Hide()
         ui.scroll:SetDataProvider(CreateDataProvider({}), true)
@@ -2501,6 +2599,11 @@ local function refreshOne()
     local extraList = {}
     if guide and not ui.line then rows, extraList = withExtras(live, rows) end
     ui.drawn, ui.extraCount = rows, #extraList
+    -- Only the list draws the marker: picks, counts, Next up and Buy read the rows without it.
+    local shown = rows
+    ui.markerRow = nil
+    if guide and not ui.line then shown, ui.markerRow = CP.GuideTab.WithMarker(rows) end
+    ui.shown = shown
 
     local chosen
     local picked = pickOf(p.id)
@@ -2522,7 +2625,7 @@ local function refreshOne()
         picks()[p.id] = chosen.key
     end
     ui.switch:SetShown(not ui.line and CP.GuideTab.SwitchLines(live) ~= nil)
-    local need = CP.GuideTab.Measure(rows)
+    local need = CP.GuideTab.Measure(shown)
     CP.Panel.SetNeed("guide", need)
     if CP.Panel.ApplyWidth() then CP.Window.Chrome() end
     fitHeader(with, skillText)
@@ -2536,7 +2639,7 @@ local function refreshOne()
     if not (ui.details:IsShown() and ui.details.craftAll.usePattern) then CP.PatternLearn.Release() end
 
     -- Second argument keeps the scroll position across refreshes.
-    ui.scroll:SetDataProvider(CreateDataProvider(rows), true)
+    ui.scroll:SetDataProvider(CreateDataProvider(shown), true)
 end
 
 -- A recipe picked in the profession window: pick the guide row for it, a main step before
@@ -3084,6 +3187,8 @@ local function stepsHeight(n)
             if steps == n then break end
             steps = steps + 1
         end
+        -- The marker before a shown step adds its row.
+        if row == ui.markerRow then h = h + ROW_H end
         h = h + CP.GuideTab.RowHeight(row)
     end
     -- The extras stand under the current step, the first one shown.
