@@ -799,7 +799,8 @@ function CP.GuideTab.DENote(name, split)
     return table.concat(parts, "  \194\183  ")
 end
 
--- "Sells: 8s AH (1d)  ·  1s 20c vendor  ·  12 ~ 1g 36s", the better outlet in green.
+-- "Sells: 8s AH (1d)  ·  1s 20c vendor  ·  x12 ~ 1g 36s": amounts coloured per coin, the
+-- better outlet's label in green.
 local function saleText(row)
     local item = Prof.Output(row.spell)
     if not item then return "" end
@@ -809,22 +810,23 @@ local function saleText(row)
 
     -- The auction price shown is before the house's cut; the comparison and total use what the sale leaves.
     local auctionWins = (net or 0) > (vendor or 0)
+    local function label(word, wins) return wins and (GOOD_HEX .. word .. "|r") or word end
     local parts = {}
     if ah then
-        local t = CP.Pricing.Format(ah) .. " AH"
+        local t = CP.Pricing.FormatColored(ah) .. " " .. label("AH", auctionWins)
         local seen = CP.Pricing.SeenShort(source, age)
         if seen then t = t .. " (" .. seen .. ")" end
-        parts[#parts + 1] = auctionWins and (GOOD_HEX .. t .. "|r") or t
+        parts[#parts + 1] = t
     end
     if vendor then
-        local t = CP.Pricing.Format(vendor) .. " vendor"
-        parts[#parts + 1] = auctionWins and t or (GOOD_HEX .. t .. "|r")
+        local t = CP.Pricing.FormatColored(vendor) .. " " .. label("vendor", not auctionWins)
+        parts[#parts + 1] = t
     end
     local best = auctionWins and net or (vendor or 0)
     -- Each craft makes `yield` items, and the sale line counts items.
     local made = row.crafts * ((row.recipe and row.recipe.yield) or 1)
     if made > 1 then
-        parts[#parts + 1] = ("%d ~ %s"):format(made, CP.Pricing.Format(best * made))
+        parts[#parts + 1] = ("x%d ~ %s"):format(made, CP.Pricing.FormatColored(best * made))
     end
     return "Sells: " .. table.concat(parts, "  ·  ")
 end
