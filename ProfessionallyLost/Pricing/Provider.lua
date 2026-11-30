@@ -630,8 +630,7 @@ local fishSet
 -- A pool's loot counts as a reliable catch only for the pool's own fish (a school gives its
 -- fish 85% of the time), or a material that nodes give as well and the pool gives at
 -- ALSO_FROM_NODES percent (Stranglekelp). Crates, wreckage and elemental patches give
--- their items too rarely to plan on. scripts/guidegen/loot.py prices pool loot by the same two
--- numbers, and a test holds them equal.
+-- their items too rarely to plan on. The guide data prices pool loot by the same two numbers.
 local POOL_CATCH = 80
 local ALSO_FROM_NODES = 20
 
