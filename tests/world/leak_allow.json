@@ -94,11 +94,6 @@
     },
     {
       "file": "ProfessionallyLost/UI/Window.lua",
-      "code": "Window.Follow(\"next frame\")",
-      "reason": "fix job owed: the trade skill follow a frame after its event runs inside a later test."
-    },
-    {
-      "file": "ProfessionallyLost/UI/Window.lua",
       "code": "C_Timer.After(0, function()",
       "reason": "fix job owed: the craft window's landing pick a frame after its event runs inside a later test."
     },
