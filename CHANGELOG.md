@@ -1,5 +1,11 @@
 # Professionally Lost (DaylightUI Plugin) changelog
 
+## 1.9.1
+A hotfix for an error some players saw after updating to 1.9.0.
+
+### Fixed
+- Guide: No error after updating when your last plan used a recipe that left the guide
+
 ## 1.9.0
 Fishing and world tooltips, have / need counts everywhere, and a guide that never plans a recipe you can't make.
 

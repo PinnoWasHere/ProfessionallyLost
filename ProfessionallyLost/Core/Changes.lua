@@ -5,6 +5,11 @@ local _, CP = ...
 if CP.stopped then return end
 
 CP.CHANGES = {
+    { version = "1.9.1", summary = "A hotfix for an error some players saw after updating to 1.9.0.", sections = {
+        { "Fixed", {
+            "Guide: No error after updating when your last plan used a recipe that left the guide",
+        } },
+    } },
     { version = "1.9.0", summary = "Fishing and world tooltips, have / need counts everywhere, and a guide that never plans a recipe you can't make.", sections = {
         { "New", {
             "Fishing: A pool you can't fish yet says the skill it opens at",
@@ -49,22 +54,6 @@ CP.CHANGES = {
     { version = "1.8.1", summary = "The guide opens with your profession window again, with a setting to turn it off.", sections = {
         { "Fixed", {
             "Guide: The guide opens with your profession window again, and closes with it unless you opened it yourself (Options: Open with profession window)",
-        } },
-    } },
-    { version = "1.8.0", summary = "Extras under your current step: cheaper crafts from what you already hold, or a recipe your trainer teaches.", sections = {
-        { "New", {
-            "Guide: Extra crafts from what you hold appear under your current step, and circle when they first show",
-            "Tooltips: Materials an extra under your step uses read Guide Required, in tooltips and bag marks",
-        } },
-        { "Changed", {
-            "Guide: Available Skill Ups is gone; its recipes show as extras under your step",
-            "Gathering: Right-click the zone name to go back to your zone",
-            "Tour: Covers going back to your zone and the extras under your step",
-            "Guide: Extras can be recipes your trainer teaches, with the fee and a waypoint",
-        } },
-        { "Fixed", {
-            "Guide: Points from another recipe now lower your current step's crafts left",
-            "Guide: Extras use your spare hides; the hides your cured hides take no longer count twice",
         } },
     } },
 }
