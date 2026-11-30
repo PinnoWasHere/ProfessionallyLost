@@ -73,6 +73,20 @@ function Fishing.AllLandAt(rank, land)
     return rank + 100 - land
 end
 
+-- Tooltip wording for the share of bites that land, kept here so every surface reads alike.
+Fishing.CATCH_LABEL = "Catch chance"
+
+-- The right column for `land` percent landing, full at rank `full`; "100%" alone once all land.
+function Fishing.CatchValue(land, full)
+    if land >= 100 or not full then return ("%d%%"):format(land) end
+    return ("%d%% \194\183 100%% at %d"):format(land, full)
+end
+
+-- The right column below skill, from rank `from` to full at rank `full`.
+function Fishing.CatchFrom(from, full)
+    return ("from %d \194\183 100%% at %d"):format(from, full)
+end
+
 -- Casts for `count` of a fish that `chance` percent of landed bites give (`avg` each), when
 -- `land` percent of bites land.
 function Fishing.CastsFor(count, chance, land, avg)

@@ -339,10 +339,9 @@ end
 -- its end and the share of bites that land.
 function CP.GuideTab.FishTip(row)
     local f = row.fish
-    local land = f.land >= 100 and "100%"
-        or ("%d%% · all at %d"):format(f.land, CP.Fishing.AllLandAt(row.from, f.land))
+    local land = CP.Fishing.CatchValue(f.land, CP.Fishing.AllLandAt(row.from, f.land))
     return { ("Fish in %s"):format(zoneName(f.zone)), { ("Catches to %d"):format(row.to), ("~%d"):format(row.gathers) },
-        { "Bites land", land } }
+        { CP.Fishing.CATCH_LABEL, land } }
 end
 
 local function fishTip(pin)

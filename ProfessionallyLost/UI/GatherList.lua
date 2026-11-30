@@ -1291,10 +1291,9 @@ function GatherList.FishReach(zone)
     return { from = from, all = all }
 end
 
--- The tooltip's "Bites land" line for a share `land` that lands at the zone's `reach`.
+-- The tooltip's catch chance line for a share `land` that lands at the zone's `reach`.
 local function landTip(land, reach)
-    if land >= 100 or not reach then return { "Bites land", ("%d%%"):format(land) } end
-    return { "Bites land", ("%d%% · all at %d"):format(land, reach.all) }
+    return { CP.Fishing.CATCH_LABEL, CP.Fishing.CatchValue(land, reach and reach.all) }
 end
 
 -- A pool's or open water's text: "85% · ~100 casts" for the item row's shortfall, or "from
@@ -1303,7 +1302,7 @@ end
 local function fishText(src, row, reach)
     if src.locked and reach then
         return ("from Fishing %d"):format(reach.from),
-            { { "Bites land", ("from %d · all at %d"):format(reach.from, reach.all), S.color.bad } }
+            { { CP.Fishing.CATCH_LABEL, CP.Fishing.CatchFrom(reach.from, reach.all), S.color.bad } }
     end
     local parts, tip = { pct(src.chance) }, {}
     if row then tip[#tip + 1] = { row.name or CP.ItemName(row.itemID) or ("item " .. row.itemID), pct(src.chance) } end

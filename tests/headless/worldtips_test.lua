@@ -79,24 +79,24 @@ T.test("world tips: a pool at skill shows its catch, price, guide need, bites an
         "Raw Greater Sagefish|85%",
         "Auction|1s 10c each",
         "Cooking needs 68|have 0",
-        "Bites land|25% · all at 225",
+        "Catch chance|25% · 100% at 225",
         "Casts for 68|~320",
     }, show(tip))
     T.eq(tip.shown, 1, "the tooltip is resized once")
 end)
 
-T.test("world tips: a pool below skill reads from and all at in red", function()
+T.test("world tips: a pool below skill reads from and 100% at in red", function()
     world({ skills = { [G.FISHING] = 5 }, prices = { [SAGEFISH] = 110 },
         needs = { [SAGEFISH] = { { name = "Cooking", need = 68 } } } })
     local tip = render("Greater Sagefish School", "Fishing")
     T.eq(body(tip), {
         "Raw Greater Sagefish|85%",
         "Auction|1s 10c each",
-        "Bites land|from 126 · all at 225",
+        "Catch chance|from 126 · 100% at 225",
     }, show(tip))
     local c = CP.Style.color
     T.ok(same(tip.colours[3][1], c.muted), "the catch is muted while no bite lands")
-    T.ok(same(tip.colours[5][2], c.bad), "from / all at in red")
+    T.ok(same(tip.colours[5][2], c.bad), "from / 100% at in red")
 end)
 
 T.test("world tips: a vein shows skill-up, yield, price and the bars a guide needs, never the game's Requires", function()
@@ -166,7 +166,7 @@ T.test("world tips: Farm mode keeps the price and skill-up and drops guide needs
     T.eq(body(render("Greater Sagefish School", "Fishing")), {
         "Raw Greater Sagefish|85%",
         "Auction|1s 10c each",
-        "Bites land|25% · all at 225",
+        "Catch chance|25% · 100% at 225",
     })
 end)
 

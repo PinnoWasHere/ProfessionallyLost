@@ -240,8 +240,7 @@ function WT.Lines(entry)
     if land then
         if land > 0 then
             local all = base + ALL_BITES
-            local right = land >= 100 and "100%" or ("%d%% · all at %d"):format(land, all)
-            out[#out + 1] = { "Bites land", right, c.label, c.label }
+            out[#out + 1] = { CP.Fishing.CATCH_LABEL, CP.Fishing.CatchValue(land, all), c.label, c.label }
             for _, it in ipairs(guide and items or {}) do
                 local _, total = directNeeds(it.item)
                 local short = total - CP.ItemTooltip.Have(it.item)
@@ -251,7 +250,7 @@ function WT.Lines(entry)
                 end
             end
         else
-            out[#out + 1] = { "Bites land", ("from %d · all at %d"):format(base - FIRST_BITE + 1, base + ALL_BITES),
+            out[#out + 1] = { CP.Fishing.CATCH_LABEL, CP.Fishing.CatchFrom(base - FIRST_BITE + 1, base + ALL_BITES),
                 c.label, c.bad }
         end
     end

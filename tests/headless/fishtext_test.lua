@@ -1,7 +1,7 @@
 -- The Fishing plan line and its pool rows say how long a step takes and when a pool opens.
 -- The plan line reads "~N catches"; a pool that lands reads "85% · ~N casts"; a pool above the
--- skill is muted and reads "from Fishing N". Tooltips hold two columns: "Bites land  80% · all
--- at 25", "Casts for 68  ~100", and below the skill "Bites land  from 126 · all at 225" in red.
+-- skill is muted and reads "from Fishing N". Tooltips hold two columns: "Catch chance  80% · all
+-- at 25", "Casts for 68  ~100", and below the skill "Catch chance  from 126 · 100% at 225" in red.
 -- Every number comes from Gather.LandChance. Scenes: Fishing 5 in Tirisfal Glades (water base
 -- -70) and in Alterac Mountains (base 130), the Cooking guide short of 68 Raw Sagefish.
 
@@ -43,15 +43,15 @@ T.test("a pool's text: casts while it lands, the opening skill while it doesn't"
     local reach = { from = 126, all = 225 }
     local info, tip = CP.GatherList.FishText({ kind = "pool", chance = 85, land = 100 }, row, reach)
     T.eq(info, "85%" .. DOT .. "~2 casts")
-    T.eq(tip, { { "Raw Sagefish", "85%" }, { "Casts for 1", "~2" } }, "no Bites land line once all land")
+    T.eq(tip, { { "Raw Sagefish", "85%" }, { "Casts for 1", "~2" } }, "no Catch chance line once all land")
     info = CP.GatherList.FishText({ kind = "pool", chance = 100, land = 100 }, row, reach)
     T.eq(info, "100%" .. DOT .. "~1 cast", "one cast, singular")
     info, tip = CP.GatherList.FishText({ kind = "pool", chance = 85, land = 0, locked = true }, row, reach)
     T.eq(info, "from Fishing 126")
-    T.eq(tip, { { "Bites land", "from 126" .. DOT .. "all at 225", S.color.bad } }, "in the bad ink")
+    T.eq(tip, { { "Catch chance", "from 126" .. DOT .. "100% at 225", S.color.bad } }, "in the bad ink")
     info, tip = CP.GatherList.FishText({ kind = "water", chance = 30, land = 80 }, { itemID = 1, name = "x", need = false, have = 0 })
     T.eq(info, "30%", "Farm weighs no need: no casts")
-    T.eq(tip, { { "x", "30%" }, { "Bites land", "80%" } })
+    T.eq(tip, { { "x", "30%" }, { "Catch chance", "80%" } })
 end)
 
 -- The player at Fishing `rank` (+`mod`, cap 75) in `zone`, level 20, the Cooking guide short of
@@ -140,7 +140,7 @@ T.test("Tirisfal at Fishing 5: the plan line counts catches and the pool counts 
     T.eq(pl.text, "Fish here to 75")
     T.eq(plan.info:GetText(), ("~%d catches"):format(F.CatchesTo(5, 75)), "catches to 75, not the land share")
     local L = rgb(S.color.label)
-    T.eq(flat(hover(plan)), flat { { "Fish here to 75" }, { "Catches to 75", "~70", L }, { "Bites land", "80%" .. DOT .. "all at 25", L } })
+    T.eq(flat(hover(plan)), flat { { "Fish here to 75" }, { "Catches to 75", "~70", L }, { "Catch chance", "80%" .. DOT .. "100% at 25", L } })
 
     local pool, line = openPool()
     T.ok(pool ~= nil, "the pool row is drawn")
@@ -149,7 +149,7 @@ T.test("Tirisfal at Fishing 5: the plan line counts catches and the pool counts 
     T.eq(pool.info:GetText(), "85%" .. DOT .. "~100 casts", "68 at 85%, 80% landing")
     T.eq(flat(rgb({ pool.name:GetTextColor() })), flat(rgb(S.color.text)))
     T.eq(flat(hover(pool)), flat { { "Sagefish School" }, { "Raw Sagefish", "85%", L },
-        { "Bites land", "80%" .. DOT .. "all at 25", L }, { "Casts for 68", "~100", L } })
+        { "Catch chance", "80%" .. DOT .. "100% at 25", L }, { "Casts for 68", "~100", L } })
 end)
 
 T.test("Alterac at Fishing 5: the pool above the skill is muted and says when it opens", function()
@@ -164,7 +164,7 @@ T.test("Alterac at Fishing 5: the pool above the skill is muted and says when it
     T.eq(flat(rgb({ pool.name:GetTextColor() })), flat(rgb(S.color.muted)))
     T.ok(line.pin == nil, "no waypoint to water that lands nothing")
     T.eq(flat(hover(pool)), flat { { "Sagefish School" },
-        { "Bites land", "from 126" .. DOT .. "all at 225", rgb(S.color.bad) } })
+        { "Catch chance", "from 126" .. DOT .. "100% at 225", rgb(S.color.bad) } })
 end)
 
 T.test("a lure moves the opening down by its bonus", function()
@@ -214,13 +214,13 @@ T.test("the Guide tab's Fishing card counts catches; its pin's tooltip holds the
     scene(TIRISFAL, 5)
     local row = { fish = { zone = TIRISFAL, land = 80, feeds = {} }, from = 5, to = 75, gathers = 70 }
     T.eq(CP.GuideTab.FishStatus(row), "5-75  \194\183  ~70 catches")
-    T.eq(flat(CP.GuideTab.FishTip(row)), flat { "Fish in Tirisfal Glades", { "Catches to 75", "~70" }, { "Bites land", "80%" .. DOT .. "all at 25" } })
+    T.eq(flat(CP.GuideTab.FishTip(row)), flat { "Fish in Tirisfal Glades", { "Catches to 75", "~70" }, { "Catch chance", "80%" .. DOT .. "100% at 25" } })
     local L = rgb(S.color.label)
     T.eq(flat(hover({ gatherRow = row, GetScript = function() return CP.GuideTab.ShowFishTip end })),
-        flat { { "Fish in Tirisfal Glades" }, { "Catches to 75", "~70", L }, { "Bites land", "80%" .. DOT .. "all at 25", L } },
+        flat { { "Fish in Tirisfal Glades" }, { "Catches to 75", "~70", L }, { "Catch chance", "80%" .. DOT .. "100% at 25", L } },
         "the pin's hover draws them in two columns")
     T.eq(hover({ gatherRow = { gather = {} }, GetScript = function() return CP.GuideTab.ShowFishTip end }), {},
         "no fishing tooltip on another step's pin")
     row.fish.land = 100
-    T.eq(flat(CP.GuideTab.FishTip(row)[3]), flat { "Bites land", "100%" })
+    T.eq(flat(CP.GuideTab.FishTip(row)[3]), flat { "Catch chance", "100%" })
 end)
