@@ -215,7 +215,9 @@ T.test("Alchemy with Herbalism: the header names Herbalism and a changed step's 
     if card then
         CP.GuideTab.Pick(card)
         local sale = ui.details.sale:GetText() or ""
-        T.ok(sale:find("^Your Herbalism gathers the .+ this uses$") ~= nil, "card: " .. sale)
+        T.ok(sale:find("gathers the", 1, true) == nil, "card has no gather hint: " .. sale)
+        T.eq(CP.GuideTab.CauseText(card), nil, "a gathered material adds no cause line")
+        T.eq(CP.GuideTab.CAUSE_GATHERS, nil, "no gather hint text")
     end
     CraftWorld.Close()
 end)

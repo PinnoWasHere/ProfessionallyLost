@@ -1,7 +1,7 @@
 -- Work spots (owner, 2026-11-29). A recipe made at a camp work spot (Forever's Iron Oven, Loom,
 -- Tanning Rack: spell foci 2230 and up) is never planned, in either mode, and a material only such a
 -- recipe makes counts as not made. Every other work spot ships as the recipe's `focus`, with its name
--- in the guide's `foci`, and the step card names it on a "Requires:" line under the recipe's name.
+-- in the guide's `foci`. The step card does not show it (owner, 2026-11-29); the data stays.
 
 local CP = ProfLost
 local BS, COOKING, LW, TAILOR = 164, 185, 165, 197
@@ -132,42 +132,32 @@ local function trainerKnown(line, also)
     return known
 end
 
-T.test("the step card names the work spot under the recipe's name", function()
+T.test("the step card has no Requires line; the work spot and tools stay in the data", function()
     local ui, row = open(COOKING, 285, trainerKnown(COOKING, NIGHTFIN_SOUP))
     T.ok(row ~= nil, "a learned step")
     if not row then return end
     local d = ui.details
-    T.eq(row.recipe.focus and d.requires:GetText(), "Requires: Cooking Fire", row.recipe.name)
-    T.ok(d.requires:IsShown(), "shown")
+    T.eq(row.recipe.focus, COOKING_FIRE, row.recipe.name)
+    T.eq(d.requires, nil, "no Requires font string")
+    T.eq(CP.Guide.RequiresText, nil, "no Requires text builder")
+    T.eq(CP.GuideTab.SetRequires, nil, "no Requires setter")
     local _, rel = d.status:GetPoint(1)
-    T.eq(rel, d.requires, "the skill line sits under it")
+    T.eq(rel, d.title, "the skill line sits under the name")
     CraftWorld.Close()
 end)
 
-T.test("the Requires line adds the tools the bags hold; a missing one stays on the warning line", function()
+T.test("a missing tool still shows the Needs warning; with the tool in the bags there is none", function()
     local function anvil(r) return r.focus == ANVIL and r.tools and r.tools[1] == HAMMER end
-    local ui, row = open(BS, 85, trainerKnown(BS), { [HAMMER] = 1 }, anvil)
+    local name
+    local ui, row = open(BS, 85, trainerKnown(BS), nil, anvil)
     if not row then return T.ok(false, "a learned anvil step") end
-    local r = row.recipe
-    T.eq(r.focus, ANVIL, r.name)
-    T.ok(r.tools and r.tools[1] == HAMMER, r.name .. " needs the hammer")
-    local name = CP.ItemName(HAMMER) or ("item " .. HAMMER)
-    T.eq(ui.details.requires:GetText(), "Requires: Anvil, " .. name)
-    CraftWorld.Close()
-    ui, row = open(BS, 85, trainerKnown(BS), nil, anvil)
-    if not row then return T.ok(false, "a learned anvil step") end
-    T.eq(ui.details.requires:GetText(), "Requires: Anvil", "the hammer is not in the bags")
+    name = CP.ItemName(HAMMER) or ("item " .. HAMMER)
     T.ok((ui.details.sale:GetText() or ""):find("^Needs " .. name) ~= nil, "the warning names it")
+    T.eq(ui.details.requires, nil, "no Requires line")
     CraftWorld.Close()
-end)
-
-T.test("a recipe with no work spot and no tool shows no Requires line", function()
-    local ui, row = open(LW, 1, trainerKnown(LW))
-    if not row then return T.ok(false, "a learned step") end
-    T.eq(row.recipe.focus, nil, row.recipe.name)
-    T.ok(not ui.details.requires:IsShown(), "hidden")
-    local _, rel = ui.details.status:GetPoint(1)
-    T.eq(rel, ui.details.title, "the skill line sits under the name")
+    ui, row = open(BS, 85, trainerKnown(BS), { [HAMMER] = 1 }, anvil)
+    if not row then return T.ok(false, "a learned anvil step") end
+    T.ok((ui.details.sale:GetText() or ""):find("Needs " .. name, 1, true) == nil, "the hammer is held: no warning")
     CraftWorld.Close()
 end)
 

@@ -772,27 +772,6 @@ function Guide.MissingTool(guide, recipe)
     return nil
 end
 
--- What the step card's "Requires:" line names for `recipe`: its work spot (the recipe's `focus`,
--- named by the guide's `foci`), then each tool the bags hold, as the game's own recipe tooltip
--- does ("Requires: Anvil, Blacksmith Hammer"). A tool the bags lack is left to MissingTool's
--- warning line. Nil when there is nothing to name.
-Guide.REQUIRES = "Requires: %s"
-
-function Guide.RequiresText(guide, recipe)
-    if not recipe then return nil end
-    local parts = {}
-    local spot = recipe.focus and guide.foci and guide.foci[recipe.focus]
-    if spot then parts[1] = spot end
-    for _, item in ipairs(recipe.tools or {}) do
-        if held(guide, item) then
-            local name = CP.ItemName(item)
-            parts[#parts + 1] = name and name ~= "" and name or ("item " .. item)
-        end
-    end
-    if #parts == 0 then return nil end
-    return Guide.REQUIRES:format(table.concat(parts, ", "))
-end
-
 -- A step's material made on demand by a recipe the player hasn't learned and can't
 -- train ("EZ-Thro Fireproof Fuse: Schematic for 180 Merchant's Favor ..."), else nil. A
 -- trainer maker needs no note: its Train row stands above the step.
