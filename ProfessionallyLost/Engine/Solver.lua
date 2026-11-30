@@ -1005,12 +1005,14 @@ function Solver.Plan(guide, skill, learned, priceFn, allow, prefer, held, opts)
     end
     if touched then
         -- The last plan's touched picks are no anchor without the coupling, and a locked step
-        -- on a touched recipe is not held there either.
+        -- on a touched recipe is not held there either. A plan saved by an older release can name
+        -- a recipe the guide no longer has, which holds nothing.
         local function untouched(map)
             if not map then return nil end
             local out = {}
             for s, id in pairs(map) do
-                if not plain.touched(id, guide.recipes[id]) then out[s] = id end
+                local r = guide.recipes[id]
+                if r and not plain.touched(id, r) then out[s] = id end
             end
             return out
         end
