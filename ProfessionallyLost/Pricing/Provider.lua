@@ -96,12 +96,17 @@ end
 
 -- The Auction House module's Store, Ruleset and Items while it is on. Internals: AuctionPrices
 -- gives the tooltip's number only while its sighting is under 12 hours old.
-local function daylightStore()
+local function daylightNs()
     local d = rawget(_G, "DaylightUI")
     if type(d) ~= "table" or type(d.GetModule) ~= "function" then return nil end
     local ok, mod = pcall(d.GetModule, d, config.daylightModule)
     local ns = ok and type(mod) == "table" and mod.enabled and mod.ns
-    if type(ns) ~= "table" then return nil end
+    return type(ns) == "table" and ns or nil
+end
+
+local function daylightStore()
+    local ns = daylightNs()
+    if not ns then return nil end
     local S, R, I = ns.Store, ns.Ruleset, ns.Items
     if type(S) == "table" and type(R) == "table" and type(I) == "table" and type(S.Min) == "function"
         and type(S.SeenAt) == "function" and type(R.Key) == "function" and type(I.Key) == "function" then
@@ -124,6 +129,20 @@ local function daylightTooltip(id)
     if not min then return nil end
     local okSeen, seen = pcall(S.SeenAt, rkey, key)
     return min, okSeen and type(seen) == "number" and seen or nil
+end
+
+-- True when Daylight UI's own "Auction" line is on this item's tooltip, tested as its
+-- Tooltip.lua addLines tests it: the module on, DaylightMogul not owning the Auction House
+-- (ns.mogul), its tooltip switch not off (ns.Setting("tooltip") is false only when off), and
+-- a price seen for the item.
+local function daylightLineShown(id)
+    local ns = daylightNs()
+    if not ns or ns.mogul then return false end
+    if type(ns.Setting) == "function" then
+        local ok, on = pcall(ns.Setting, "tooltip")
+        if ok and on == false then return false end
+    end
+    return daylightTooltip(id) ~= nil
 end
 
 -- Auctionator's public v1 API while it is loaded.
@@ -694,6 +713,11 @@ function Pricing.AfterCut(copper)
     return math.floor(copper * (1 - Pricing.Cut()))
 end
 
+-- True while Daylight UI's Auction House adds its own price line to this item's tooltip.
+function Pricing.DaylightLineShown(itemID)
+    return daylightLineShown(itemID)
+end
+
 -- "Seen 22 h ago" in Daylight UI's words, for an auction price from its Auction House with an
 -- age; nil for any other. Its AuctionPrices.Ago gives the age words while it is loaded.
 function Pricing.Seen(source, age)
@@ -738,4 +762,28 @@ function Pricing.Format(copper)
     if g > 0 then return s > 0 and ("%dg %ds"):format(g, s) or ("%dg"):format(g) end
     if s > 0 then return ("%ds"):format(s) end
     return ("%dc"):format(c)
+end
+
+-- Pricing.Format with each denomination in its own colour, as inline colour codes. Gold takes
+-- Daylight UI's money colour while it is loaded; silver and copper take the game's coin colours.
+Pricing.COIN_HEX = { gold = "ffd100", silver = "c7c7cf", copper = "eda55f" }
+local function coinHex(kind)
+    if kind == "gold" then
+        local API = CP.Style and CP.Style.Daylight and CP.Style.Daylight()
+        local ok, C = pcall(function() return API and API.Colors and API.Colors() end)
+        local m = ok and C and C.MONEY
+        if m then return ("%02x%02x%02x"):format(m[1] * 255 + 0.5, m[2] * 255 + 0.5, m[3] * 255 + 0.5) end
+    end
+    return Pricing.COIN_HEX[kind]
+end
+
+function Pricing.FormatColored(copper)
+    copper = math.floor((copper or 0) + 0.5)
+    local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
+    local parts = {}
+    local function add(n, unit, kind) parts[#parts + 1] = ("|cff%s%d%s|r"):format(coinHex(kind), n, unit) end
+    if g > 0 then add(g, "g", "gold") end
+    if s > 0 then add(s, "s", "silver") end
+    if copper == 0 or (c > 0 and g == 0 and s == 0) then add(c, "c", "copper") end
+    return table.concat(parts, " ")
 end
