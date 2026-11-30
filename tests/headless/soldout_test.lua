@@ -80,6 +80,29 @@ T.test("the owner's three Leatherworking cards end in something that can't sell 
     T.ok(texts[3]:find("Restocks every ~1 h.", 1, true), texts[3])
 end)
 
+-- Runic Leather Headband's last resort was Supple Scorpid Bracers, whose Heavy Scorpid Scale only
+-- Skinning gets. A Leatherworker without Skinning can't make it, so the card offers a recipe whose
+-- materials they can get (Blue Suede Shoes: Rugged Leather they make, Rune Thread and Blue Dye sold).
+T.test("a sold-out card's last resort needs only materials the player can get", function()
+    -- Client classes (Item table): Trade Goods > Leather, Trade Goods > Cloth.
+    GatherWorld.AnswerClasses({ [15408] = { 7, 6 }, [8170] = { 7, 6 }, [14341] = { 7, 5 } })
+    local SUPPLE = 1254991
+    local live = lwLive({ step(WICKED, 235, 265), step(RUNIC, 265, 295) }, 265)
+    T.eq(live.guide.recipes[SUPPLE].name, "Supple Scorpid Bracers")
+    T.ok(not CP.Sourcing.CanGet(live.guide, 15408, CP.Sourcing.PlayerSkills()), "Heavy Scorpid Scale needs Skinning")
+    local out = P.SoldOut(live, { spell = RUNIC, recipe = live.guide.recipes[RUNIC], from = 265, to = 295, planIndex = 2 })
+    T.ok(out.last ~= nil, "the card still ends in something that can't sell out")
+    for _, alt in ipairs(out.names) do
+        for _, pair in ipairs(alt.recipe.reagents) do
+            T.ok(CP.Sourcing.CanGet(live.guide, pair[1], CP.Sourcing.PlayerSkills()),
+                ("%s needs %d, which the player can't get"):format(alt.recipe.name, pair[1]))
+        end
+    end
+    local text = card(live, 2)
+    T.ok(not text:find("Supple Scorpid Bracers", 1, true), text)
+    T.ok(text:find("Blue Suede Shoes (pattern)", 1, true), text)
+end)
+
 T.test("the client data marks these patterns bound, with their sellers' restock intervals", function()
     local r = CP.Guides[LW].recipes
     T.eq(r[WICKED].bound, true)

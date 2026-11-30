@@ -60,12 +60,18 @@ local function skillsFor(guide)
 end
 Plan.SkillsFor = skillsFor
 
+-- The plan's test of what the player can get, as Sourcing.Filter: a recipe they can learn and,
+-- under "Gather it yourself", whose materials `skills` (default: skillsFor) get at the player's reach.
+local function gettableFor(guide, learned, skills)
+    local collect = CP.db.collect
+    return CP.Sourcing.Filter(guide, learned, collect, collect and (skills or skillsFor(guide)) or nil,
+        collect and CP.Sourcing.PlayerReach() or nil)
+end
+
 -- `withFish` lets fish recipes through for the "or" rows. `skills` (default: skillsFor)
 -- are the professions whose materials count as gettable.
 local function allowFor(guide, learned, dead, withFish, skills)
-    local collect = CP.db.collect
-    local allow = CP.Sourcing.Filter(guide, learned, collect, collect and (skills or skillsFor(guide)) or nil,
-        collect and CP.Sourcing.PlayerReach() or nil)
+    local allow = gettableFor(guide, learned, skills)
     local noFish = not withFish and fishAside(guide) and fishTest(guide)
     return function(id, r)
         if dead and dead[id] then return false end
@@ -2263,15 +2269,16 @@ end
 
 -- The cheapest recipe per point at `step`'s start that no vendor can sell out of and the plan never
 -- leads with (a dropped or quest pattern), for a card whose other names all sell out. It gives
--- points from the step's start, its side can learn it, and it needs no standing. Else nil.
-local function lastResort(live, step)
-    local guide, from, side = live.guide, step.from, CP.Sourcing.Side()
+-- points from the step's start, needs no standing, and passes `gets` (gettableFor): its side can
+-- learn it and the player can get its materials. Else nil.
+local function lastResort(live, step, gets)
+    local guide, from = live.guide, step.from
     local price = priceFor()
     local best, bestCost
     for id, r in pairs(guide.recipes) do
         if id ~= step.spell and not sellsOut(live, id, r) and not r.faction and not r.cooldown
             and not (live.dead and live.dead[id]) and r.learn <= from and CP.Guide.Chance(r, from) > 0
-            and CP.Sourcing.CanLearn(guide, id, r, live.learned, side) then
+            and gets(id, r) then
             local cost = CP.Solver.CraftCost(guide, r, price) / (CP.Guide.Chance(r, from) * (r.ups or 1))
             if cost < math.huge and (not bestCost or cost < bestCost or cost == bestCost and id < best) then
                 best, bestCost = id, cost
@@ -2289,10 +2296,11 @@ function Plan.AuctionText(r)
     return price and ("%s (%s)"):format(Plan.LIMITED_AH, CP.Pricing.Format(price)) or Plan.LIMITED_AH
 end
 
--- True when `alt` can't sell out and gives points where `step` starts: a sold-out chain ends there.
-local function endsChain(live, step, alt)
+-- True when `alt` can't sell out, gives points where `step` starts and passes `gets`
+-- (gettableFor): a sold-out chain ends there.
+local function endsChain(live, step, alt, gets)
     return not sellsOut(live, alt.spell, alt.recipe) and alt.recipe.learn <= step.from
-        and CP.Guide.Chance(alt.recipe, step.from) > 0
+        and CP.Guide.Chance(alt.recipe, step.from) > 0 and gets(alt.spell, alt.recipe)
 end
 
 -- What an unlearned limited pattern's card offers if it's sold out, else nil:
@@ -2316,20 +2324,21 @@ function Plan.SoldOut(live, step)
         if live.alts[k] == nil then live.alts[k] = fn() or false end
         return live.alts[k] or nil
     end
+    local gets = gettableFor(live.guide, live.learned)
     local names, ended = {}, any
     for _, alt in ipairs(cached(key, function() return Plan.Alternatives(live, step) end)) do
         if not (shown[alt.spell] or any and (alt.learned or CP.Guide.SourceWord(alt.recipe) == "trainer")) then
             shown[alt.spell] = true
             names[#names + 1] = alt
-            ended = ended or endsChain(live, step, alt)
+            ended = ended or endsChain(live, step, alt, gets)
         end
     end
     local last
     if not ended then
         for _, alt in ipairs(cached(key .. ":steady", function() return Plan.Alternatives(live, step, nil, true) end)) do
-            if not last and not shown[alt.spell] and endsChain(live, step, alt) then last = alt end
+            if not last and not shown[alt.spell] and endsChain(live, step, alt, gets) then last = alt end
         end
-        last = last or cached(key .. ":last", function() return lastResort(live, step) end)
+        last = last or cached(key .. ":last", function() return lastResort(live, step, gets) end)
         if last and shown[last.spell] then last = nil end
         if last then
             while #names >= ALTERNATIVES do names[#names] = nil end
