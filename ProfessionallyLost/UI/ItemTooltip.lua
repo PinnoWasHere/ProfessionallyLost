@@ -189,8 +189,9 @@ function ItemTooltip.Lines(item)
     end
     -- One item's auction price as world tooltips show it: Daylight UI's tooltip number and age
     -- when the price is its (Pricing.SaleValue, WorldTips.Price).
+    -- The line is left out while Daylight UI's own tooltip line already shows the price.
     local _, ah, _, source, age = CP.Pricing.SaleValue(item)
-    if readable(ah) and ah and ah > 0 then
+    if readable(ah) and ah and ah > 0 and not CP.Pricing.DaylightLineShown(item) then
         lines[#lines + 1] = { ItemTooltip.AUCTION, CP.WorldTips.Price(ah, CP.Pricing.Seen(source, age)), c.text, c.text }
     end
     return lines

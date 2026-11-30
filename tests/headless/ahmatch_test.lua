@@ -29,7 +29,8 @@ end
 
 -- Daylight UI's Auction House: AuctionPrices.Item gives `usual`, the module's own Store holds the
 -- last sighting `min` at `seen` (its tooltip's number), and Daylight UI's coins are "<coins N>".
--- `store = false` leaves the module's internals out.
+-- `store = false` leaves the module's internals out; `tooltipOff` switches its tooltip option off and
+-- `mogul` makes DaylightMogul own the Auction House (neither shows its tooltip line).
 local function daylight(o)
     local usual, min, seen = {}, {}, {}
     for id, p in pairs(o.prices) do
@@ -39,6 +40,8 @@ local function daylight(o)
     DUIAHWorld.begin({ prices = usual, scannedAt = NOW - AGO })
     local dui = DUIAHWorld.state.dui
     local ns = {
+        mogul = o.mogul,
+        Setting = function(key) if key == "tooltip" and o.tooltipOff then return false end return true end,
         Ruleset = { Key = function() return "US-PvE" end },
         Items = { Key = function(id) return tostring(id) end },
         Store = {
@@ -110,15 +113,43 @@ T.test("Daylight UI's age words: its AuctionPrices.Ago while loaded, else ours",
     T.eq(Pricing.Seen("daylight", 30 * 3600), "Seen 1 day ago")
 end)
 
-T.test("the item tooltip's Auction line is Daylight UI's number, coins and age", function()
-    scale()
+-- The item tooltip's Lines with one guide need, so an Auction line is the only thing that varies.
+local function itemLines()
     World.set(CP.db, "itemTooltip", true)
     World.set(IT, "Needs", function() return { { name = "Leatherworking", need = 30 } } end)
     World.set(IT, "StepNeeds", function() return {} end)
     World.set(CP.Purchases, "Have", function() return 30 end)
-    local lines = IT.Lines(SCALE)
-    local last = lines[#lines]
-    T.eq({ last[1], last[2] }, { "Auction", "<coins 1500> each · Seen 22 h ago" })
+    return IT.Lines(SCALE)
+end
+
+local function auctionRow(lines)
+    for _, l in ipairs(lines) do if l[1] == "Auction" then return l end end
+end
+
+T.test("Daylight UI's own tooltip line shows the price, so ours is left out", function()
+    scale()
+    T.eq(Pricing.DaylightLineShown(SCALE), true)
+    T.eq(auctionRow(itemLines()), nil, "no ProfLost Auction line")
+end)
+
+T.test("the item tooltip keeps its Auction line when Daylight UI's tooltip line is off", function()
+    items({ [SCALE] = 200 })
+    daylight({ prices = { [SCALE] = { usual = USUAL, min = MIN, seen = NOW - AGO } }, tooltipOff = true })
+    T.eq(Pricing.DaylightLineShown(SCALE), false, "its tooltip option is off")
+    local row = auctionRow(itemLines())
+    T.eq(row and { row[1], row[2] }, { "Auction", "<coins 1500> each · Seen 22 h ago" })
+    daylight({ prices = { [SCALE] = { usual = USUAL, min = MIN, seen = NOW - AGO } }, mogul = true })
+    T.eq(Pricing.DaylightLineShown(SCALE), false, "DaylightMogul owns the Auction House")
+    T.ok(auctionRow(itemLines()) ~= nil, "line kept under DaylightMogul")
+end)
+
+T.test("the item tooltip keeps its Auction line with no Daylight sighting or module", function()
+    items({ [SCALE] = 200 })
+    daylight({ prices = { [SCALE] = { usual = USUAL, seen = NOW - AGO } } })
+    T.eq(Pricing.DaylightLineShown(SCALE), false, "never seen at the Auction House")
+    T.ok(auctionRow(itemLines()) ~= nil, "AuctionPrices.Item's price still shows")
+    daylight({ prices = { [SCALE] = { usual = USUAL, min = MIN, seen = NOW - AGO } }, store = false })
+    T.eq(Pricing.DaylightLineShown(SCALE), false, "module internals missing")
 end)
 
 -- World node tooltips for a herbalist in Alterac with no guide need.
@@ -162,8 +193,7 @@ T.test("another price addon's price is shown before the cut too, with no age wor
     World.set(IT, "Needs", function() return { { name = "Leatherworking", need = 30 } } end)
     World.set(IT, "StepNeeds", function() return {} end)
     World.set(CP.Purchases, "Have", function() return 30 end)
-    local lines = IT.Lines(SCALE)
-    T.eq(lines[#lines][2], "10s each", "the item tooltip")
+    T.eq(auctionRow(itemLines())[2], "10s each", "the item tooltip")
 end)
 
 T.test("a vendor price beats another addon's auction price only after the cut", function()
