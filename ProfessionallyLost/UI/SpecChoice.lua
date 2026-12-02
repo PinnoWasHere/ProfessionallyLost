@@ -153,7 +153,7 @@ function Specs.Forget() held, spellsSeen = nil, false end
 -- Every specialization spell the player holds now, spell -> line.
 local function holding()
     local now = {}
-    for line, list in pairs(rawget(CP, "SpecData") or Specs.SEED) do
+    for line, list in pairs(Specs.All()) do
         for _, e in ipairs(list) do
             if CP.Professions.Holds(e.spell) then now[e.spell] = line end
         end

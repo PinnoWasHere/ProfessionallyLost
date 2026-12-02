@@ -1483,7 +1483,7 @@ local function fillQuestDetails(row)
     end
     d.status:SetText(skillInk(status))
     d.status:SetTextColor(unpack(S.color.label))
-    local turnins = e.turnins or {}
+    local turnins = CP.Specs.TurnIns(e)
     for i = #d.rows + 1, #turnins do reagentRow(d, i) end
     for i, line in ipairs(d.rows) do
         local pair = turnins[i]

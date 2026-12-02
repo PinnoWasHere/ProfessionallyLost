@@ -161,19 +161,27 @@ end)
 
 -- Quest steps -------------------------------------------------------------------------
 
-T.test("a pick adds only its quest step; the route stays the regular one", function()
+T.test("a pick adds only its quest steps; the route stays the regular one", function()
     scene(225)
     local before = keys(rowsNow())
     Specs.Choose(LW, Specs.Info(DRAGONSCALE))
     local rows = rowsNow()
-    local after = keys(rows)
-    T.eq(#after, #before + 1, "one row more")
-    T.eq(after[1], "spec:" .. DRAGONSCALE, "the quest step at the point")
-    T.eq(rows[1].specQuest.spell, DRAGONSCALE)
-    local rest = {}
-    for i = 2, #after do rest[#rest + 1] = after[i] end
+    -- The quest steps lead (the skill is at the point): the turn-in crafts the data names, then the learn step.
+    local quest, rest = 0, {}
+    for i, row in ipairs(rows) do
+        if row.turnin or row.specQuest then
+            T.eq(i, quest + 1, "the quest steps stand together, first")
+            quest = i
+        else
+            rest[#rest + 1] = tostring(row.key)
+        end
+    end
+    local learn = rows[quest]
+    T.eq(learn.key, "spec:" .. DRAGONSCALE, "Turn in and learn ends them")
+    T.eq(learn.specQuest.spell, DRAGONSCALE)
+    for i = 1, quest - 1 do T.eq(rows[i].turnin.spell, DRAGONSCALE, "a turn-in craft") end
     T.eq(rest, before, "every other row as before")
-    T.eq(select(2, GT.RowTexts(rows[1])), "Turn in and learn Dragonscale Leatherworking")
+    T.eq(select(2, GT.RowTexts(learn)), "Turn in and learn Dragonscale Leatherworking")
 end)
 
 T.test("a pick's turn-ins it can craft come before the learn step, skill-ups counted while not grey", function()
@@ -186,12 +194,13 @@ T.test("a pick's turn-ins it can craft come before the learn step, skill-ups cou
         if r.makes and not grey and r.grey <= 200 then grey = id end
     end
     T.ok(live and grey, "the guide holds both kinds")
-    local data = { [LW] = {
-        { spell = ELEMENTAL, name = "Elemental Leatherworking", group = "main", skill = 225, level = 40,
-          quests = { A = 5144, H = 5146 },
-          turnins = { { guide.recipes[live].makes, 2 }, { guide.recipes[grey].makes, 1 } } },
-    } }
-    World.set(CP, "SpecData", data)
+    -- Data/Specializations.lua's shape, its Horde quest asking the two items.
+    local items = { { guide.recipes[live].makes, 2 }, { guide.recipes[grey].makes, 1 } }
+    World.set(CP, "Specializations", { specs = {
+        [ELEMENTAL] = { line = LW, name = "Elemental Leatherworking", group = 5141, skill = 225, level = 40,
+            quests = { { side = "A", chain = { { id = 5144, items = { { 7077, 2 } } } } },
+                       { side = "H", chain = { { id = 5146, items = items } } } } },
+    } })
     scene(225)
     Specs.Choose(LW, Specs.Info(ELEMENTAL))
     local rows = rowsNow()
@@ -216,6 +225,35 @@ T.test("a pick's turn-ins it can craft come before the learn step, skill-ups cou
     T.eq(d.rows[3]:IsShown(), false, "two turn-ins, two lines")
     T.eq(d.sale:GetText(), GT.QUEST_TURNINS)
     T.eq(d.craftAll:IsShown(), false, "nothing to craft on this step")
+end)
+
+T.test("the data file's specializations read as the guide's: groups, quests per side, a chain's turn-ins", function()
+    local BS, ENG, WEAPON, SWORD, GNOMISH, GOBLIN = 164, 202, 9787, 17039, 20219, 20222
+    World.set(CP, "Specializations", { specs = {
+        [WEAPON] = { line = BS, name = "Weaponsmith", group = 5283, skill = 200, level = 40,
+            quests = { { side = "H", chain = { { id = 5302, items = { { 3853, 4 } } } } } } },
+        [SWORD] = { line = BS, name = "Master Swordsmith", parent = WEAPON },
+        [GNOMISH] = { line = ENG, name = "Gnomish Engineer", group = 3638, skill = 200, level = 30,
+            quests = { { side = "H", chain = { { id = 3642, items = { { 11282, 1 } } },
+                                               { id = 3643, items = { { 10559, 6 }, { 11282, 1 } } } } } } },
+        [GOBLIN] = { line = ENG, name = "Goblin Engineer", group = 3638, skill = 200, level = 30,
+            quests = { { chain = { { id = 3639, items = { { 10559, 4 } } } } } } },
+    } })
+    MapWorld.begin({ zone = DUROTAR, level = 60, side = "Horde" })
+    T.eq(#Specs.InGroup(BS, "main"), 1)
+    local sword = Specs.InGroup(BS, "master")[1]
+    T.eq({ sword.spell, sword.after }, { SWORD, WEAPON }, "a school asks the specialization before it")
+    T.eq(Specs.Point(BS, "master"), 200, "at the main group's point")
+    T.eq(Specs.Info(GNOMISH).quests.H, 3643, "the chain's last quest")
+    T.eq(Specs.TurnIns(Specs.Info(GNOMISH)), { { 11282, 2 }, { 10559, 6 } }, "every quest of the chain, each item once")
+    T.eq(Specs.Info(GOBLIN).quests.A, 3639, "a quest with no side serves both")
+    T.eq(Specs.Level(ENG, "main"), 30)
+    World.patch("C_SpellBook.IsSpellKnown", function(id) return id == WEAPON end)
+    World.patch("IsPlayerSpell", function(id) return id == WEAPON end)
+    local lines = Specs.Lines(BS, 200)
+    T.eq(#lines, 2, "Weaponsmith held: a second line for the schools")
+    T.eq(lines[1].text, "Weaponsmith learned")
+    T.eq(lines[2].text, "Specialization available")
 end)
 
 -- Learned and unlearned ---------------------------------------------------------------

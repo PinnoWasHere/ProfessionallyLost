@@ -11,12 +11,13 @@ if CP.stopped then return end
 local Specs = {}
 CP.Specs = Specs
 
--- Every specialization by profession line: spell, name, group ("main", or "master" for the
--- schools that follow `after`), skill and level its quest asks, the quest per side (A, H) and
--- the turn-ins ({ item, count }). From the client's DB2 tables and classic-db quests, 2026-12-01.
+-- Every specialization by profession line, in this module's shape: spell, name, group ("main", or
+-- "master" for the schools that follow `after`), the skill and level its quest asks, the last quest
+-- per side (A, H) and the quest chain per side (`chains`, each quest's turn-ins in `items`).
 --
--- TODO: Data/Specializations.lua sets CP.SpecData in this shape, with the turn-ins, quest givers
--- and the master schools' facts; it replaces this table.
+-- Data/Specializations.lua (CP.Specializations) is the source; Specs.All reads it. SEED holds the
+-- same spells, quests, skills and levels (client DB2 and classic-db, 2026-12-01) for a build without
+-- that file. It has no turn-ins.
 Specs.SEED = {
     [164] = {
         { spell = 9788, name = "Armorsmith", group = "main", skill = 200, level = 40, quests = { A = 5283, H = 5301 } },
@@ -51,15 +52,68 @@ Specs.LEARNED = "%s learned"
 Specs.TURN_IN = "Turn in and learn %s"
 Specs.SEP = " · "
 
--- Profession `line`'s specializations, in the data's order.
+-- CP.Specializations.specs in this module's shape, by line, each list by name. A quest entry with no
+-- side serves both.
+local function fromData(specs)
+    local out = {}
+    for spell, s in pairs(specs) do
+        local e = { spell = spell, name = s.name, group = s.parent and "master" or "main", after = s.parent,
+                    skill = s.skill, level = s.level, quests = {}, chains = {} }
+        for _, q in ipairs(s.quests or {}) do
+            local chain = q.chain or {}
+            for _, side in ipairs(q.side and { q.side } or { "A", "H" }) do
+                e.quests[side] = chain[#chain] and chain[#chain].id
+                e.chains[side] = chain
+            end
+        end
+        out[s.line] = out[s.line] or {}
+        table.insert(out[s.line], e)
+    end
+    for _, list in pairs(out) do
+        table.sort(list, function(a, b) return a.name < b.name end)
+    end
+    return out
+end
+
+local built, builtFrom
+
+-- Every specialization, line -> list: the data file's, else SEED.
+function Specs.All()
+    local data = rawget(CP, "Specializations")
+    local specs = type(data) == "table" and data.specs
+    if type(specs) ~= "table" then return Specs.SEED end
+    if builtFrom ~= specs then built, builtFrom = fromData(specs), specs end
+    return built
+end
+
+-- Profession `line`'s specializations.
 function Specs.List(line)
-    local data = rawget(CP, "SpecData") or Specs.SEED
-    return data[line] or {}
+    return Specs.All()[line] or {}
+end
+
+-- What `e`'s quest chain for the player's side asks to turn in, { item, count } in order, each item
+-- once.
+function Specs.TurnIns(e)
+    local side = CP.Sourcing.Side()
+    local chain = e.chains and side and e.chains[side] or {}
+    local out, at = {}, {}
+    for _, q in ipairs(chain) do
+        for _, pair in ipairs(q.items or {}) do
+            local i = at[pair[1]]
+            if i then
+                out[i][2] = out[i][2] + pair[2]
+            else
+                out[#out + 1] = { pair[1], pair[2] }
+                at[pair[1]] = #out
+            end
+        end
+    end
+    return out
 end
 
 -- The specialization of spell `spell` and its profession line, or nil.
 function Specs.Info(spell)
-    local data = rawget(CP, "SpecData") or Specs.SEED
+    local data = Specs.All()
     for line, list in pairs(data) do
         for _, e in ipairs(list) do
             if e.spell == spell then return e, line end
@@ -227,7 +281,7 @@ function Specs.QuestRows(live)
         local e = Specs.Open(p.id, group, p.skill) and not Specs.Held(p.id, group) and Specs.Picked(p.id, group)
         if e then
             local at = math.max(Specs.Point(p.id, group) or p.skill, p.skill)
-            for _, pair in ipairs(e.turnins or {}) do
+            for _, pair in ipairs(Specs.TurnIns(e)) do
                 local id = maker(guide, pair[1])
                 local r = id and guide.recipes[id]
                 if r then
