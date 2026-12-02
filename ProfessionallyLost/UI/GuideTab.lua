@@ -641,6 +641,9 @@ local function buildDetails(c)
     d.rows = {}
     for i = 1, REAGENT_ROWS do reagentRow(d, i) end
 
+    -- The specialization choice lines under the step (CP.Specs.Lines), one link each (specLinks).
+    d.specs = {}
+
     -- Crafting happens on the player's click; works in any profession window.
     -- Open (craftAll with `openTo` set) opens the profession's window on the recipe instead.
     local function craft(self)
@@ -1134,6 +1137,9 @@ end
 -- Where the step card's material rows start: below the title, and the status line, either of
 -- which may wrap.
 CP.GuideTab.TITLE_TOP, CP.GuideTab.TITLE_H, CP.GuideTab.STATUS_GAP = 8, 15, 3
+
+-- px above each specialization choice line on the card.
+CP.GuideTab.SPEC_GAP = 4
 function CP.GuideTab.MaterialsTop(d)
     local h = textHeight(d.status, 0)
     if h <= 0 then return LIST_TOP end
@@ -1193,6 +1199,13 @@ function layoutCard()
     d.fish:SetPoint("TOPLEFT", 8, y - 2)
     d.fish:SetPoint("RIGHT", -8, 0)
     if d.fish:IsShown() then y = y - 2 - textHeight(d.fish, 0) end
+    for _, link in ipairs(d.specs) do
+        if link:IsShown() then
+            link:ClearAllPoints()
+            link:SetPoint("TOPLEFT", 8, y - CP.GuideTab.SPEC_GAP)
+            y = y - CP.GuideTab.SPEC_GAP - math.max(link:GetHeight() or 0, textHeight(link.label, 0))
+        end
+    end
     local sale = d.sale:GetText() ~= nil and d.sale:GetText() ~= "" and textHeight(d.sale, 0) or 0
     d.need = math.max(DETAIL_H, -y + 4 + sale + 38)
     d:SetHeight(d.need)
@@ -1446,6 +1459,58 @@ local function fillExtraDetails(row)
 end
 CP.GuideTab.FillExtra = fillExtraDetails
 
+-- The step list's info column and the card's words for a specialization's quest step.
+CP.GuideTab.QUEST_TAG = "quest"
+CP.GuideTab.QUEST_STATUS = "Quest · skill %d"
+CP.GuideTab.QUEST_LEVEL = "level %d"
+CP.GuideTab.QUEST_TURNINS = "Turn in what the steps above make."
+
+-- Details for a specialization's quest step: the skill and level the quest asks, and the turn-ins
+-- with what the bags, bank and mail hold. Nothing to craft here.
+local function fillQuestDetails(row)
+    local d = ui.details
+    local e = row.specQuest
+    noStrip()
+    d.pin.target = nil
+    d.pin:Hide()
+    d.title:SetText(CP.Specs.TURN_IN:format(e.name))
+    d.title:SetTextColor(unpack(S.color.title))
+    local status = CP.GuideTab.QUEST_STATUS:format(row.at)
+    if e.level then
+        local level = CP.GuideTab.QUEST_LEVEL:format(e.level)
+        local have = CP.Guide.PlayerLevel()
+        status = status .. "  ·  " .. ((have and have < e.level) and ink("warn", level) or level)
+    end
+    d.status:SetText(skillInk(status))
+    d.status:SetTextColor(unpack(S.color.label))
+    local turnins = e.turnins or {}
+    for i = #d.rows + 1, #turnins do reagentRow(d, i) end
+    for i, line in ipairs(d.rows) do
+        local pair = turnins[i]
+        line:SetShown(pair ~= nil)
+        if pair then
+            local held = CP.Purchases.Have(pair[1])
+            line.itemID = pair[1]
+            line.icon:SetTexture(C_Item.GetItemIconByID(pair[1]))
+            line.name:SetText(CP.ItemName(pair[1]) or "…")
+            if not C_Item.GetItemNameByID(pair[1]) then watchName(pair[1]) end
+            line.count:SetText(("%d / %d"):format(held, pair[2]))
+            line.count:SetTextColor(unpack(S.Ramp(held, pair[2])))
+            line.per:SetText("")
+            line.tag:SetText("")
+            line.done:SetShown(held >= pair[2])
+        end
+    end
+    d.sale:SetText(#turnins > 0 and CP.GuideTab.QUEST_TURNINS or "")
+    d.sale:SetTextColor(unpack(S.color.label))
+    craftReset(d)
+    setCraftShown(false)
+    d.fish:Hide()
+    layoutCard()
+    d:Show()
+end
+CP.GuideTab.FillQuest = fillQuestDetails
+
 local function fillDetails(row)
     ui.details.pin.gatherRow = nil
     for _, line in ipairs(ui.details.rows) do
@@ -1456,6 +1521,7 @@ local function fillDetails(row)
     setCraftShown(true)
     if row.supplement then return fillExtraDetails(row) end
     if row.rank or row.train then return fillStopDetails(row) end
+    if row.specQuest then return fillQuestDetails(row) end
     if CP.Deskill.Is(row.recipe) then return fillDeskillDetails(row) end
     local d = ui.details
     local r = row.recipe
@@ -1736,6 +1802,7 @@ local function rowTexts(row)
     if row.marker then return "", CP.GuideTab.NO_TRAINER.text, "" end
     if isGatherRow(row) then return gatherTexts(row) end
     if row.supplement then return "", row.supplement.name, CP.GuideTab.ExtraInfo(row.supplement) end
+    if row.specQuest then return tostring(row.at), CP.Specs.TURN_IN:format(row.specQuest.name), CP.GuideTab.QUEST_TAG end
     local words = row.cause and CP.GuideTab.CauseWords(row.cause) or ""
     local mark = words ~= "" and (" · " .. words) or ""
     if row.rank or row.train then
@@ -2047,6 +2114,11 @@ local function initRow(btn, row)
     local target = CP.Guide.WaypointFor(row, ui.live and ui.live.prof)
     btn.pin:SetShown(target ~= nil and row.key ~= pickOf(profID))
     btn.mark:SetShown(row.current)
+    if row.specQuest then
+        btn.name:SetTextColor(unpack(S.color.title))
+        btn.info:SetTextColor(unpack(S.color.label))
+        return
+    end
     if row.rank or row.train then
         btn.name:SetTextColor(unpack(S.color.title))
         local fee = row.rank and row.rank.kind == "trainer" and (row.rank.fee or 0)
@@ -2097,6 +2169,9 @@ function CP.GuideTab.Measure(rows)
     if ui.prof and ui.skillText then
         header = CP.Panel.TextWidth(ui.prof) + C.gap * 4 + CP.Panel.TextWidth(ui.skillText) + 2 * CP.Panel.BODY_PAD
     end
+    if ui.spec and ui.spec:IsShown() then
+        header = math.max(header, CP.Panel.TextWidth(ui.spec) + 2 * CP.Panel.BODY_PAD)
+    end
     return math.max(list, math.ceil(header), math.ceil(marker))
 end
 
@@ -2124,7 +2199,8 @@ local function fitHeader(with, count)
     local measure = function(text) return CP.Panel.TextWidth(ui.skillText, text) end
     local lines = CP.GuideTab.HeaderLines(with, count, math.max(1, room), measure)
     ui.skillText:SetText(table.concat(lines, "\n"))
-    ui.headerExtra = (#lines - 1) * S.LineHeight("body")
+    local spec = ui.spec:IsShown() and 1 or 0
+    ui.headerExtra = math.max(#lines - 1, spec) * S.LineHeight("body")
     ui.bar:SetPoint("TOPLEFT", 0, BAR_TOP - ui.headerExtra)
     ui.empty:SetPoint("TOPLEFT", 0, LIST_TOP - 4 - ui.headerExtra)
     ui.scroll:SetPoint("TOPLEFT", 0, LIST_TOP - ui.headerExtra)
@@ -2185,6 +2261,11 @@ end
 local function buildOne(c)
     ui.prof = S.Text(c, "title", S.color.title)
     ui.prof:SetPoint("TOPLEFT", 0, -2)
+
+    -- The learned specialization under the profession's name, in the card's secondary ink.
+    ui.spec = S.Text(c, "body", S.color.label)
+    ui.spec:SetPoint("TOPLEFT", ui.prof, "BOTTOMLEFT", 0, -1)
+    ui.spec:Hide()
 
     ui.skillText = S.Text(c, "body", S.color.label)
     ui.skillText:SetPoint("TOPRIGHT", 0, -2)
@@ -2456,7 +2537,7 @@ local function guideRows(live)
     local alone = aloneKeys(live, main)
     local all = withSides(joinedStops(live, main, alone), live.sides or {}, craftable)
     markCauses(live, main, all, alone)
-    return all
+    return CP.Specs.WithQuest(live, all)
 end
 
 -- The row the vendor Buy works from for `live`: the picked row while it belongs to this
@@ -2514,6 +2595,32 @@ for _, event in ipairs({ "ProfLost_SKILLS", "NEW_RECIPE_LEARNED", "BAG_UPDATE_DE
     end)
 end
 
+-- The step card's specialization choice lines for `live` (none for nil): a Daylight UI link each,
+-- whose click opens the chooser (Specs.OpenPreview).
+local function specLinks(live)
+    local d = ui.details
+    local lines = live and CP.Specs.Lines(live.prof.id, live.prof.skill) or {}
+    for i, l in ipairs(lines) do
+        local b = d.specs[i]
+        if not b then
+            b = S.Link(d, "small")
+            b:SetScript("OnClick", function(self)
+                local at = self.specLine
+                if at then CP.Specs.OpenPreview(at.line, at.group, self) end
+            end)
+            d.specs[i] = b
+        end
+        b.specLine = l
+        b.SetLabel(l.text)
+        b:Show()
+    end
+    for i = #lines + 1, #d.specs do
+        d.specs[i].specLine = nil
+        d.specs[i]:Hide()
+    end
+end
+CP.GuideTab.SpecLinks = function() return ui.details and ui.details.specs or {} end
+
 local function refreshOne()
     local live = CP.Window.Live()
     ui.live = live
@@ -2523,6 +2630,8 @@ local function refreshOne()
     ui.scrollBar:SetShown(not folded)
     if not live then
         ui.prof:SetText("")
+        ui.spec:Hide()
+        specLinks(nil)
         fitHeader(nil, "")
         ui.switch:Hide()
         ui.bar:SetValue(0)
@@ -2552,6 +2661,11 @@ local function refreshOne()
     elseif guide then
         rows = guideRows(live)
     end
+    local specName = guide and not ui.line and CP.Specs.HeaderText(p.id)
+    ui.spec:SetText(specName or "")
+    ui.spec:SetTextColor(unpack(S.color.label))
+    ui.spec:SetShown(specName ~= nil and specName ~= false)
+    specLinks(guide and not ui.line and live or nil)
     -- The professions that changed this plan, once, beside the skill.
     local with = not ui.line and CP.GuideTab.WithText(live)
     local skillText = ("%d / %d"):format(p.skill, p.max)
