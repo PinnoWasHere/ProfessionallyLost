@@ -210,6 +210,10 @@ Settings.LIST = {
       label = "Hide in combat",
       desc = "Hides the detached Gathering window during a fight and brings it back after. Attached, it hides with the guide window.",
       apply = function() if CP.Window then CP.Window.Update() end end },
+    { key = "vendorButton", group = "Vendors", kind = "toggle",
+      label = "Buy for guide button",
+      desc = "Shows Professionally Lost's Buy for guide button on vendor windows.",
+      apply = function() if CP.Buying then CP.Buying.Update() end end },
     { key = "itemTooltip", group = "Tooltips and bags", kind = "toggle",
       label = "Item tooltips",
       desc = "How many of the item your guides still need.",
@@ -287,6 +291,7 @@ Settings.GROUP_DESC = {
     ["Guides"] = "Each profession's steps from your skill to the cap, with what to craft, buy and gather.",
     ["Gathering window"] = "The window beside the guide window: what you can gather in your zone, and a route.",
     ["Guide window"] = "Move it in unlock mode (/dui unlock), or drag its title bar while its lock is open.",
+    ["Vendors"] = "What Professionally Lost adds to vendor windows.",
     ["Tooltips and bags"] = "Lines the guides add to the game's tooltips and bags.",
     ["Prices"] = "The game lets one addon scan the auction house at a time. Pick the one Professionally Lost takes prices from; the others fill gaps.",
     ["Glowey's Recipes"] = "Glowey's Recipes can do these jobs too, and its options page has the same switches. "

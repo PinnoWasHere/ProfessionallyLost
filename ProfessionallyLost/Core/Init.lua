@@ -30,6 +30,7 @@ local DEFAULTS = {
     neededMarks = true,   -- a dot on bag slots holding items the guides still need
     route = true,         -- the gathering route on the map (the panel's pin); off is saved as false
     routeOnMap = true,    -- the route's line and stops drawn on the maps (the world map's button)
+    vendorButton = true,  -- the Buy for guide button on vendor windows
     minimapButton = true, -- the minimap button; LibDBIcon's hide follows it
     whatsNew = true,      -- What's New once after each update (UI/News.lua)
     newerNotice = true,   -- a note when another player runs a newer ProfLost (Engine/Peers.lua)

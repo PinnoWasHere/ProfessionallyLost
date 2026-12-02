@@ -14,6 +14,7 @@ local BEFORE = {
     textScale = 1, windowOpacity = 0.85, font = "general",
     -- Added after the tidy, on by default.
     whatsNew = true, newerNotice = true, openWithProfession = true,
+    vendorButton = true,
 }
 
 -- Glowey's Recipes' own labels, used as they stand on its page (owner, 2026-11-27).
@@ -26,6 +27,7 @@ local ORDER = {
                         "hideInCombat", "openWithProfession", "minimapButton" } },
     { "Gathering window", { "gatherAttached", "gatherSide", "Gathering window scale", "vendorAlerts",
                            "mapIcons", "otherZones", "gatherHideInCombat" } },
+    { "Vendors", { "vendorButton" } },
     { "Tooltips and bags", { "itemTooltip", "unitTooltip", "neededMarks" } },
     { "Prices", { "Price Addon", "note" } },
     { "Glowey's Recipes", { "Leveling guide", "Buy lists", "Trainer panel", "Guide line in item tooltips",

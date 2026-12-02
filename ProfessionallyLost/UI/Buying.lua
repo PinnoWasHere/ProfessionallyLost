@@ -540,6 +540,8 @@ end
 Buying.DAYLIGHT_VENDOR = "DaylightUINpc"
 Buying.DAYLIGHT_EDGE, Buying.DAYLIGHT_FOOT_Y, Buying.DAYLIGHT_H = 16, 12, 28
 Buying.GAME_VENDOR = "MerchantFrame"
+Buying.GAME_PURSE = "MerchantMoneyFrame"   -- the money strip along the game window's bottom
+Buying.GAME_H, Buying.GAME_GAP, Buying.GAME_EDGE = 20, 6, 8
 Buying.CHECK_EVERY = 0.2
 Buying.LABEL = "Buy for guide"
 
@@ -554,6 +556,7 @@ function Buying.DaylightWindow()
 end
 
 function Buying.Host()
+    if CP.Settings.Current("vendorButton") == false then return nil end
     local npc = Buying.DaylightWindow()
     if type(npc) == "table" and npc.IsVisible and npc:IsVisible() then
         local page = type(npc.pages) == "table" and npc.pages.shop
@@ -567,7 +570,14 @@ function Buying.Host()
     end
     local game = rawget(_G, Buying.GAME_VENDOR)
     if type(game) == "table" and game.IsVisible and game:IsVisible() then
-        return { kind = "game MerchantFrame", window = game, on = game, point = "TOPLEFT", rel = "BOTTOMLEFT", x = 4, y = -4, h = S.BUTTON_H }
+        -- Inside the frame, in the money strip's free left part: its bottom right corner meets the purse's bottom left.
+        local purse = rawget(_G, Buying.GAME_PURSE)
+        if type(purse) == "table" and purse.GetObjectType then
+            return { kind = "game MerchantFrame", window = game, on = game, anchor = purse, point = "BOTTOMRIGHT", rel = "BOTTOMLEFT",
+                     x = -Buying.GAME_GAP, y = 0, h = Buying.GAME_H }
+        end
+        return { kind = "game MerchantFrame", window = game, on = game, point = "BOTTOMLEFT", rel = "BOTTOMLEFT",
+                 x = Buying.GAME_EDGE, y = Buying.GAME_EDGE, h = Buying.GAME_H }
     end
     return nil
 end
@@ -678,7 +688,7 @@ end
 local function place(b, host)
     b:SetParent(host.on)
     b:ClearAllPoints()
-    b:SetPoint(host.point, host.on, host.rel, host.x, host.y)
+    b:SetPoint(host.point, host.anchor or host.on, host.rel, host.x, host.y)
     b:SetHeight(host.h)
     b:SetFrameStrata(host.window:GetFrameStrata())
     b:SetFrameLevel(host.window:GetFrameLevel() + 30)
@@ -811,7 +821,8 @@ function Buying.Update()
     local reason = Buying.Reason()
     traceState(host, reason)
     b = b or makeButton()
-    if not (vendor.host and vendor.host.window == host.window and vendor.host.on == host.on) then
+    if not (vendor.host and vendor.host.window == host.window and vendor.host.on == host.on
+          and vendor.host.anchor == host.anchor) then
         vendor.host = host
         place(b, host)
     end
