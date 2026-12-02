@@ -1,14 +1,14 @@
 local _, CP = ...
 if CP.stopped then return end
 
--- Generated from 1.60.1.71037 game data; do not edit by hand. Data fixes are welcome as a PR or a data-error issue.
+-- Generated from 1.60.1.71139 game data; do not edit by hand. Data fixes are welcome as a PR or a data-error issue.
 -- Forever learn levels from GUIDZ, MIT License, Copyright (c) 2026 Martin Pipal.
 -- Data: ForeverDB.net (https://foreverdb.net), build 1.60.1.71037. Reuse requires this credit: see LICENSE.txt (GPL-3.0 section 7(b)).
 
 CP.Guides = CP.Guides or {}
 CP.Guides[333] = {
     name = "Enchanting",
-    build = "1.60.1.71037",
+    build = "1.60.1.71139",
     steps = {
         { spell = 7418, from = 1, to = 25, crafts = 31, alt = { 7428 } },
         { spell = 7420, from = 25, to = 76, crafts = 52, alt = { 7428, 7443, 14293 } },

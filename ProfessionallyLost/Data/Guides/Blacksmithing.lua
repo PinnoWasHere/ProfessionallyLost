@@ -1,13 +1,13 @@
 local _, CP = ...
 if CP.stopped then return end
 
--- Generated from 1.60.1.71037 game data; do not edit by hand. Data fixes are welcome as a PR or a data-error issue.
+-- Generated from 1.60.1.71139 game data; do not edit by hand. Data fixes are welcome as a PR or a data-error issue.
 -- Forever learn levels from GUIDZ, MIT License, Copyright (c) 2026 Martin Pipal.
 
 CP.Guides = CP.Guides or {}
 CP.Guides[164] = {
     name = "Blacksmithing",
-    build = "1.60.1.71037",
+    build = "1.60.1.71139",
     steps = {
         { spell = 2660, from = 1, to = 38, crafts = 48, alt = { 3115, 2663, 12260 } },
         { spell = 3320, from = 38, to = 84, crafts = 139, alt = { 2662, 2661, 3319 } },
