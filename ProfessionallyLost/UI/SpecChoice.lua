@@ -1,13 +1,10 @@
 local _, CP = ...
 if CP.stopped then return end
 
--- The specialization choice: the step card's choice line opens the chooser, a pick asks first in
+-- The specialization choice: the preview window (UI/SpecPreview.lua) chooses, a pick asks first in
 -- Daylight UI's question box (Options/Widgets.lua W.Ask), and learning or unlearning a
 -- specialization in game says so in the same box and replans. Without the box a pick applies
 -- at once and the notes go to chat.
---
--- The chooser stands in for the preview window until it is built: Daylight UI's menu (API.Menu)
--- with the same choices the window's footer will offer.
 
 local Specs = CP.Specs
 
@@ -57,6 +54,7 @@ end
 local function redraw()
     if CP.Buying then CP.Buying.Changed() end
     if CP.Panel then CP.Panel:Refresh() end
+    if CP.SpecPreview then CP.SpecPreview.Refresh() end
 end
 
 -- Saves `e` as the pick of its group on `line`. The route stays; the guide adds its quest steps.
@@ -83,60 +81,6 @@ function Specs.AskClear(line, group)
     if not e then return end
     confirm(Specs.CLEAR_TITLE:format(e.name), Specs.CLEAR_TEXT, Specs.CLEAR_YES,
         function() Specs.Clear(line, group) end)
-end
-
--- The chooser's lines for group `group` of `line`: { key, text, hint } in order. Learned, it
--- only says so. Else each specialization's Choose, then Clear pick while a pick stands, else
--- No specialization.
-function Specs.MenuLines(line, group)
-    local held = Specs.Held(line, group)
-    if held then return { { key = "held", text = Specs.LEARNED:format(held.name), hint = true } } end
-    local out = {}
-    for _, e in ipairs(Specs.InGroup(line, group)) do
-        out[#out + 1] = { key = "choose:" .. e.spell, text = Specs.GO_YES:format(e.name), entry = e }
-    end
-    if Specs.Picked(line, group) then
-        out[#out + 1] = { key = "clear", text = Specs.CLEAR_YES }
-    else
-        out[#out + 1] = { key = "none", text = Specs.NONE }
-    end
-    return out
-end
-
--- Runs chooser line `key` of group `group` on `line`.
-function Specs.MenuPick(line, group, key)
-    for _, m in ipairs(Specs.MenuLines(line, group)) do
-        if m.key == key and not m.hint then
-            if m.entry then
-                local picked = Specs.Picked(line, group)
-                if not (picked and picked.spell == m.entry.spell) then Specs.AskChoose(line, m.entry) end
-            elseif key == "clear" then
-                Specs.AskClear(line, group)
-            end
-            return true
-        end
-    end
-    return false
-end
-
--- Opens the chooser for profession `prof` (a line id), group `group` (main by default), under
--- `owner`. The preview window takes its place in a later lane. False when nothing opened.
-function Specs.OpenPreview(prof, group, owner)
-    group = group or "main"
-    local lines = Specs.MenuLines(prof, group)
-    local API = CP.Style.Daylight()
-    if not (API and type(API.Menu) == "function" and owner) then return false end
-    local keys, values, hints, current = {}, {}, {}, nil
-    local picked = Specs.Picked(prof, group)
-    for i, m in ipairs(lines) do
-        keys[i], values[m.key] = m.key, m.text
-        if m.hint then hints[m.key] = true end
-        if picked and m.entry and m.entry.spell == picked.spell then current = m.key end
-    end
-    Specs.menu = { prof = prof, group = group, owner = owner }
-    local ok = pcall(API.Menu, owner, keys, values, current, function(key) Specs.MenuPick(prof, group, key) end,
-        nil, { hints = hints })
-    return ok
 end
 
 -- Learned and unlearned --------------------------------------------------------------

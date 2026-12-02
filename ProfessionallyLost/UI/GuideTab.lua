@@ -19,7 +19,7 @@ local LIST_GAP = 8   -- between the step list and the details box
 
 local ui = {}
 -- Read by other tabs and tests: `ui.rows` holds the last step rows drawn, `ui.drawn` those rows with
--- the extras under the current step, `ui.shown` the list's own rows (`ui.drawn` and the
+-- the extras under the current step and the specialization rows (Specs.WithRows), `ui.shown` the list's own rows (`ui.drawn` and the
 -- "No More Trainer Recipes" marker, which stands before `ui.markerRow`).
 CP.GuideTab = { ui = ui }
 
@@ -641,7 +641,7 @@ local function buildDetails(c)
     d.rows = {}
     for i = 1, REAGENT_ROWS do reagentRow(d, i) end
 
-    -- The specialization choice lines under the step (CP.Specs.Lines), one link each (specLinks).
+    -- The specialization row's link to its preview window (specLink).
     d.specs = {}
 
     -- Crafting happens on the player's click; works in any profession window.
@@ -1511,12 +1511,108 @@ local function fillQuestDetails(row)
 end
 CP.GuideTab.FillQuest = fillQuestDetails
 
+-- The step list's specialization row: its info column and its card's words.
+CP.GuideTab.SPEC_INFO = "level %d"
+CP.GuideTab.SPEC_STATUS = "Opens at skill %d"
+CP.GuideTab.SPEC_QUEST = "%s · %s"
+CP.GuideTab.SPEC_GIVER = "from %s, %s"
+CP.GuideTab.SPEC_EACH = "Each specialization has its own quest. Compare what they unlock before you choose."
+CP.GuideTab.SPEC_LEARNED = "The guide plans with its recipes where they're cheaper."
+CP.GuideTab.SPEC_OPEN = "See what each specialization unlocks"
+CP.GuideTab.SPEC_OPEN_HELD = "See what %s unlocks"
+
+-- The card's one link, which opens the preview window for `row` (none for nil).
+local function specLink(row)
+    local d = ui.details
+    local b = d.specs[1]
+    if row and not b then
+        b = S.Link(d, "small")
+        b:SetScript("OnClick", function(self)
+            local at = self.specRow
+            if at then CP.Specs.OpenPreview(at.line, at.group, self) end
+        end)
+        d.specs[1] = b
+    end
+    if not b then return end
+    b.specRow = row
+    if not row then return b:Hide() end
+    local G = CP.GuideTab
+    b.SetLabel(row.state == "learned" and G.SPEC_OPEN_HELD:format(row.entry.name) or G.SPEC_OPEN)
+    b:Show()
+end
+CP.GuideTab.SpecLinks = function() return ui.details and ui.details.specs or {} end
+
+-- Where `quest`'s giver nearest the player stands: "from Name, Zone (x, y)", or nil.
+function CP.GuideTab.GiverText(quest)
+    local npcs = quest and quest.npcs
+    if not (npcs and #npcs > 0) then return nil end
+    local target = CP.Waypoint.NearestFor({ npcs = CP.Specs.Table("npcs") }, { npcs = npcs })
+    if not target then return nil end
+    return CP.GuideTab.SPEC_GIVER:format(target.name, CP.Waypoint.Describe(target))
+end
+
+-- Details for a specialization row: where it opens and its quest's level; with a pick, the quest,
+-- its giver and the turn-ins with what the bags, bank and mail hold. The link under them opens
+-- the preview window. Nothing to craft here.
+local function fillSpecDetails(row)
+    local d, G, Specs = ui.details, CP.GuideTab, CP.Specs
+    noStrip()
+    d.pin.target = nil
+    d.pin:Hide()
+    d.title:SetText(row.text)
+    d.title:SetTextColor(unpack(S.color.title))
+    local level = row.entry and row.entry.level or Specs.Level(row.line, row.group)
+    local status = G.SPEC_STATUS:format(Specs.Point(row.line, row.group) or row.at)
+    if level and row.state ~= "learned" then
+        local words = Specs.AT_LEVEL:format(level)
+        local have = CP.Guide.PlayerLevel()
+        status = status .. "  ·  " .. ((have and have < level) and ink("warn", words) or words)
+    end
+    local quest = row.state == "picked" and Specs.Quest(row.entry)
+    if quest and quest.name then
+        local giver = G.GiverText(quest)
+        status = status .. "\n" .. (giver and G.SPEC_QUEST:format(quest.name, giver) or quest.name)
+    end
+    d.status:SetText(skillInk(status))
+    d.status:SetTextColor(unpack(S.color.label))
+    local turnins = quest and Specs.TurnIns(row.entry) or {}
+    for i = #d.rows + 1, #turnins do reagentRow(d, i) end
+    for i, line in ipairs(d.rows) do
+        local pair = turnins[i]
+        line:SetShown(pair ~= nil)
+        if pair then
+            local held = CP.Purchases.Have(pair[1])
+            line.itemID = pair[1]
+            line.icon:SetTexture(C_Item.GetItemIconByID(pair[1]))
+            line.name:SetText(CP.ItemName(pair[1]) or "…")
+            if not C_Item.GetItemNameByID(pair[1]) then watchName(pair[1]) end
+            line.count:SetText(("%d / %d"):format(held, pair[2]))
+            line.count:SetTextColor(unpack(S.Ramp(held, pair[2])))
+            line.per:SetText("")
+            line.tag:SetText("")
+            line.done:SetShown(held >= pair[2])
+        end
+    end
+    local sale = row.state == "available" and G.SPEC_EACH or row.state == "learned" and G.SPEC_LEARNED or ""
+    d.sale:SetText(sale)
+    d.sale:SetTextColor(unpack(S.color.label))
+    craftReset(d)
+    setCraftShown(false)
+    d.fish:Hide()
+    specLink(row)
+    layoutCard()
+    d:Show()
+end
+CP.GuideTab.FillSpec = fillSpecDetails
+
 local function fillDetails(row)
+    specLink(nil)
     ui.details.pin.gatherRow = nil
     for _, line in ipairs(ui.details.rows) do
         line.nav = nil
         line.pin:Hide()
     end
+    if row.specRow then return fillSpecDetails(row) end
     if isGatherRow(row) then return fillGatherDetails(row) end
     setCraftShown(true)
     if row.supplement then return fillExtraDetails(row) end
@@ -1803,6 +1899,10 @@ local function rowTexts(row)
     if isGatherRow(row) then return gatherTexts(row) end
     if row.supplement then return "", row.supplement.name, CP.GuideTab.ExtraInfo(row.supplement) end
     if row.specQuest then return tostring(row.at), CP.Specs.TURN_IN:format(row.specQuest.name), CP.GuideTab.QUEST_TAG end
+    if row.specRow then
+        local level = row.state ~= "learned" and (row.entry and row.entry.level or CP.Specs.Level(row.line, row.group))
+        return tostring(row.at), row.text, level and CP.GuideTab.SPEC_INFO:format(level) or ""
+    end
     local words = row.cause and CP.GuideTab.CauseWords(row.cause) or ""
     local mark = words ~= "" and (" · " .. words) or ""
     if row.rank or row.train then
@@ -2114,7 +2214,7 @@ local function initRow(btn, row)
     local target = CP.Guide.WaypointFor(row, ui.live and ui.live.prof)
     btn.pin:SetShown(target ~= nil and row.key ~= pickOf(profID))
     btn.mark:SetShown(row.current)
-    if row.specQuest then
+    if row.specQuest or row.specRow then
         btn.name:SetTextColor(unpack(S.color.title))
         btn.info:SetTextColor(unpack(S.color.label))
         return
@@ -2595,32 +2695,6 @@ for _, event in ipairs({ "ProfLost_SKILLS", "NEW_RECIPE_LEARNED", "BAG_UPDATE_DE
     end)
 end
 
--- The step card's specialization choice lines for `live` (none for nil): a Daylight UI link each,
--- whose click opens the chooser (Specs.OpenPreview).
-local function specLinks(live)
-    local d = ui.details
-    local lines = live and CP.Specs.Lines(live.prof.id, live.prof.skill) or {}
-    for i, l in ipairs(lines) do
-        local b = d.specs[i]
-        if not b then
-            b = S.Link(d, "small")
-            b:SetScript("OnClick", function(self)
-                local at = self.specLine
-                if at then CP.Specs.OpenPreview(at.line, at.group, self) end
-            end)
-            d.specs[i] = b
-        end
-        b.specLine = l
-        b.SetLabel(l.text)
-        b:Show()
-    end
-    for i = #lines + 1, #d.specs do
-        d.specs[i].specLine = nil
-        d.specs[i]:Hide()
-    end
-end
-CP.GuideTab.SpecLinks = function() return ui.details and ui.details.specs or {} end
-
 local function refreshOne()
     local live = CP.Window.Live()
     ui.live = live
@@ -2631,7 +2705,6 @@ local function refreshOne()
     if not live then
         ui.prof:SetText("")
         ui.spec:Hide()
-        specLinks(nil)
         fitHeader(nil, "")
         ui.switch:Hide()
         ui.bar:SetValue(0)
@@ -2665,7 +2738,6 @@ local function refreshOne()
     ui.spec:SetText(specName or "")
     ui.spec:SetTextColor(unpack(S.color.label))
     ui.spec:SetShown(specName ~= nil and specName ~= false)
-    specLinks(guide and not ui.line and live or nil)
     -- The professions that changed this plan, once, beside the skill.
     local with = not ui.line and CP.GuideTab.WithText(live)
     local skillText = ("%d / %d"):format(p.skill, p.max)
@@ -2684,7 +2756,10 @@ local function refreshOne()
     if CP.CraftRows and not live.offline then CP.CraftRows.Set(stepMarks(rows, live.alias)) end
     ui.rows = rows
     local extraList = {}
-    if guide and not ui.line then rows, extraList = withExtras(live, rows) end
+    if guide and not ui.line then
+        rows, extraList = withExtras(live, rows)
+        rows = CP.Specs.WithRows(p.id, p.skill, rows)
+    end
     ui.drawn, ui.extraCount = rows, #extraList
     -- Only the list draws the marker: picks, counts, Next up and Buy read the rows without it.
     local shown = rows
@@ -2707,7 +2782,14 @@ local function refreshOne()
         end
     end
     if not chosen and rows[1] then
-        chosen = rows[1]
+        -- The current step, not a specialization row ahead of it.
+        for _, row in ipairs(rows) do
+            if not row.specRow then
+                chosen = row
+                break
+            end
+        end
+        chosen = chosen or rows[1]
         displaced[p.id] = picked ~= nil and { key = picked, skill = p.skill } or away
         picks()[p.id] = chosen.key
     end
