@@ -50,6 +50,7 @@ Engine\Deskill.lua
 Engine\Peers.lua
 Engine\Impromptu.lua
 Engine\Trip.lua
+Engine\Specs.lua
 Pricing\Provider.lua
 Pricing\Scan.lua
 
@@ -103,3 +104,4 @@ UI\Preview.lua
 UI\Plugin.lua
 UI\News.lua
 UI\PriceAsk.lua
+UI\SpecChoice.lua

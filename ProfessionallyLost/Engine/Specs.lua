@@ -1,0 +1,328 @@
+local _, CP = ...
+if CP.stopped then return end
+
+-- Profession specializations: which ones a profession offers, which the player holds, the
+-- pick the player made in the guide, and the quest steps a pick adds. Pure logic, so it runs
+-- headless. The choice line, the confirmations and the learn popups are UI/SpecChoice.lua's.
+--
+-- A pick changes only the quest steps: its turn-in crafts and a "Turn in and learn" step. The
+-- route stays the regular one until the specialization is learned; Prof.SpecKey then replans it.
+
+local Specs = {}
+CP.Specs = Specs
+
+-- Every specialization by profession line, in this module's shape: spell, name, group ("main", or
+-- "master" for the schools that follow `after`), the skill and level its quest asks, the last quest
+-- per side (A, H) and the quest chain per side (`chains`, each quest's turn-ins in `items`).
+--
+-- Data/Specializations.lua (CP.Specializations) is the source; Specs.All reads it. SEED holds the
+-- same spells, quests, skills and levels (client DB2 and classic-db, 2026-12-01) for a build without
+-- that file. It has no turn-ins.
+Specs.SEED = {
+    [164] = {
+        { spell = 9788, name = "Armorsmith", group = "main", skill = 200, level = 40, quests = { A = 5283, H = 5301 } },
+        { spell = 9787, name = "Weaponsmith", group = "main", skill = 200, level = 40, quests = { A = 5284, H = 5302 } },
+        { spell = 17041, name = "Master Axesmith", group = "master", after = 9787 },
+        { spell = 17040, name = "Master Hammersmith", group = "master", after = 9787 },
+        { spell = 17039, name = "Master Swordsmith", group = "master", after = 9787 },
+    },
+    [165] = {
+        { spell = 10656, name = "Dragonscale Leatherworking", group = "main", skill = 225, level = 40,
+          quests = { A = 5141, H = 5145 } },
+        { spell = 10658, name = "Elemental Leatherworking", group = "main", skill = 225, level = 40,
+          quests = { A = 5144, H = 5146 } },
+        { spell = 10660, name = "Tribal Leatherworking", group = "main", skill = 225, level = 40,
+          quests = { A = 5143, H = 5148 } },
+    },
+    [202] = {
+        { spell = 20219, name = "Gnomish Engineer", group = "main", skill = 200, level = 30,
+          quests = { A = 3641, H = 3643 } },
+        { spell = 20222, name = "Goblin Engineer", group = "main", skill = 200, level = 30,
+          quests = { A = 3639, H = 3639 } },
+    },
+}
+
+Specs.GROUPS = { "main", "master" }
+
+-- The choice line's words.
+Specs.AVAILABLE = "Specialization available"
+Specs.AT_LEVEL = "quest at level %d"
+Specs.PICKED = "Specialization: %s · not learned yet"
+Specs.LEARNED = "%s learned"
+Specs.TURN_IN = "Turn in and learn %s"
+Specs.SEP = " · "
+
+-- CP.Specializations.specs in this module's shape, by line, each list by name. A quest entry with no
+-- side serves both.
+local function fromData(specs)
+    local out = {}
+    for spell, s in pairs(specs) do
+        local e = { spell = spell, name = s.name, group = s.parent and "master" or "main", after = s.parent,
+                    skill = s.skill, level = s.level, quests = {}, chains = {} }
+        for _, q in ipairs(s.quests or {}) do
+            local chain = q.chain or {}
+            for _, side in ipairs(q.side and { q.side } or { "A", "H" }) do
+                e.quests[side] = chain[#chain] and chain[#chain].id
+                e.chains[side] = chain
+            end
+        end
+        out[s.line] = out[s.line] or {}
+        table.insert(out[s.line], e)
+    end
+    for _, list in pairs(out) do
+        table.sort(list, function(a, b) return a.name < b.name end)
+    end
+    return out
+end
+
+local built, builtFrom
+
+-- Every specialization, line -> list: the data file's, else SEED.
+function Specs.All()
+    local data = rawget(CP, "Specializations")
+    local specs = type(data) == "table" and data.specs
+    if type(specs) ~= "table" then return Specs.SEED end
+    if builtFrom ~= specs then built, builtFrom = fromData(specs), specs end
+    return built
+end
+
+-- Profession `line`'s specializations.
+function Specs.List(line)
+    return Specs.All()[line] or {}
+end
+
+-- What `e`'s quest chain for the player's side asks to turn in, { item, count } in order, each item
+-- once.
+function Specs.TurnIns(e)
+    local side = CP.Sourcing.Side()
+    local chain = e.chains and side and e.chains[side] or {}
+    local out, at = {}, {}
+    for _, q in ipairs(chain) do
+        for _, pair in ipairs(q.items or {}) do
+            local i = at[pair[1]]
+            if i then
+                out[i][2] = out[i][2] + pair[2]
+            else
+                out[#out + 1] = { pair[1], pair[2] }
+                at[pair[1]] = #out
+            end
+        end
+    end
+    return out
+end
+
+-- The specialization of spell `spell` and its profession line, or nil.
+function Specs.Info(spell)
+    local data = Specs.All()
+    for line, list in pairs(data) do
+        for _, e in ipairs(list) do
+            if e.spell == spell then return e, line end
+        end
+    end
+    return nil
+end
+
+-- Group `group`'s specializations of `line`.
+function Specs.InGroup(line, group)
+    local out = {}
+    for _, e in ipairs(Specs.List(line)) do
+        if (e.group or "main") == group then out[#out + 1] = e end
+    end
+    return out
+end
+
+-- The lowest of `field` across `list`, or nil when none says.
+local function lowest(list, field)
+    local low
+    for _, e in ipairs(list) do
+        local v = e[field]
+        if type(v) == "number" and (not low or v < low) then low = v end
+    end
+    return low
+end
+
+-- The skill where group `group` of `line` opens: its quests' lowest skill. A group whose
+-- quests name no skill (the master schools) opens at the main group's point.
+function Specs.Point(line, group)
+    local list = Specs.InGroup(line, group or "main")
+    return lowest(list, "skill") or (group ~= "main" and lowest(Specs.InGroup(line, "main"), "skill")) or nil
+end
+
+-- The lowest level a quest of group `group` asks, or nil when none says.
+function Specs.Level(line, group)
+    return lowest(Specs.InGroup(line, group), "level")
+end
+
+-- The specialization of group `group` the player holds, or nil.
+function Specs.Held(line, group)
+    for _, e in ipairs(Specs.InGroup(line, group)) do
+        if CP.Professions.Holds(e.spell) then return e end
+    end
+    return nil
+end
+
+-- The specializations of `line` the player holds, main first.
+function Specs.Learned(line)
+    local out = {}
+    for _, group in ipairs(Specs.GROUPS) do
+        local e = Specs.Held(line, group)
+        if e then out[#out + 1] = e end
+    end
+    return out
+end
+
+-- The guide header's line under the profession name: the learned specializations, never a pick.
+function Specs.HeaderText(line)
+    local names = {}
+    for _, e in ipairs(Specs.Learned(line)) do names[#names + 1] = e.name end
+    if #names == 0 then return nil end
+    return table.concat(names, Specs.SEP)
+end
+
+-- Picks ----------------------------------------------------------------------------
+
+-- The character's picks: charDB.specPicks[line][group] = spell.
+local function picks(line, make)
+    local db = CP.charDB
+    if not db then return nil end
+    if make then
+        db.specPicks = db.specPicks or {}
+        db.specPicks[line] = db.specPicks[line] or {}
+    end
+    return db.specPicks and db.specPicks[line]
+end
+
+-- The picked specialization of group `group`, or nil. A pick the data no longer holds reads as none.
+function Specs.Picked(line, group)
+    local set = picks(line)
+    local spell = set and set[group]
+    if not spell then return nil end
+    for _, e in ipairs(Specs.InGroup(line, group)) do
+        if e.spell == spell then return e end
+    end
+    return nil
+end
+
+-- Saves spell `spell` as group `group`'s pick (nil clears it).
+function Specs.SetPick(line, group, spell)
+    local set = picks(line, spell ~= nil)
+    if set then set[group] = spell end
+end
+
+-- The choice line -------------------------------------------------------------------
+
+-- True when group `group` of `line` offers its choice at skill `skill`: at or past its point, and
+-- for the master schools with the specialization they follow held.
+function Specs.Open(line, group, skill)
+    local list = Specs.InGroup(line, group)
+    if #list == 0 then return false end
+    for _, e in ipairs(list) do
+        if e.after and not CP.Professions.Holds(e.after) then return false end
+    end
+    local point = Specs.Point(line, group)
+    return point == nil or (skill or 0) >= point
+end
+
+-- The step card's choice lines for `line` at skill `skill`: { group, state, text, entry } per open
+-- group. A learned specialization wins over the pick.
+function Specs.Lines(line, skill)
+    local out = {}
+    for _, group in ipairs(Specs.GROUPS) do
+        if Specs.Open(line, group, skill) then
+            local held, picked = Specs.Held(line, group), Specs.Picked(line, group)
+            local state, text, entry
+            if held then
+                state, text, entry = "learned", Specs.LEARNED:format(held.name), held
+            elseif picked then
+                state, text, entry = "picked", Specs.PICKED:format(picked.name), picked
+            else
+                local level = Specs.Level(line, group)
+                state = "available"
+                text = level and (Specs.AVAILABLE .. Specs.SEP .. Specs.AT_LEVEL:format(level)) or Specs.AVAILABLE
+            end
+            out[#out + 1] = { line = line, group = group, state = state, text = text, entry = entry }
+        end
+    end
+    return out
+end
+
+-- Quest steps ---------------------------------------------------------------------
+
+-- The guide recipe that makes `item`, or nil; the lowest spell id when several do.
+local function maker(guide, item)
+    local best
+    for id, r in pairs(guide.recipes or {}) do
+        if r.makes == item and (not best or id < best) then best = id end
+    end
+    return best
+end
+
+-- Skill points `crafts` crafts of `recipe` give from `from`, by each craft's chance; none once grey.
+function Specs.Ups(recipe, from, crafts)
+    local s = from
+    for _ = 1, crafts do
+        local p = CP.Guide.Chance(recipe, math.floor(s))
+        if p <= 0 then break end
+        s = s + p * math.max(1, recipe.ups or 1)
+    end
+    return math.floor(s - from)
+end
+
+-- The quest steps for `live`'s picks not yet learned, each group's at its point (or the player's
+-- skill, once past it): the turn-in crafts, then "Turn in and learn <name>".
+function Specs.QuestRows(live)
+    local p, guide = live and live.prof, live and live.guide
+    if not (p and guide) then return {} end
+    local out = {}
+    local alias, learned = live.alias or {}, live.learned or {}
+    local craftable = {}
+    for _, r in ipairs(live.recipes or {}) do craftable[r.id] = r.craftable end
+    for _, group in ipairs(Specs.GROUPS) do
+        local e = Specs.Open(p.id, group, p.skill) and not Specs.Held(p.id, group) and Specs.Picked(p.id, group)
+        if e then
+            local at = math.max(Specs.Point(p.id, group) or p.skill, p.skill)
+            for _, pair in ipairs(Specs.TurnIns(e)) do
+                local id = maker(guide, pair[1])
+                local r = id and guide.recipes[id]
+                if r then
+                    local crafts = math.ceil(pair[2] / (r.yield or 1))
+                    local live_id = alias[id] or id
+                    out[#out + 1] = {
+                        key = ("spec:%d:%d"):format(e.spell, id), turnin = e, spell = id, recipe = r,
+                        from = at, to = at + Specs.Ups(r, at, crafts), crafts = crafts,
+                        learned = learned[live_id] == true, craftable = craftable[live_id] or 0,
+                    }
+                end
+            end
+            out[#out + 1] = { key = "spec:" .. e.spell, specQuest = e, at = at }
+        end
+    end
+    return out
+end
+
+-- Where a row stands on the skill line, for placing the quest steps.
+local function rowAt(row)
+    if row.side or row.supplement then return nil end
+    if row.rank or row.train then return row.at or (row.rank or row.train).skill end
+    return row.from
+end
+
+-- `rows` with `live`'s quest steps placed before the first row at or past their skill.
+function Specs.WithQuest(live, rows)
+    local extra = Specs.QuestRows(live)
+    if #extra == 0 then return rows end
+    local out, placed = {}, false
+    local at = extra[#extra].at
+    for _, row in ipairs(rows) do
+        local here = rowAt(row)
+        if not placed and here and here >= at then
+            for _, q in ipairs(extra) do out[#out + 1] = q end
+            placed = true
+        end
+        out[#out + 1] = row
+    end
+    if not placed then
+        for _, q in ipairs(extra) do out[#out + 1] = q end
+    end
+    return out
+end
