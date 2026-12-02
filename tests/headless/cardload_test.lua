@@ -21,6 +21,8 @@ T.test("a material whose item data loads late shows its name without re-picking 
                        bags = { [HEAVY_LEATHER] = 60, [FINE_THREAD] = 20 } })
     World.set(CP.db, "hideInCombat", false)
     World.set(CP.charDB, "guideMode", "one")
+    -- The "…" stand-in shows only for an item no shipped data names.
+    World.set(CP, "ItemNames", {})
     local was = C_Item.GetItemNameByID
     local loaded = false
     World.patch("C_Item.GetItemNameByID", function(id)

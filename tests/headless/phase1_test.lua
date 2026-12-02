@@ -77,6 +77,8 @@ T.test("Reagents reads basic slots with bag counts", function()
         } }
     end)
     World.patch("C_Item.GetItemNameByID", function(id) return id == 2996 and "Bolt of Linen Cloth" or nil end)
+    -- The "…" stand-in shows only for an item no shipped data names.
+    World.set(CP, "ItemNames", {})
     World.patch("C_Item.GetItemIconByID", function() return 132889 end)
     World.patch("C_Item.GetItemCount", function(id) return id == 2996 and 5 or 0 end)
 

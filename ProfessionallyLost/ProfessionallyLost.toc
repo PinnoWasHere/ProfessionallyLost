@@ -67,6 +67,7 @@ Data\Gather.lua
 Data\Lanes.lua
 Data\SiteZones.lua
 Data\Disenchant.lua
+Data\ItemNames.lua
 
 UI\Style.lua
 UI\Host.lua

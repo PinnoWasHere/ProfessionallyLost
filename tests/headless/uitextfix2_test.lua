@@ -17,6 +17,8 @@ T.test("a Shop row whose name loads late fills in on its own", function()
         if id == ITEM and not loaded then return nil end
         return was(id)
     end)
+    -- The "…" stand-in shows only for an item no shipped data names.
+    World.set(CP, "ItemNames", {})
     local redraws = 0
     World.set(CP.Panel, "Changed", function() redraws = redraws + 1 end)
     local guide = { items = { [ITEM] = { 5, true } } }

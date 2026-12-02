@@ -207,11 +207,13 @@ function CP.RequestItem(id)
     if C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
 end
 
--- Item `id`'s name, or nil while it loads. A miss asks for it.
+-- Item `id`'s name: the client's, else the one Data/ItemNames.lua ships, else nil. A client miss
+-- asks the game for the name, and ProfLost_ITEM_LOADED redraws once it arrives.
 function CP.ItemName(id)
     local name = C_Item.GetItemNameByID(id)
-    if not name then CP.RequestItem(id) end
-    return name
+    if name then return name end
+    CP.RequestItem(id)
+    return CP.ItemNames and CP.ItemNames[id]
 end
 
 CP:On("GET_ITEM_INFO_RECEIVED", function(_, id)
