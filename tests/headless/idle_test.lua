@@ -281,3 +281,22 @@ T.test("a profession window open: only the guide window's own fold tab check", f
     T.advance(2)
     check("guide window")
 end)
+
+T.test("a specialization row's shine: one slow ticker while it shows, none once it hides", function()
+    login()
+    DaylightWorld.begin({ plugin = true, motion = true })
+    local btn = CreateFrame("Button", nil, UIParent)
+    btn:SetSize(300, 20)
+    CP.GuideTab.InitRow(btn, { specRow = true, key = "specrow:165:main", line = LW, group = "main",
+                               state = "available", text = CP.Specs.AVAILABLE, at = 225 })
+    World.onEnd(function() CP.Style.Shine(btn, btn.name, false) end)
+    T.eq(CP.Style.Shining(), true)
+    local t = tickers[#tickers]
+    T.eq(t.period, CP.Style.SHINE.every)
+    T.ok(t.where:find("^UI/Style.lua"), t.where)
+    check("idle")
+    btn:Hide()
+    T.advance(CP.Style.SHINE.every + 0.1)
+    T.eq(CP.Style.Shining(), false, "it stops once the row hides")
+    T.ok(t.handle:IsCancelled())
+end)

@@ -15,11 +15,13 @@ local held
 -- Daylight UI's question boxes asked, in order.
 local asked
 
--- A Horde character with `line` at `rank` holding `spells`; Daylight UI at API `minor`.
-local function scene(line, rank, spells, minor)
+-- A Horde character with `line` at `rank` holding `spells`; Daylight UI at API `minor`. `visual`
+-- lays frames out (tests/world/visual.lua), for the footer's rects.
+local function scene(line, rank, spells, minor, visual)
     held = {}
     for _, s in ipairs(spells or {}) do held[s] = true end
     asked = {}
+    if visual then Visual.begin() end
     MapWorld.begin({ zone = DUROTAR, level = 60, side = "Horde" })
     DaylightWorld.begin({ plugin = true, minor = minor })
     World.set(DaylightUI.Widgets, "Ask", function(spec) asked[#asked + 1] = spec end)
@@ -219,16 +221,28 @@ end)
 
 -- The footer -----------------------------------------------------------------------------
 
+-- `text` without colour codes.
+local function plain(text) return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+
 T.test("the footer: the quest, then No specialization and Choose; No specialization closes and changes nothing", function()
     scene(LW, 225)
     Specs.OpenPreview(LW, "main")
     local f = Preview.ui.frame
     click(f.tabs[2])
-    local quest = Specs.Quest(Specs.Info(ELEMENTAL))
-    T.ok(f.quest:GetText():find(quest.name .. " · level 40", 1, true), f.quest:GetText())
-    T.ok(f.turnin:GetText():find("^Turn in: "), f.turnin:GetText())
+    T.eq(f.quest:GetText(), "Elemental Leatherworking quest · level 40")
+    local target = Preview.Giver(Specs.Quest(Specs.Info(ELEMENTAL)))
+    T.eq(target.name, "Brumn Winterhoof")
+    T.ok(f.giver:GetText():find("^Brumn Winterhoof · %a"), f.giver:GetText())
+    T.ok(not f.giver:GetText():find("(", 1, true), "no coordinates in the line: " .. f.giver:GetText())
+    T.eq(f.pin:IsShown(), true, "the waypoint pin")
+    local names = {}
+    for _, pair in ipairs(Specs.TurnIns(Specs.Info(ELEMENTAL))) do
+        names[#names + 1] = ("0/%d %s"):format(pair[2], CP.ItemName(pair[1]))
+    end
+    T.eq(plain(f.turnin:GetText()), "Turn in: " .. table.concat(names, ", "))
+    T.ok(f.turnin:GetText():find(CP.Style.Hex(CP.Style.Ramp(0, 2)) .. "0/2|r", 1, true), "have / need in its colour")
     T.eq(f.none.label:GetText(), "No specialization")
-    T.eq(f.choose.label:GetText(), "Choose Elemental Leatherworking")
+    T.eq(f.choose.label:GetText(), "Choose Elemental", "the short name")
     click(f.none)
     T.eq(f:IsShown(), false, "closed")
     T.eq(#asked, 0)
@@ -250,7 +264,7 @@ T.test("Choose asks first; then the footer offers Clear pick, which asks too", f
     click(f.choose)
     T.eq(#asked, 1, "Chosen asks nothing")
     click(f.tabs[1])
-    T.eq(f.choose.label:GetText(), "Choose Dragonscale Leatherworking", "another may replace the pick")
+    T.eq(f.choose.label:GetText(), "Choose Dragonscale", "another may replace the pick")
     click(f.none)
     T.eq(asked[2].title, "Clear Tribal Leatherworking?")
     T.eq(asked[2].yes, "Clear pick")
@@ -281,4 +295,133 @@ T.test("learned, the window reads only; another tab cannot be chosen", function(
     T.eq(CP.Style.IsOn(f.choose), false, "Choose stays off")
     click(f.choose)
     T.eq(#asked, 0, "and asks nothing")
+end)
+
+T.test("the footer's buttons sit on their own row under its text, right-aligned and apart", function()
+    scene(LW, 225, nil, nil, true)
+    Specs.OpenPreview(LW, "main")
+    local f = Preview.ui.frame
+    local function check(label)
+        local lowest = math.huge
+        for _, fs in ipairs({ f.quest, f.giver, f.turnin, f.status }) do
+            if fs:IsShown() then lowest = math.min(lowest, fs:GetBottom()) end
+        end
+        for _, b in ipairs({ f.none, f.choose }) do
+            if b:IsShown() then
+                T.ok(b:GetTop() <= lowest, ("%s: %s's top %s is under the text's bottom %s"):format(label,
+                    b.label:GetText(), b:GetTop(), lowest))
+            end
+        end
+        T.ok(f.none:GetRight() < f.choose:GetLeft(), label .. ": the buttons stand apart")
+        T.ok(math.abs(f.choose:GetRight() - (f:GetRight() - Preview.PAD)) < 0.5, label .. ": right-aligned")
+        T.ok(f.rule:GetBottom() >= f.quest:GetTop(), label .. ": the rule is over the footer")
+        T.ok(f.scroll:GetBottom() > f.rule:GetBottom(), label .. ": the items stay above the rule")
+        local pinL, giverR = f.pin:GetLeft(), f.giver:GetRight()
+        T.ok(pinL >= giverR and pinL - giverR <= Preview.FOOT.pin + 0.5, label .. ": the pin follows the giver")
+    end
+    for i = 1, 3 do
+        click(f.tabs[i])
+        check(Preview.ui.list[i].name)
+    end
+    click(f.tabs[2])
+    T.ok(f.turnin:GetNumLines() >= 2, "Elemental's turn-ins wrap")
+    -- The footer grows with its text: a longer turn-in list makes a taller footer.
+    click(f.tabs[2])
+    local tall = f.footH
+    World.set(CP.ItemNames, 7077, nil)
+    World.patch("C_Item.GetItemNameByID", function(id) return id == 7077 and string.rep("Long Name ", 12) or nil end)
+    Preview.Refresh()
+    T.ok(f.footH > tall, ("the footer grew: %s > %s"):format(f.footH, tall))
+    check("long names")
+end)
+
+T.test("learned, the footer drops its button row and ends under its note", function()
+    scene(LW, 250, { ELEMENTAL }, nil, true)
+    Specs.OpenPreview(LW, "main")
+    local f = Preview.ui.frame
+    T.eq(f.status:IsShown(), true)
+    T.ok(f.status:GetBottom() >= f:GetBottom() + Preview.FOOT.bottom - 0.5, "the note ends the footer")
+end)
+
+T.test("the giver pin's tooltip says where and how far, and its click sets the waypoint", function()
+    scene(LW, 225)
+    Specs.OpenPreview(LW, "main")
+    local f = Preview.ui.frame
+    click(f.tabs[2])
+    local lines = {}
+    World.set(GameTooltip, "SetText", function(_, text) lines[#lines + 1] = text end)
+    World.set(GameTooltip, "AddLine", function(_, text) lines[#lines + 1] = text end)
+    f.pin:GetScript("OnEnter")(f.pin)
+    T.eq(lines[1], "Brumn Winterhoof")
+    T.eq(lines[2], CP.Waypoint.Describe(f.pin.target), "the spot and the trip")
+    T.eq(lines[3], CP.GuideTab.NAV_CLICK)
+    local placed
+    World.set(CP.Waypoint, "Place", function(target) placed = target end)
+    click(f.pin)
+    T.eq(placed, f.pin.target)
+end)
+
+-- Item data -------------------------------------------------------------------------------
+
+T.test("an icon shows without the item cache: the client's item table, then GetItemInfoInstant", function()
+    scene(LW, 225)
+    World.patch("C_Item.GetItemInfo", function() return nil end)
+    World.patch("C_Item.GetItemIconByID", function(id) return 135000 + id end)
+    Specs.OpenPreview(LW, "main")
+    local b = Preview.ui.frame.items[1]
+    T.eq(b.icon.file, 135000 + b.it.item)
+    -- The question mark it gives an item it lacks counts as none; GetItemInfoInstant then answers.
+    World.patch("C_Item.GetItemIconByID", function() return 134400 end)
+    World.patch("C_Item.GetItemInfoInstant", function(id) return id, "Armor", "Leather", "INVTYPE_CHEST", 136000 + id, 4, 2 end)
+    Preview.Refresh()
+    T.eq(b.icon.file, 136000 + b.it.item)
+end)
+
+T.test("opening a tab asks the client for every item it shows or names", function()
+    scene(LW, 225)
+    local asks = {}
+    World.patch("C_Item.GetItemInfo", function() return nil end)
+    World.patch("C_Item.RequestLoadItemDataByID", function(id) asks[id] = true end)
+    Specs.OpenPreview(LW, "main")
+    click(Preview.ui.frame.tabs[2])
+    for _, b in ipairs(Preview.ui.frame.items) do
+        if b:IsShown() then
+            for _, id in ipairs(Preview.TipItems(b.it)) do T.ok(asks[id], "asked for " .. id) end
+        end
+    end
+    for _, pair in ipairs(Specs.TurnIns(Specs.Info(ELEMENTAL))) do T.ok(asks[pair[1]], "asked for turn-in " .. pair[1]) end
+end)
+
+T.test("the hovered button's tooltip draws again when its item or a material loads", function()
+    scene(LW, 225)
+    Specs.OpenPreview(LW, "main")
+    local b = Preview.ui.frame.items[1]
+    local draws = 0
+    World.set(GameTooltip, "SetHyperlink", function() draws = draws + 1 end)
+    b:GetScript("OnEnter")(b)
+    T.eq(draws, 1)
+    T.fire("GET_ITEM_INFO_RECEIVED", b.it.item, true)
+    T.eq(draws, 2, "its item loaded")
+    T.fire("GET_ITEM_INFO_RECEIVED", b.it.r.reagents[1][1], true)
+    T.eq(draws, 3, "a material loaded")
+    T.fire("GET_ITEM_INFO_RECEIVED", 1, true)
+    T.eq(draws, 3, "another item changes nothing")
+    b:GetScript("OnLeave")(b)
+    T.fire("GET_ITEM_INFO_RECEIVED", b.it.item, true)
+    T.eq(draws, 3, "no tooltip once the mouse left")
+end)
+
+T.test("a turn-in's name that loads late fills the footer in", function()
+    scene(LW, 225)
+    local first = Specs.TurnIns(Specs.Info(ELEMENTAL))[1][1]
+    local loaded = false
+    World.set(CP.ItemNames, first, nil)
+    World.patch("C_Item.GetItemNameByID", function(id) return (id ~= first or loaded) and ("Item " .. id) or nil end)
+    Specs.OpenPreview(LW, "main")
+    local f = Preview.ui.frame
+    click(f.tabs[2])
+    T.ok(plain(f.turnin:GetText()):find("0/2 …", 1, true), f.turnin:GetText())
+    loaded = true
+    T.fire("GET_ITEM_INFO_RECEIVED", first, true)
+    T.ok(plain(f.turnin:GetText()):find("0/2 Item " .. first, 1, true), f.turnin:GetText())
 end)

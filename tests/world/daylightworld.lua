@@ -53,7 +53,8 @@
 --     (no ease) and records the call (state.lights); HI is {1, 1, 1, 0.06}; Rule(parent, vertical)
 --     makes a faint 1 px line the caller anchors (state.rules).
 --   * [docs] Widgets.Link(parent, size, opts) (Options/Widgets.lua): a 20 px text button with b.text,
---     b.line, b.SetLabel(text), b.lit while hovered and its click sound on PostClick (state.links).
+--     b.line, b.SetLabel(text) and its click sound on PostClick (state.links). Hovered, b.lit is true,
+--     the underline b.line shows and the text takes the accent; at rest the text is faint (OFF).
 --   * [docs] Widgets.Bar(parent, h) is a StatusBar with b.track and b.fill (state.bars);
 --     Widgets.BarAccent(bar, alpha) records one paint per call (state.barAccents).
 --   * [docs] Fade (Fade.lua): State(key) answers now, goal, alpha, opacity for a key in
@@ -504,9 +505,16 @@ function DaylightWorld.begin(spec)
         b.text = b:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
         b.text:SetPoint("LEFT")
         b.line = b:CreateTexture(nil, "ARTWORK")
+        b.line:Hide()
         function b.SetLabel(text) b.text:SetText(text or "") end
-        b:SetScript("OnEnter", function() b.lit = true end)
-        b:SetScript("OnLeave", function() b.lit = false end)
+        -- Its hover look (draw(1)): the underline drawn and the text in the accent; at rest, faint text.
+        local function draw(on)
+            b.lit = on
+            b.line:SetShown(on)
+            if on then b.text:SetTextColor(API.Accent()) else b.text:SetTextColor(unpack(API.Colors().OFF)) end
+        end
+        b:SetScript("OnEnter", function() draw(true) end)
+        b:SetScript("OnLeave", function() draw(false) end)
         b:SetScript("PostClick", function() S.sounds = S.sounds + 1 end)
         S.links[b] = size or "small"
         return b
@@ -521,6 +529,22 @@ function DaylightWorld.begin(spec)
     end
     function addon.Widgets.BarAccent(bar)
         S.barAccents[bar] = (S.barAccents[bar] or 0) + 1
+    end
+    -- [docs] Motion (Motion.lua) with `motion = true`: On() reads S.motionOn (true unless a test sets it
+    -- false), Tween(key, from, to, dur, step, done) runs step(to) and done at once, and Sweep(tex, over,
+    -- opts) records the run (state.sweeps) and does nothing with motion off, as its Sweep does.
+    S.sweeps, S.motionOn = {}, true
+    if spec.motion then
+        addon.Motion = {}
+        function addon.Motion.On() return S.motionOn ~= false end
+        function addon.Motion.Tween(key, from, to, dur, step, done)
+            if step then step(to) end
+            if done then done() end
+        end
+        function addon.Motion.Sweep(tex, over, opts)
+            if S.motionOn == false then return end
+            S.sweeps[#S.sweeps + 1] = { tex = tex, over = over, opts = opts }
+        end
     end
     -- Fade.lua: State, Hush and Unhush.
     addon.Fade = {}

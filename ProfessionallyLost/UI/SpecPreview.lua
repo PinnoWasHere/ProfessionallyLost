@@ -23,7 +23,8 @@ Preview.TITLE_Y = 12        -- px from the top to the title
 Preview.TABS_Y = 38         -- px from the top to the tab row
 Preview.TABS_H = 24
 Preview.TAB_PAD, Preview.TAB_MIN, Preview.TAB_GAP = 16, 48, 4
-Preview.FOOT_H = 96         -- the footer's height, rule to bottom edge
+-- The footer, from the rule down: its lines, then the button row; it grows with its text.
+Preview.FOOT = { top = 8, gap = 3, buttons = 8, bottom = 12, between = 6, pin = 4, scroll = 6 }
 Preview.ICON, Preview.ICON_GAP = 36, 6
 Preview.HEAD_H, Preview.SECTION_GAP = 18, 10
 Preview.CLOSE = 16
@@ -35,9 +36,12 @@ Preview.SCHOOLS_TITLE = "%s master schools"
 Preview.CHOSEN = "Chosen"
 Preview.LEARNED = "%s learned"
 Preview.HELD_OTHER = "%s learned. Unlearn it at its trainer to choose another."
-Preview.QUEST = "%s · level %d"
+Preview.QUEST = "%s quest · level %d"
+Preview.GIVER = "%s · %s"
 Preview.TURN_IN = "Turn in: %s"
-Preview.TURN_ITEM = "%s %d / %d"
+Preview.TURN_ITEM = "%s %s"
+Preview.COUNT = "%d/%d"
+Preview.CHOOSE = "Choose %s"
 Preview.NO_QUEST = "Its quest is not in the data yet."
 Preview.EMPTY = "No recipes in the data yet."
 
@@ -120,6 +124,18 @@ function Preview.RouteStep(line, id)
     return nil
 end
 
+-- Asks the client for item `id`'s data; its GET_ITEM_INFO_RECEIVED redraws what shows it.
+local function request(id)
+    if C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
+end
+
+-- The items item button `it`'s tooltip names: its item, then its materials.
+function Preview.TipItems(it)
+    local out = { it.item }
+    for _, pair in ipairs(it.r.reagents or {}) do out[#out + 1] = pair[1] end
+    return out
+end
+
 -- Item button `it`'s tooltip lines after the game's own: { text, color } or { left, right, lc, rc }.
 function Preview.TipLines(line, it)
     local r, C = it.r, S.color
@@ -155,10 +171,14 @@ function Preview.TipLines(line, it)
     return out
 end
 
--- The game's item tooltip for button `b`'s item, then ProfLost's lines.
+-- The game's item tooltip for button `b`'s item, then ProfLost's lines. An item or material the
+-- client has not loaded is asked for, and its GET_ITEM_INFO_RECEIVED draws the tooltip again.
 function Preview.Tip(b)
     local it = b.it
     if not it then return end
+    for _, id in ipairs(Preview.TipItems(it)) do
+        if not C_Item.GetItemInfo(id) then request(id) end
+    end
     GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
     GameTooltip:SetHyperlink("item:" .. it.item)
     S.TipHeader(GameTooltip)
@@ -174,20 +194,41 @@ end
 
 -- The footer ------------------------------------------------------------------------
 
--- The footer for `e` of group `group` on `line`: { quest, turnin, status, statusColor, none, choose }.
--- `none` is { label, kind = "none" | "clear" }; `choose` is { label, on }. A learned specialization
--- shows neither; another one held in its group leaves only a disabled Choose.
+-- The nearest giver of `quest`: the waypoint target and "Name · Zone", or nil. Where it stands
+-- exactly and how long the trip takes go on the pin's tooltip (Preview.PinTip).
+function Preview.Giver(quest)
+    local target = nearest(quest and quest.npcs)
+    if not target then return nil end
+    local mapID = CP.Waypoint.Locate(target)
+    local info = mapID and C_Map.GetMapInfo(mapID)
+    local zone = info and info.name
+    return target, zone and Preview.GIVER:format(target.name, zone) or target.name
+end
+
+-- "0/2 Heart of Fire": the count in its have / need colour, the name in the line's ink.
+local function turnItem(pair)
+    local have = CP.Purchases.Have(pair[1])
+    local count = S.Hex(S.Ramp(have, pair[2])) .. Preview.COUNT:format(have, pair[2]) .. "|r"
+    return Preview.TURN_ITEM:format(count, CP.ItemName(pair[1]) or "…")
+end
+
+-- The choose button's label for `e`: its short name ("Choose Elemental").
+function Preview.ChooseLabel(e)
+    return Preview.CHOOSE:format(Specs.Short(e))
+end
+
+-- The footer for `e` of group `group` on `line`: { quest, giver, target, turnin, turnins, status,
+-- statusColor, none, choose }. `none` is { label, kind = "none" | "clear" }; `choose` is { label, on }.
+-- A learned specialization shows neither; another one held in its group leaves only a disabled Choose.
 function Preview.Footer(line, group, e)
     local out = {}
     local quest = Specs.Quest(e)
     if quest and quest.name then
-        out.quest = Preview.QUEST:format(quest.name, e.level or 0)
-        local giver = CP.GuideTab.GiverText and CP.GuideTab.GiverText(quest)
-        if giver then out.quest = out.quest .. " · " .. giver end
+        out.quest = Preview.QUEST:format(e.name, e.level or 0)
+        out.target, out.giver = Preview.Giver(quest)
+        out.turnins = Specs.TurnIns(e)
         local parts = {}
-        for _, pair in ipairs(Specs.TurnIns(e)) do
-            parts[#parts + 1] = Preview.TURN_ITEM:format(CP.ItemName(pair[1]) or "…", CP.Purchases.Have(pair[1]), pair[2])
-        end
+        for _, pair in ipairs(out.turnins) do parts[#parts + 1] = turnItem(pair) end
         if #parts > 0 then out.turnin = Preview.TURN_IN:format(table.concat(parts, ", ")) end
     else
         out.quest = Preview.NO_QUEST
@@ -199,16 +240,27 @@ function Preview.Footer(line, group, e)
     end
     if held then
         out.status, out.statusColor = Preview.HELD_OTHER:format(held.name), S.color.warn
-        out.choose = { label = Specs.GO_YES:format(e.name), on = false }
+        out.choose = { label = Preview.ChooseLabel(e), on = false }
         return out
     end
     out.none = picked and { label = Specs.CLEAR_YES, kind = "clear" } or { label = Specs.NONE, kind = "none" }
     if picked and picked.spell == e.spell then
         out.choose = { label = Preview.CHOSEN, on = false }
     else
-        out.choose = { label = Specs.GO_YES:format(e.name), on = true }
+        out.choose = { label = Preview.ChooseLabel(e), on = true }
     end
     return out
+end
+
+-- The giver pin's tooltip: who, where exactly and how far, and what a click does.
+function Preview.PinTip(pin)
+    local target = pin.target
+    if not target then return end
+    GameTooltip:SetOwner(pin, "ANCHOR_RIGHT")
+    GameTooltip:SetText(target.name, 1, 1, 1)
+    GameTooltip:AddLine(CP.Waypoint.Describe(target), nil, nil, nil, true)
+    GameTooltip:AddLine(CP.GuideTab.NAV_CLICK, nil, nil, nil, true)
+    GameTooltip:Show()
 end
 
 -- The window ------------------------------------------------------------------------
@@ -277,17 +329,24 @@ local function makeItem(parent)
         if i <= 2 then t:SetHeight(1) else t:SetWidth(1) end
         b.edges[i] = t
     end
-    b:SetScript("OnEnter", Preview.Tip)
-    b:SetScript("OnLeave", GameTooltip_Hide)
+    b:SetScript("OnEnter", function(self)
+        ui.hovered = self
+        Preview.Tip(self)
+    end)
+    b:SetScript("OnLeave", function(self)
+        if ui.hovered == self then ui.hovered = nil end
+        GameTooltip_Hide()
+    end)
     S.Interactive(b)
     return b
 end
 
--- Paints item button `b` from its item: the icon, and the edge in its quality's colour. An item
--- the game has not loaded yet shows its icon (or a question mark) and a muted edge until it loads.
+-- Paints item button `b` from its item: the icon, and the edge in its quality's colour. The icon
+-- comes from the client's item tables (CP.ItemIcon), so it shows before the item loads; one they
+-- lack shows a question mark and a muted edge until it loads.
 local function paintItem(b)
     local it = b.it
-    local icon = C_Item.GetItemIconByID(it.item)
+    local icon = CP.ItemIcon(it.item)
     b.icon.file = icon or Preview.QUESTION
     b.icon:SetTexture(b.icon.file)
     local quality = it.r.quality
@@ -301,7 +360,7 @@ local function paintItem(b)
     b.edgeColor = { r, g, bl }
     for _, t in ipairs(b.edges) do t:SetColorTexture(r, g, bl, 1) end
     b.waiting = (icon == nil or quality == nil) or nil
-    if b.waiting then CP.RequestItem(it.item) end
+    if b.waiting then request(it.item) end
 end
 Preview.PaintItem = paintItem
 
@@ -338,37 +397,36 @@ local function build()
     f.bar = S.FrameScroll("Specialization preview", scroll, f)
     local room = S.ScrollRoom(f.bar)
     scroll:SetPoint("TOPLEFT", P.PAD, -(P.TABS_Y + P.TABS_H + 8))
-    scroll:SetPoint("BOTTOMRIGHT", -(P.PAD + room), P.FOOT_H + 6)
+    f.room = room
     f.content:SetWidth(P.W - 2 * P.PAD - room)
     f.heads, f.items = {}, {}
     f.empty = S.Text(f.content, "small", S.color.muted)
     f.empty:SetPoint("TOPLEFT", 0, 0)
     f.empty:SetText(P.EMPTY)
 
-    f.quest = S.Text(f, "small", S.color.label)
-    f.quest:SetPoint("TOPLEFT", f, "BOTTOMLEFT", P.PAD, P.FOOT_H - 8)
-    f.quest:SetPoint("RIGHT", -P.PAD, 0)
-    f.quest:SetJustifyH("LEFT")
-    f.quest:SetWordWrap(true)
-    f.turnin = S.Text(f, "small", S.color.label)
-    f.turnin:SetPoint("TOPLEFT", f.quest, "BOTTOMLEFT", 0, -3)
-    f.turnin:SetPoint("RIGHT", -P.PAD, 0)
-    f.turnin:SetJustifyH("LEFT")
-    f.turnin:SetWordWrap(true)
-    f.status = S.Text(f, "body", S.color.good)
-    f.status:SetPoint("BOTTOMLEFT", P.PAD, 16)
-    f.status:SetPoint("RIGHT", -P.PAD, 0)
-    f.status:SetJustifyH("LEFT")
-    f.status:SetWordWrap(true)
+    -- The footer's lines; layoutFooter stacks them and the buttons.
+    local function line(size, color, wrap)
+        local fs = S.Text(f, size, color)
+        fs:SetJustifyH("LEFT")
+        fs:SetWordWrap(wrap)
+        return fs
+    end
+    f.quest = line("small", S.color.label, true)
+    f.giver = line("small", S.color.label, false)
+    f.pin = S.PinButton(f, function(self)
+        if self.target then CP.Waypoint.Place(self.target) end
+    end)
+    f.pin:HookScript("OnEnter", Preview.PinTip)
+    f.pin:HookScript("OnLeave", GameTooltip_Hide)
+    f.turnin = line("small", S.color.label, true)
+    f.status = line("body", S.color.good, true)
 
     f.none = S.Button(f, 120)
-    f.none:SetPoint("BOTTOMLEFT", P.PAD, 12)
     f.none:SetScript("OnClick", function(self)
         if self.kind == "clear" then return Specs.AskClear(ui.line, ui.group) end
         hide()
     end)
     f.choose = S.Button(f, 140)
-    f.choose:SetPoint("BOTTOMRIGHT", -P.PAD, 12)
     f.choose:SetScript("OnClick", function()
         if not S.IsOn(f.choose) then return end
         local e = ui.list and ui.list[ui.tab]
@@ -389,8 +447,6 @@ local function adoptKit(f)
     f.tabs = {}
     if f.rule then f.rule:Hide() end
     f.rule = makeRule(f)
-    f.rule:SetPoint("BOTTOMLEFT", Preview.PAD, Preview.FOOT_H)
-    f.rule:SetPoint("BOTTOMRIGHT", -Preview.PAD, Preview.FOOT_H)
 end
 
 -- Sizes footer button `b` to `text`.
@@ -467,16 +523,73 @@ local function fillItems(f, e)
     if f.bar.active and f.bar.dui then f.bar.dui.Update() end
 end
 
+-- Px footer line `fs` takes: its wrapped height, at least one line of `size`.
+local function lineHeight(fs, size)
+    return math.max(tonumber((fs:GetStringHeight())) or 0, S.LineHeight(size))
+end
+
+-- `fs`'s text width on one line.
+local function textWidth(fs)
+    local w = fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth() or fs:GetStringWidth()
+    return math.ceil(tonumber(w) or 0)
+end
+
+-- Stacks the footer's shown lines from the rule down and the button row under them, right-aligned,
+-- and sizes the footer to hold them. The rule and the scroll area's bottom move with it.
+local function layoutFooter(f)
+    local P, F = Preview, Preview.FOOT
+    local width = P.W - 2 * P.PAD
+    for _, fs in ipairs({ f.quest, f.turnin, f.status }) do fs:SetWidth(width) end
+    local room = width - (f.pin:IsShown() and (F.pin + S.PIN) or 0)
+    f.giver:SetWidth(math.max(1, math.min(room, textWidth(f.giver))))
+    local lines, heights, text = {}, {}, F.top
+    for _, l in ipairs({ { f.quest, "small" }, { f.giver, "small" }, { f.turnin, "small" }, { f.status, "body" } }) do
+        if l[1]:IsShown() then
+            lines[#lines + 1] = l[1]
+            heights[#lines] = lineHeight(l[1], l[2])
+            text = text + heights[#lines] + (#lines > 1 and F.gap or 0)
+        end
+    end
+    local buttons = f.none:IsShown() or f.choose:IsShown()
+    local foot = text + (buttons and (F.buttons + (tonumber((f.choose:GetHeight())) or S.BUTTON_H)) or 0) + F.bottom
+    local y = foot - F.top
+    for i, fs in ipairs(lines) do
+        if i > 1 then y = y - F.gap end
+        fs:ClearAllPoints()
+        fs:SetPoint("TOPLEFT", f, "BOTTOMLEFT", P.PAD, y)
+        y = y - heights[i]
+    end
+    f.pin:ClearAllPoints()
+    f.pin:SetPoint("LEFT", f.giver, "RIGHT", F.pin, 0)
+    f.choose:ClearAllPoints()
+    f.choose:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -P.PAD, F.bottom)
+    f.none:ClearAllPoints()
+    if f.choose:IsShown() then
+        f.none:SetPoint("RIGHT", f.choose, "LEFT", -F.between, 0)
+    else
+        f.none:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -P.PAD, F.bottom)
+    end
+    f.rule:ClearAllPoints()
+    f.rule:SetPoint("BOTTOMLEFT", P.PAD, foot)
+    f.rule:SetPoint("BOTTOMRIGHT", -P.PAD, foot)
+    f.scroll:SetPoint("BOTTOMRIGHT", -(P.PAD + f.room), foot + F.scroll)
+    f.footH = foot
+end
+
 -- Fills the footer for `e`.
 local function fillFooter(f, e)
     local foot = Preview.Footer(ui.line, ui.group, e)
     ui.footer = foot
     f.quest:SetText(foot.quest or "")
+    f.giver:SetText(foot.giver or "")
+    f.giver:SetShown(foot.giver ~= nil)
+    f.pin.target = foot.target
+    f.pin:SetShown(foot.target ~= nil)
     f.turnin:SetText(foot.turnin or "")
     f.turnin:SetShown(foot.turnin ~= nil)
     f.status:SetText(foot.status or "")
     f.status:SetTextColor(unpack(foot.statusColor or S.color.label))
-    f.status:SetShown(foot.status ~= nil and foot.choose == nil)
+    f.status:SetShown(foot.status ~= nil)
     f.none:SetShown(foot.none ~= nil)
     if foot.none then
         label(f.none, foot.none.label)
@@ -487,17 +600,29 @@ local function fillFooter(f, e)
         label(f.choose, foot.choose.label)
         S.SetEnabled(f.choose, foot.choose.on)
     end
-    -- Another specialization held: its note stands where No specialization would.
-    if foot.choose and foot.status then
-        f.status:SetShown(true)
-        f.status:ClearAllPoints()
-        f.status:SetPoint("BOTTOMLEFT", Preview.PAD, 16)
-        f.status:SetPoint("RIGHT", f.choose, "LEFT", -8, 0)
-    else
-        f.status:ClearAllPoints()
-        f.status:SetPoint("BOTTOMLEFT", Preview.PAD, 16)
-        f.status:SetPoint("RIGHT", -Preview.PAD, 0)
+    layoutFooter(f)
+end
+
+-- Asks the client for every item tab `e` shows or names that it has not loaded: the item buttons,
+-- their materials and the turn-ins. Their GET_ITEM_INFO_RECEIVED fills the window in.
+local function requestTab(e)
+    local seen = {}
+    local function want(id)
+        if id and not seen[id] then
+            seen[id] = true
+            if not C_Item.GetItemInfo(id) then request(id) end
+        end
     end
+    for _, sec in ipairs(ui.sections or {}) do
+        local lists = { sec.items }
+        for _, school in ipairs(sec.schools or {}) do lists[#lists + 1] = school.items end
+        for _, items in ipairs(lists) do
+            for _, it in ipairs(items or {}) do
+                for _, id in ipairs(Preview.TipItems(it)) do want(id) end
+            end
+        end
+    end
+    for _, pair in ipairs(Specs.TurnIns(e)) do want(pair[1]) end
 end
 
 -- Shows tab `i` of the open group.
@@ -509,8 +634,9 @@ function Preview.ShowTab(i)
         if t:IsShown() then t.Select(k == i) end
     end
     local e = ui.list[i]
-    fillItems(f, e)
     fillFooter(f, e)
+    fillItems(f, e)
+    requestTab(e)
 end
 
 -- Redraws the open window from what the player holds and picked now.
@@ -573,15 +699,24 @@ function Specs.OpenPreview(prof, group, owner)
     return Preview.Open(prof, group)
 end
 
--- An item loaded: its buttons fill in, and a tooltip open on one of them redraws, since a
--- material's name may be the one that loaded.
+-- An item loaded: its buttons fill in, the tooltip of the hovered button draws again when it
+-- names the item, and the footer when a turn-in loaded.
 CP:On("GET_ITEM_INFO_RECEIVED", function(_, id)
     local f = ui.frame
-    if not (f and f:IsShown()) then return end
+    if not (id and f and f:IsShown()) then return end
     for _, b in ipairs(f.items) do
-        if b:IsShown() and b.it then
-            if b.waiting and b.it.item == id then paintItem(b) end
-            if GameTooltip:IsShown() and GameTooltip:GetOwner() == b then Preview.Tip(b) end
+        if b:IsShown() and b.it and b.waiting and b.it.item == id then paintItem(b) end
+    end
+    local b = ui.hovered
+    if b and b:IsVisible() and b.it then
+        for _, item in ipairs(Preview.TipItems(b.it)) do
+            if item == id then
+                Preview.Tip(b)
+                break
+            end
         end
+    end
+    for _, pair in ipairs(ui.footer and ui.footer.turnins or {}) do
+        if pair[1] == id then return fillFooter(f, ui.list[ui.tab]) end
     end
 end)
