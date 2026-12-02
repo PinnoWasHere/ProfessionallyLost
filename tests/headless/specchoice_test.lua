@@ -272,7 +272,7 @@ T.test("after a pick the turn-in craft is the current step, and Next up and the 
     local rows = GT.RowsOf(live)
     local cur = firstCraft(rows)
     T.ok(cur and cur.turnin, "the first craft is a turn-in")
-    T.eq(cur.recipe.name, "Wild Leather Helmet")
+    T.eq(cur.recipe.name, "Wild Leather Vest", "the quest's first turn-in")
     local marked = {}
     for _, row in ipairs(rows) do
         if row.current then marked[#marked + 1] = tostring(row.key) end
@@ -290,6 +290,8 @@ T.test("a turn-in in the bags is done: the route's step is current again and the
     scene(225)
     Specs.Choose(LW, Specs.Info(TRIBAL))
     CP.Plan.Current()
+    -- Wild Leather Vest and Wild Leather Helmet.
+    CraftWorld.SetBag(8211, 1)
     CraftWorld.SetBag(8214, 1)
     T.advance(0.5)
     local live = CP.Plan.Current()
@@ -339,6 +341,52 @@ T.test("a turn-in's made material the player can't make yet is trained before th
     T.ok(craft, "the turn-in craft")
     T.ok(stop and stop < craft, ("%s is trained first"):format(guide.recipes[maker].name))
     T.eq(rows[stop].questStop.spell, ELEMENTAL, "a quest step")
+end)
+
+T.test("a Tribal pick steps through every turn-in, and the guide trains the material they need first", function()
+    local guide = CP.Guides[LW]
+    local CURED, CURED_HIDE, VEST, HELMET = 10482, 8172, 8211, 8214
+    -- Cured Thick Hide gives no points, so only the quest keeps it in the guide.
+    T.ok(guide.recipes[CURED], "the guide holds Cured Thick Hide")
+    T.eq(guide.prep[CURED_HIDE], CURED, "and makes the hide on demand with it")
+    T.eq(guide.recipes[CURED].turnin, true, "marked as kept for the quest")
+    T.ok(not guide.recipes[CURED].step, "never a step")
+    local known = {}
+    for _, id in ipairs(World.keys(guide.recipes)) do
+        local r = guide.recipes[id]
+        if r.src == "trainer" and (r.learn or 1) <= 225 and id ~= CURED then known[#known + 1] = id end
+    end
+    scene(225, nil, known)
+    Specs.Choose(LW, Specs.Info(TRIBAL))
+    local made, stop, craft = {}, nil, nil
+    for i, row in ipairs(rowsNow()) do
+        if row.turnin then
+            made[row.recipe.makes] = true
+            craft = craft or i
+        end
+        for _, id in ipairs(row.train and row.train.spells or {}) do
+            if id == CURED and not stop then stop = i end
+        end
+    end
+    T.eq(made[VEST], true, "Wild Leather Vest is a turn-in step")
+    T.eq(made[HELMET], true, "Wild Leather Helmet is a turn-in step")
+    T.ok(stop and craft and stop < craft, "Cured Thick Hide is trained before the turn-in crafts")
+end)
+
+T.test("the Shop list holds a pick's turn-in materials, as the saved needs do", function()
+    local WILDVINE = 8153
+    local function shopNeed(item)
+        for _, m in ipairs((CP.ShopTab.RowsFor(CP.Plan.Current()))) do
+            if m.itemID == item then return m.need end
+        end
+        return 0
+    end
+    scene(225)
+    local before = shopNeed(WILDVINE)
+    Specs.Choose(LW, Specs.Info(TRIBAL))
+    -- Wild Leather Vest and Wild Leather Helmet take two Wildvine each; the route itself is unchanged.
+    T.eq(shopNeed(WILDVINE), before + 4)
+    T.eq(CP.charDB.gatherNeeds[LW][WILDVINE], shopNeed(WILDVINE), "the saved needs to 300 agree")
 end)
 
 T.test("the data file's specializations read as the guide's: groups, quests per side, a chain's turn-ins", function()
