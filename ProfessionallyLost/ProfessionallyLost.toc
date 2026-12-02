@@ -61,6 +61,7 @@ Data\Guides\Engineering.lua
 Data\Guides\FirstAid.lua
 Data\Guides\Leatherworking.lua
 Data\Guides\Tailoring.lua
+Data\Specializations.lua
 Data\Gather.lua
 Data\Lanes.lua
 Data\SiteZones.lua
