@@ -1,5 +1,15 @@
 # Professionally Lost (DaylightUI Plugin) changelog
 
+## 1.10.0
+The Buy for guide button moves inside the default vendor window, with a setting to turn it off.
+
+### New
+- Settings: Turn off the Buy for guide button
+
+### Fixed
+- Guide: A sold-out pattern's card no longer suggests a recipe whose materials you can't get
+- Vendors: Buy for guide no longer covers the Merchant and Buyback tabs
+
 ## 1.9.1
 A hotfix for an error some players saw after updating to 1.9.0.
 

@@ -5,6 +5,15 @@ local _, CP = ...
 if CP.stopped then return end
 
 CP.CHANGES = {
+    { version = "1.10.0", summary = "The Buy for guide button moves inside the default vendor window, with a setting to turn it off.", sections = {
+        { "New", {
+            "Settings: Turn off the Buy for guide button",
+        } },
+        { "Fixed", {
+            "Guide: A sold-out pattern's card no longer suggests a recipe whose materials you can't get",
+            "Vendors: Buy for guide no longer covers the Merchant and Buyback tabs",
+        } },
+    } },
     { version = "1.9.1", summary = "A hotfix for an error some players saw after updating to 1.9.0.", sections = {
         { "Fixed", {
             "Guide: No error after updating when your last plan used a recipe that left the guide",
@@ -49,11 +58,6 @@ CP.CHANGES = {
             "Guide: A step card's sale price compares auction and vendor after the auction house's cut",
             "Guide: A saved plan drops steps whose materials you can no longer get under Gather it yourself",
             "Guide: A sold-out pattern's card offers the auction house, says when the vendor restocks and never sends you in a circle",
-        } },
-    } },
-    { version = "1.8.1", summary = "The guide opens with your profession window again, with a setting to turn it off.", sections = {
-        { "Fixed", {
-            "Guide: The guide opens with your profession window again, and closes with it unless you opened it yourself (Options: Open with profession window)",
         } },
     } },
 }
