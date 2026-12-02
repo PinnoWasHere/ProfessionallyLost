@@ -407,7 +407,7 @@ end
 -- drops it and every shut plan (skill, recipes, settings, prices).
 local cached, epoch = nil, 0
 local lastKey, nextKey = {}, {}
-local KEY_SIZE = 16
+local KEY_SIZE = 17
 
 -- Bumped with `epoch` by everything but a skill change. Every shut plan keys on it and on the
 -- skills a solve reads (enchantingKey) instead of `epoch`, so another profession's skill-up costs no
@@ -540,6 +540,7 @@ local function currentKey(key, p, recipes)
     key[14] = guide and Prof.SpecKey(guide) or ""
     key[15] = Prof.OvertimeRank()
     key[16] = guide and Plan.ReachKey(guide) or ""
+    key[17] = guide and CP.Specs.QuestKey(p.id) or ""
 end
 
 function Plan.Current()
@@ -1379,6 +1380,8 @@ function Plan.Supplement(live, step, held)
     if not (guide and p and live.plan) then return {} end
     local cur = currentStep(live)
     if not cur or (step and step ~= cur and not (step.spell == cur.spell and step.to == cur.to)) then return {} end
+    -- A specialization's turn-in craft is the current step; the plan's step waits behind it.
+    if #CP.Specs.QuestCrafts(live) > 0 then return {} end
     local main = guide.recipes[cur.spell]
     if not main or main.deskill or (CP.Deskill and CP.Deskill.Is(main)) then return {} end
     local skill = p.skill
@@ -1889,7 +1892,7 @@ function Plan.Shut(id, peek)
         tostring(CP.db.fishCook), tostring(CP.db.deEnchant), enchantingKey(),
         guide and Plan.HeldKey(guide, true) or "",
         guide and Plan.CreditKey(id) or "", guide and Prof.SpecKey(guide) or "", Prof.OvertimeRank(),
-        guide and Plan.ReachKey(guide) or "" }, ":")
+        guide and Plan.ReachKey(guide) or "", guide and CP.Specs.QuestKey(id) or "" }, ":")
     local hit = shut[id]
     if hit and hit.key == key then return hit.live end
     hit = peeks[id]

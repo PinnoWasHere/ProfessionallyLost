@@ -44,10 +44,13 @@ end
 -- A plan step that Guide.WithStops draws cut at a rank's cap (Guide.DrawnCut) is one step: its tail
 -- (no planIndex, keyed by the cap it starts at) joins the head before it, with no trainer visit
 -- between. Whether the rank rides a trainer visit or sits at its cap moves no step of the plan.
+-- A picked specialization's quest steps (Specs.WithQuest) are no plan steps: the plan locks none of
+-- them, and a turn-in's points come off the plan's first step as a supplement's do.
 local function mainRows(CP, live)
     local out, visit = {}, false
     for _, row in ipairs(CP.GuideTab.RowsOf(live)) do
-        if row.spell and row.recipe and not row.side and not (row.rank or row.train) then
+        local plan = not (row.turnin or row.questStop)
+        if plan and row.spell and row.recipe and not row.side and not (row.rank or row.train) then
             local head = out[#out]
             if head and not visit and row.planIndex == nil and row.key == row.from and head.spell == row.spell
                 and head.to == row.from then
@@ -59,7 +62,7 @@ local function mainRows(CP, live)
                 out[#out + 1] = row
             end
             visit = false
-        elseif row.train then
+        elseif plan and row.train then
             visit = true
         end
     end

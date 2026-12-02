@@ -15,15 +15,16 @@ local held
 -- Daylight UI's question boxes asked, in order.
 local asked
 
--- A Horde Leatherworker at `rank` holding `spells`, the guide window showing its One view.
-local function scene(rank, spells)
+-- A Horde Leatherworker at `rank` holding `spells` and knowing `known` (recipe ids; else every
+-- trainer recipe to `rank`), the guide window showing its One view.
+local function scene(rank, spells, known)
     held = {}
     for _, s in ipairs(spells or {}) do held[s] = true end
     asked = {}
     MapWorld.begin({ zone = DUROTAR, level = 60, side = "Horde" })
     DaylightWorld.begin({ plugin = true })
     World.set(DaylightUI.Widgets, "Ask", function(spec) asked[#asked + 1] = spec end)
-    CraftWorld.begin({ professions = { [LW] = { rank = rank, max = 300 } } })
+    CraftWorld.begin({ professions = { [LW] = { rank = rank, max = 300, known = known } } })
     World.set(CP.db, "collect", false)
     World.set(CP.db, "windowClosed", nil)
     World.set(CP.db, "windowCollapsed", nil)
@@ -199,7 +200,7 @@ T.test("a pick adds only its quest steps; the route stays the regular one", func
     -- The quest steps lead (the skill is at the point): the turn-in crafts the data names, then the learn step.
     local quest, rest = 0, {}
     for i, row in ipairs(rows) do
-        if row.turnin or row.specQuest then
+        if row.turnin or row.specQuest or row.questStop then
             T.eq(i, quest + 1, "the quest steps stand together, first")
             quest = i
         else
@@ -255,6 +256,89 @@ T.test("a pick's turn-ins it can craft come before the learn step, skill-ups cou
     T.eq(d.rows[3]:IsShown(), false, "two turn-ins, two lines")
     T.eq(d.sale:GetText(), GT.QUEST_TURNINS)
     T.eq(d.craftAll:IsShown(), false, "nothing to craft on this step")
+end)
+
+-- The first step of the rows `rows` that crafts, as the simulator and Next up read the current step.
+local function firstCraft(rows)
+    for _, row in ipairs(rows) do
+        if row.spell and row.recipe and not row.side and not (row.rank or row.train) then return row end
+    end
+end
+
+T.test("after a pick the turn-in craft is the current step, and Next up and the All mode card name it", function()
+    scene(225)
+    Specs.Choose(LW, Specs.Info(TRIBAL))
+    local live = CP.Plan.Current()
+    local rows = GT.RowsOf(live)
+    local cur = firstCraft(rows)
+    T.ok(cur and cur.turnin, "the first craft is a turn-in")
+    T.eq(cur.recipe.name, "Wild Leather Helmet")
+    local marked = {}
+    for _, row in ipairs(rows) do
+        if row.current then marked[#marked + 1] = tostring(row.key) end
+    end
+    T.eq(marked, { cur.key }, "the turn-in alone carries the current mark")
+    local st = CP.charDB.nextStep and CP.charDB.nextStep[LW]
+    T.eq(st and st.spell, cur.spell, "Next up's step is the turn-in")
+    T.eq(st and st.crafts, cur.crafts)
+    local card = GT.Card(live)
+    T.eq(card.step, ("%s  %d-%d"):format(cur.recipe.name, cur.from, cur.to), "All mode's card")
+    T.eq(card.crafts, cur.crafts)
+end)
+
+T.test("a turn-in in the bags is done: the route's step is current again and the learn step waits", function()
+    scene(225)
+    Specs.Choose(LW, Specs.Info(TRIBAL))
+    CP.Plan.Current()
+    CraftWorld.SetBag(8214, 1)
+    T.advance(0.5)
+    local live = CP.Plan.Current()
+    local rows = GT.RowsOf(live)
+    local learn
+    for _, row in ipairs(rows) do
+        T.ok(not row.turnin, "no turn-in craft left: " .. tostring(row.key))
+        if row.specQuest then learn = row end
+    end
+    T.ok(learn, "Turn in and learn stays")
+    local cur = firstCraft(rows)
+    T.eq(cur.current, true, "the route's step is current")
+    T.eq(CP.charDB.nextStep[LW].spell, cur.spell, "and Next up names it")
+end)
+
+T.test("a turn-in's made material the player can't make yet is trained before the turn-in", function()
+    local guide = CP.Guides[LW]
+    -- A turn-in made from a made material (guide.prep), the maker left unknown.
+    local turnin, maker
+    for _, id in ipairs(World.keys(guide.recipes)) do
+        local r = guide.recipes[id]
+        for _, pair in ipairs(r.makes and r.learn <= 225 and r.reagents or {}) do
+            local m = guide.prep[pair[1]]
+            if not turnin and m and guide.recipes[m].src == "trainer" then turnin, maker = id, m end
+        end
+    end
+    T.ok(turnin, "the guide holds such a recipe")
+    local known = {}
+    for _, id in ipairs(World.keys(guide.recipes)) do
+        local r = guide.recipes[id]
+        if r.src == "trainer" and (r.learn or 1) <= 225 and id ~= maker then known[#known + 1] = id end
+    end
+    World.set(CP, "Specializations", { specs = {
+        [ELEMENTAL] = { line = LW, name = "Elemental Leatherworking", group = 5141, skill = 225, level = 40,
+            quests = { { chain = { { id = 5146, items = { { guide.recipes[turnin].makes, 1 } } } } } } },
+    } })
+    scene(225, nil, known)
+    Specs.Choose(LW, Specs.Info(ELEMENTAL))
+    local rows = rowsNow()
+    local stop, craft
+    for i, row in ipairs(rows) do
+        for _, id in ipairs(row.train and row.train.spells or {}) do
+            if id == maker and not stop then stop = i end
+        end
+        if row.turnin and not craft then craft = i end
+    end
+    T.ok(craft, "the turn-in craft")
+    T.ok(stop and stop < craft, ("%s is trained first"):format(guide.recipes[maker].name))
+    T.eq(rows[stop].questStop.spell, ELEMENTAL, "a quest step")
 end)
 
 T.test("the data file's specializations read as the guide's: groups, quests per side, a chain's turn-ins", function()

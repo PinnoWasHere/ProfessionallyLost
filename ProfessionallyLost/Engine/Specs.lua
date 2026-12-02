@@ -353,7 +353,8 @@ function Specs.Ups(recipe, from, crafts)
 end
 
 -- The quest steps for `live`'s picks not yet learned, each group's at its point (or the player's
--- skill, once past it): the turn-in crafts, then "Turn in and learn <name>".
+-- skill, once past it): the turn-in crafts the bags, bank and mail don't cover yet, then "Turn in
+-- and learn <name>". A grey turn-in is still a step, since the quest asks for it.
 function Specs.QuestRows(live)
     local p, guide = live and live.prof, live and live.guide
     if not (p and guide) then return {} end
@@ -368,8 +369,9 @@ function Specs.QuestRows(live)
             for _, pair in ipairs(Specs.TurnIns(e)) do
                 local id = maker(guide, pair[1])
                 local r = id and guide.recipes[id]
-                if r then
-                    local crafts = math.ceil(pair[2] / (r.yield or 1))
+                local short = pair[2] - CP.Purchases.Have(pair[1])
+                if r and short > 0 then
+                    local crafts = math.ceil(short / (r.yield or 1))
                     local live_id = alias[id] or id
                     out[#out + 1] = {
                         key = ("spec:%d:%d"):format(e.spell, id), turnin = e, spell = id, recipe = r,
@@ -382,6 +384,46 @@ function Specs.QuestRows(live)
         end
     end
     return out
+end
+
+-- The turn-in craft rows of Specs.QuestRows.
+function Specs.QuestCrafts(live)
+    local out = {}
+    for _, row in ipairs(Specs.QuestRows(live)) do
+        if row.turnin then out[#out + 1] = row end
+    end
+    return out
+end
+
+-- `live`'s plan with the turn-in crafts ahead of its steps, as plan steps (`quest` the
+-- specialization, `left` the crafts). Next up, the All mode card, the launcher and the saved needs
+-- read their current step from it, so they name the turn-in the step list leads with.
+function Specs.Lead(live)
+    local plan = live and live.plan
+    local crafts = plan and Specs.QuestCrafts(live) or {}
+    if #crafts == 0 then return plan end
+    local out = {}
+    for _, row in ipairs(crafts) do
+        out[#out + 1] = { spell = row.spell, from = row.from, to = row.to, crafts = row.crafts, left = row.crafts,
+                          quest = row.turnin.spell }
+    end
+    for _, st in ipairs(plan) do out[#out + 1] = st end
+    return out
+end
+
+-- What the quest steps of `line` hang on, as one string: each pick and what is held of its turn-ins.
+function Specs.QuestKey(line)
+    local parts = {}
+    for _, group in ipairs(Specs.GROUPS) do
+        local e = Specs.Picked(line, group)
+        if e then
+            parts[#parts + 1] = e.spell
+            for _, pair in ipairs(Specs.TurnIns(e)) do
+                parts[#parts + 1] = pair[1] .. "x" .. CP.Purchases.Have(pair[1])
+            end
+        end
+    end
+    return table.concat(parts, ",")
 end
 
 -- Where a row stands on the skill line, for placing the quest steps and the specialization rows.
@@ -411,22 +453,53 @@ function Specs.WithRows(line, skill, rows)
     return out
 end
 
--- `rows` with `live`'s quest steps placed before the first row at or past their skill.
+-- `live`'s quest steps as rows: the trainer visits and patterns the turn-in crafts' made materials
+-- ask (Guide.WithStops; the route's own rows hold its ranks), the crafts, then the learn steps.
+-- The first craft is the current step.
+local function questBlock(live, extra)
+    local crafts, out = {}, {}
+    for _, q in ipairs(extra) do
+        if q.turnin then crafts[#crafts + 1] = q end
+    end
+    if #crafts > 0 then
+        local p = live.prof
+        for _, row in ipairs(CP.Guide.WithStops(live.guide, crafts, live.learned or {}, p.skill, p.max)) do
+            if row.train then
+                row.key = ("spec:%d:%s"):format(crafts[1].turnin.spell, row.key)
+                row.questStop = crafts[1].turnin
+                out[#out + 1] = row
+            elseif row.turnin then
+                out[#out + 1] = row
+            end
+        end
+        crafts[1].current = true
+    end
+    for _, q in ipairs(extra) do
+        if q.specQuest then out[#out + 1] = q end
+    end
+    return out, #crafts > 0
+end
+
+-- `rows` with `live`'s quest steps placed before the first row at or past their skill, and never
+-- after the current step: the quest is open now. While a turn-in craft leads, it is the current step.
 function Specs.WithQuest(live, rows)
     local extra = Specs.QuestRows(live)
     if #extra == 0 then return rows end
+    local block, leads = questBlock(live, extra)
     local out, placed = {}, false
     local at = extra[#extra].at
     for _, row in ipairs(rows) do
         local here = rowAt(row)
-        if not placed and here and here >= at then
-            for _, q in ipairs(extra) do out[#out + 1] = q end
+        local step = row.spell and row.recipe and not row.side and not (row.rank or row.train)
+        if not placed and ((here and here >= at) or step) then
+            for _, q in ipairs(block) do out[#out + 1] = q end
             placed = true
         end
+        if leads and row.current then row.current = nil end
         out[#out + 1] = row
     end
     if not placed then
-        for _, q in ipairs(extra) do out[#out + 1] = q end
+        for _, q in ipairs(block) do out[#out + 1] = q end
     end
     return out
 end

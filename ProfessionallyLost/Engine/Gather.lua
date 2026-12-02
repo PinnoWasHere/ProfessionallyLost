@@ -1004,15 +1004,17 @@ function Gather.NextStep(guide, p, plan, learned)
                  levelShort = CP.Guide.LevelShort(held, p.skill, CP.Guide.PlayerLevel()) }
     end
     for i, st in ipairs(plan or {}) do
-        if st.spell and st.to > p.skill then
+        -- A specialization's turn-in craft (Specs.Lead) is a step while the quest asks for it,
+        -- grey or not.
+        if st.spell and (st.quest or st.to > p.skill) then
             local r = guide.recipes[st.spell]
             local from = math.max(st.from, p.skill)
-            local crafts = CP.Guide.Crafts(r, from, st.to)
+            local crafts = st.quest and st.crafts or CP.Guide.Crafts(r, from, st.to)
 
             -- A maker step makes at least what later steps keep from it, as its row and card
             -- count. A saved step carries its keep, since LiveStep sees no later steps.
             local keep = st.keep or st.keepCount
-            if not keep and plan[i + 1] then
+            if not keep and plan[i + 1] and not st.quest then
                 local k = CP.Guide.Keeps(guide, plan, CP.Plan and CP.Plan.Held(guide) or {})[i]
                 keep = k and k.count or 0
             end
@@ -1099,7 +1101,7 @@ function Gather.NextStep(guide, p, plan, learned)
                      short = short, bank = bank, make = make, buy = buy, needs = needs, target = target,
                      learned = r.deskill or (learned and learned[st.spell] == true),
                      deskill = r.deskill or nil,
-                     spell = st.spell, from = st.from, crafts = crafts, keep = keep or 0, left = st.left,
+                     spell = st.spell, from = st.from, crafts = crafts, keep = keep or 0, left = st.left, quest = st.quest,
                      levelShort = CP.Guide.LevelShortFor(guide, p.skill, p.max, CP.Guide.PlayerLevel()) }
         end
     end
@@ -1179,11 +1181,11 @@ function Gather.LiveStep(key, st)
     local crafts = st.crafts
     local c = CP.Plan and CP.Plan.Committed(key)
     local f = c and c.steps and c.steps[c.current or 1]
-    if f and f[3] == st.spell and f[2] == st.to then crafts = math.max(1, (f[9] or f[5]) - (c.made or 0)) end
+    if f and not st.quest and f[3] == st.spell and f[2] == st.to then crafts = math.max(1, (f[9] or f[5]) - (c.made or 0)) end
     -- Saved while an extra covered the rest of the step, its needs count `st.left` (Plan.SetCover).
     local live = Gather.NextStep(guide, { skill = st.skill, max = st.max },
         { { spell = st.spell, from = st.from or st.skill, to = st.to, keep = st.keep, crafts = crafts, saved = true,
-            left = st.left } },
+            left = st.left, quest = st.quest } },
         learned)
     if not live then return st end
     -- The plan's needs to the cap were read from the whole plan when it was saved.
@@ -1247,7 +1249,9 @@ function Gather.SaveNeeds(live)
     if not key or not live.plan then return end
     needsReach[key] = CP.Plan.ReachKey(guide)
     local Q = CP.Queue
-    local function needsTo(target) return Gather.NeedsTo(live, target) end
+    -- A picked specialization's turn-in crafts lead the plan its needs and next step read.
+    local lead = { guide = guide, prof = p, plan = CP.Specs.Lead(live), learned = live.learned }
+    local function needsTo(target) return Gather.NeedsTo(lead, target) end
     CP.charDB.gatherNeeds = CP.charDB.gatherNeeds or {}
     CP.charDB.gatherSoon = CP.charDB.gatherSoon or {}
     CP.charDB.gatherNeeds[key] = needsTo(Q.End(guide))
@@ -1256,7 +1260,7 @@ function Gather.SaveNeeds(live)
     CP.charDB.needsShapedBy = CP.charDB.needsShapedBy or {}
     CP.charDB.needsShapedBy[key] = live.shapedBy
     CP.charDB.nextStep = CP.charDB.nextStep or {}
-    CP.charDB.nextStep[key] = Gather.NextStep(guide, p, live.plan, live.learned)
+    CP.charDB.nextStep[key] = Gather.NextStep(guide, p, lead.plan, live.learned)
     if live.recipes then CP.charDB.lastProf = key end
     if CP.Launcher then CP.Launcher.Update() end
     CP.charDB.gatherSoon[key] = needsTo(Q.DefaultTarget(guide, p.skill, p.max))

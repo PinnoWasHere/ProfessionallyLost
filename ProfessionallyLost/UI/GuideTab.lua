@@ -2850,7 +2850,7 @@ local function baseCard(live)
     local card = { key = CP.Window.KeyOf(live), name = p.name or "", skill = ("%d / %d"):format(p.skill, p.max),
                    open = not live.offline }
     if guide then
-        local st = live.plan and CP.Gather.NextStep(guide, p, live.plan, live.learned)
+        local st = live.plan and CP.Gather.NextStep(guide, p, CP.Specs.Lead(live), live.learned)
         if not st then
             card.step, card.need, card.needColor = "Guide complete", "", S.color.good
             return card
@@ -2877,8 +2877,9 @@ local function baseCard(live)
         card.spell, card.learned = (live.alias and live.alias[st.spell]) or st.spell, st.learned
         -- Its crafts and what the bags make, as the One view's row for the step counts them.
         if not live.offline and live.recipes then
-            for _, row in ipairs((stepRows(guide, live.plan, live.recipes, live.alias))) do
-                if row.spell == st.spell and row.to > p.skill then
+            local rows = st.quest and CP.Specs.QuestCrafts(live) or stepRows(guide, live.plan, live.recipes, live.alias)
+            for _, row in ipairs(rows) do
+                if row.spell == st.spell and (st.quest or row.to > p.skill) then
                     card.crafts, card.craftable = row.crafts, row.craftable
                     card.reagents = Prof.Reagents(row.spell, row.recipe and row.recipe.reagents)
                     -- What Craft all's tooltip reads, as one comparable string.
