@@ -115,10 +115,23 @@ local function daylightStore()
     return nil
 end
 
--- What Daylight UI's tooltip "Auction" line shows, read as its Tooltip.Lines reads it: the last
--- sighting's lowest unit buyout at any age, then when it was seen. Nil when the module's
--- internals are missing, the item was never seen, or its suffix is not placed yet.
+-- AuctionPrices.Shown while Daylight UI has it (API 1.18): what its tooltip "Auction" line
+-- shows, when it was seen, and whether its price lines are on. Nil on an older Daylight UI.
+local function daylightShown(id)
+    local p = daylight()
+    if not (p and type(p.Shown) == "function") then return nil end
+    local ok, price, seen, on = pcall(p.Shown, id)
+    if not ok then return nil end
+    return true, positive(true, price), type(seen) == "number" and seen or nil, on
+end
+
+-- What Daylight UI's tooltip "Auction" line shows: the last sighting's lowest unit buyout at any
+-- age, then when it was seen. Nil when the item was never seen. Daylight UI 1.18 and later answer
+-- through AuctionPrices.Shown. Older ones are read as their Tooltip.Lines reads it, from the
+-- module's internals, and give nil when those are missing or the item's suffix is not placed yet.
 local function daylightTooltip(id)
+    local has, price, seen = daylightShown(id)
+    if has then return price, price and seen or nil end
     local S, R, I = daylightStore()
     if not S then return nil end
     local ok, rkey = pcall(R.Key)
@@ -131,16 +144,18 @@ local function daylightTooltip(id)
     return min, okSeen and type(seen) == "number" and seen or nil
 end
 
--- True when Daylight UI's own "Auction" line is on this item's tooltip, tested as its
--- Tooltip.lua addLines tests it: the module on, DaylightMogul not owning the Auction House
--- (ns.mogul), its tooltip switch not off (ns.Setting("tooltip") is false only when off), and
--- a price seen for the item.
+-- True when Daylight UI's own "Auction" line is on this item's tooltip: its price lines switched
+-- on and a price seen for the item. AuctionPrices exists only while the module is on and
+-- DaylightMogul does not own the Auction House. Older Daylight UI is tested as its Tooltip.lua
+-- addLines tests it: the module on, ns.mogul unset, ns.Setting("tooltip") not false.
 local function daylightLineShown(id)
+    local has, price, _, on = daylightShown(id)
+    if has then return on ~= false and price ~= nil end
     local ns = daylightNs()
     if not ns or ns.mogul then return false end
     if type(ns.Setting) == "function" then
-        local ok, on = pcall(ns.Setting, "tooltip")
-        if ok and on == false then return false end
+        local ok, switch = pcall(ns.Setting, "tooltip")
+        if ok and switch == false then return false end
     end
     return daylightTooltip(id) ~= nil
 end

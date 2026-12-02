@@ -152,6 +152,35 @@ T.test("the item tooltip keeps its Auction line with no Daylight sighting or mod
     T.eq(Pricing.DaylightLineShown(SCALE), false, "module internals missing")
 end)
 
+-- API 1.18: AuctionPrices.Shown(id) gives the tooltip's number, when it was seen and whether the
+-- price lines are on. The module's internals are left out, so a read of them would find nothing.
+local function shownApi(on, min, seen)
+    items({ [SCALE] = 200 })
+    daylight({ store = false, prices = { [SCALE] = { usual = USUAL, seen = NOW - AGO } } })
+    local calls = 0
+    World.set(DUIAHWorld.state.table, "Shown", function(id)
+        calls = calls + 1
+        if id ~= SCALE then return nil, nil, on end
+        return min, seen, on
+    end)
+    return function() return calls end
+end
+
+T.test("API 1.18: the tooltip's number and its line come from AuctionPrices.Shown", function()
+    local calls = shownApi(true, MIN, NOW - AGO)
+    T.eq({ Pricing.AuctionShown(SCALE) }, { MIN, "daylight", AGO }, "the number, source, age")
+    T.eq(Pricing.DaylightLineShown(SCALE), true, "line on")
+    T.ok(calls() > 0, "Shown was called")
+end)
+
+T.test("API 1.18: Shown's switch off, or no price seen, leaves the line to ProfLost", function()
+    shownApi(false, MIN, NOW - AGO)
+    T.eq(Pricing.DaylightLineShown(SCALE), false, "price lines switched off")
+    shownApi(true, nil, nil)
+    T.eq(Pricing.DaylightLineShown(SCALE), false, "never seen")
+    T.eq(Pricing.AuctionShown(SCALE), USUAL, "AuctionPrices.Item's price still shows")
+end)
+
 -- World node tooltips for a herbalist in Alterac with no guide need.
 local function herbs()
     World.set(G, "Skills", function() return { [G.HERBALISM] = 150 } end)
