@@ -254,11 +254,12 @@ Scan.OnChange(scanRow)
 CP.Pricing.OnChange(scanRow)
 ShopTab.Changed = scanRow
 
--- One plan's rows to the current cap, the queue entries, and the target.
+-- One plan's rows to the current cap, the queue entries, and the target. A picked specialization's
+-- turn-in crafts lead the plan (Specs.Lead), as in the saved needs.
 local function rowsFor(live)
     local guide, p = live.guide, live.prof
     local target = Queue.Target(guide, p.skill, nil, p.max)
-    local entries = target and Queue.Build(guide, p.skill, p.max, target, live.plan, live.learned) or {}
+    local entries = target and Queue.Build(guide, p.skill, p.max, target, CP.Specs.Lead(live), live.learned) or {}
     return ShopTab.Rows(guide, entries, CP.Pricing.Get), entries, target
 end
 ShopTab.RowsFor = rowsFor

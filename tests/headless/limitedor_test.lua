@@ -320,8 +320,9 @@ T.test("an 'or' row's made material is trained before the step, as a step's is",
 end)
 
 -- Simulator finding, 2026-11-25: Leatherworking 250, Wicked Leather Gauntlets (limited) had Feathered
--- Breastplate as an "or" row. It needs Cured Thick Hide, whose recipe gives no points and so isn't in
--- the guide: no row could train it. The guide plans such a material from the bags only.
+-- Breastplate as an "or" row, which needs Cured Thick Hide. A material no guide recipe makes on demand is
+-- planned from the bags only, and no "or" row takes one. Cured Thick Hide gives no points, but the Tribal
+-- quest keeps its trainer recipe in the guide, so a visit teaches it like any made material.
 T.test("an 'or' row never needs a material no row can teach", function()
     local WICKED, CURED_THICK = 19049, 8172
     local guide = CP.Guides[LW]
@@ -334,10 +335,13 @@ T.test("an 'or' row never needs a material no row can teach", function()
     local st = { spell = WICKED, recipe = guide.recipes[WICKED], from = 250, to = 265 }
     for _, alt in ipairs(P.Alternatives({ guide = guide, learned = learned, dead = {} }, st, true)) do
         for _, pair in ipairs(alt.recipe.reagents) do
-            T.ok(pair[1] ~= CURED_THICK, alt.recipe.name .. " needs Cured Thick Hide")
+            local info = guide.items[pair[1]]
+            T.ok(not (info and info[5] == true), alt.recipe.name .. " needs a material planned from the bags only")
         end
     end
-    T.eq(guide.items[CURED_THICK][5], true, "Cured Thick Hide is planned from stock only")
+    local maker = guide.prep[CURED_THICK]
+    T.eq(maker and guide.recipes[maker].src, "trainer", "Cured Thick Hide is made on demand by a trainer recipe")
+    T.ok(not guide.items[CURED_THICK][5], "so it is not planned from the bags only")
 end)
 
 -- Simulator finding, 2026-11-25: Blacksmithing 224, gathering nothing. Ornate Thorium Handaxe on
