@@ -1,0 +1,284 @@
+-- The specialization preview window (owner, 2026-12-02): one tab per specialization of a group,
+-- every item each one lets the player craft as item buttons by source, the game's item tooltip with
+-- ProfLost's lines, and a footer with the quest and the choice. Learned reads only; another held
+-- specialization of the group cannot be chosen. The row that opens it: specchoice_test.lua.
+
+local CP = ProfLost
+local LW, BS = 165, 164
+local DUROTAR = 1411
+local DRAGONSCALE, ELEMENTAL, TRIBAL, WEAPON = 10656, 10658, 10660, 9787
+local Specs, Preview = CP.Specs, CP.SpecPreview
+
+-- The spellbook's specializations, which a test changes as the game would.
+local held
+
+-- Daylight UI's question boxes asked, in order.
+local asked
+
+-- A Horde character with `line` at `rank` holding `spells`; Daylight UI at API `minor`.
+local function scene(line, rank, spells, minor)
+    held = {}
+    for _, s in ipairs(spells or {}) do held[s] = true end
+    asked = {}
+    MapWorld.begin({ zone = DUROTAR, level = 60, side = "Horde" })
+    DaylightWorld.begin({ plugin = true, minor = minor })
+    World.set(DaylightUI.Widgets, "Ask", function(spec) asked[#asked + 1] = spec end)
+    CraftWorld.begin({ professions = { [line] = { rank = rank, max = 300 } } })
+    World.set(CP.db, "windowClosed", nil)
+    World.set(CP.charDB, "guideMode", "one")
+    World.patch("C_SpellBook.IsSpellKnown", function(id) return held[id] == true end)
+    World.patch("IsPlayerSpell", function(id) return held[id] == true end)
+    Specs.Forget()
+    World.onEnd(function()
+        Preview.Close()
+        Specs.Forget()
+        CraftWorld.Close()
+    end)
+    T.fire("PLAYER_ENTERING_WORLD", false, false)
+    T.fire("SPELLS_CHANGED")
+end
+
+-- The window's shown tabs' labels, in order.
+local function tabs()
+    local out = {}
+    for _, t in ipairs(Preview.ui.frame.tabs) do
+        if t:IsShown() then out[#out + 1] = t.label:GetText() end
+    end
+    return out
+end
+
+-- The shown item buttons' items, in order.
+local function shownItems()
+    local out = {}
+    for _, b in ipairs(Preview.ui.frame.items) do
+        if b:IsShown() then out[#out + 1] = b.it.item end
+    end
+    return out
+end
+
+local function shownHeads()
+    local out = {}
+    for _, h in ipairs(Preview.ui.frame.heads) do
+        if h:IsShown() then out[#out + 1] = h:GetText() end
+    end
+    return out
+end
+
+-- Counted from the data file on its own: spec `spell`'s recipes that make an item, split by whether
+-- a trainer teaches them.
+local function counts(spell)
+    local trainer, other = 0, 0
+    for _, r in pairs(CP.Specializations.specs[spell].recipes) do
+        if r.makes then
+            local taught = false
+            for _, s in ipairs(r.sources or {}) do
+                if s.kind == "trainer" then taught = true end
+            end
+            if taught then trainer = trainer + 1 else other = other + 1 end
+        end
+    end
+    return trainer, other
+end
+
+local function click(b) b:GetScript("OnClick")(b) end
+
+-- Tabs and sections --------------------------------------------------------------------
+
+T.test("the window opens with a tab per specialization and the data's items by source", function()
+    scene(LW, 225)
+    T.eq(Specs.OpenPreview(LW, "main"), true)
+    local f = Preview.ui.frame
+    T.eq(f:IsShown(), true)
+    T.eq(f.title:GetText(), "Leatherworking specializations")
+    T.eq(tabs(), { "Dragonscale", "Elemental", "Tribal" })
+    local trainer, other = counts(DRAGONSCALE)
+    T.ok(trainer > 0 and other > 0, "Dragonscale has both kinds")
+    T.eq(shownHeads(), { "From the Dragonscale trainer", "Patterns" })
+    T.eq(#shownItems(), trainer + other, "every recipe's item, not only the guide's")
+    T.eq(Preview.ui.sections[1].items[1].r.learn <= Preview.ui.sections[1].items[#Preview.ui.sections[1].items].r.learn,
+        true, "by skill")
+    click(f.tabs[3])
+    trainer, other = counts(TRIBAL)
+    T.eq(#shownItems(), trainer + other, "Tribal's tab shows Tribal's items")
+    T.eq(UISpecialFrames[#UISpecialFrames], Preview.NAME, "Escape closes it")
+end)
+
+T.test("Weaponsmith's tab adds the master schools with their items", function()
+    scene(BS, 200)
+    Specs.OpenPreview(BS, "main")
+    T.eq(tabs(), { "Armorsmith", "Weaponsmith" })
+    click(Preview.ui.frame.tabs[2])
+    local heads = shownHeads()
+    T.eq({ heads[1], heads[2], heads[3] }, { "From the Weaponsmith trainer", "Patterns", "Master schools" })
+    T.eq({ heads[4], heads[5], heads[6] }, { "Master Axesmith", "Master Hammersmith", "Master Swordsmith" })
+    local want = 0
+    for _, spell in ipairs({ WEAPON, 17041, 17040, 17039 }) do
+        local a, b = counts(spell)
+        want = want + a + b
+    end
+    T.eq(#shownItems(), want)
+    click(Preview.ui.frame.tabs[1])
+    T.eq(shownHeads()[3], nil, "Armorsmith has no master schools")
+end)
+
+T.test("with Weaponsmith held the schools' own window has a tab per school", function()
+    scene(BS, 250, { WEAPON })
+    Specs.OpenPreview(BS, "master")
+    T.eq(Preview.ui.frame.title:GetText(), "Weaponsmith master schools")
+    T.eq(tabs(), { "Axesmith", "Hammersmith", "Swordsmith" })
+end)
+
+T.test("with API 1.18 the tabs and the footer rule are Daylight UI's API.Tab and API.Rule", function()
+    scene(LW, 225, nil, 21)
+    Specs.OpenPreview(LW, "main")
+    local st = DaylightWorld.state
+    T.eq(#st.tabs, 3, "API.Tab made each tab")
+    T.eq(Preview.ui.frame.tabs[1], st.tabs[1])
+    T.eq(st.tabs[1].picked, true, "the first tab picked")
+    T.eq(st.rules[Preview.ui.frame.rule], true, "the rule is Daylight UI's")
+end)
+
+-- Item buttons and the tooltip ----------------------------------------------------------
+
+T.test("an item the game has not loaded shows a question mark and fills in when it loads", function()
+    scene(LW, 225)
+    local first = Specs.Sections(LW, Specs.Info(DRAGONSCALE))[1].items[1].item
+    local loaded = false
+    World.patch("C_Item.GetItemIconByID", function(id)
+        if id == first and not loaded then return nil end
+        return 134000 + id
+    end)
+    Specs.OpenPreview(LW, "main")
+    local b = Preview.ui.frame.items[1]
+    T.eq(b.it.item, first)
+    T.eq(b.icon.file, Preview.QUESTION)
+    T.eq(b.waiting, true)
+    loaded = true
+    T.fire("GET_ITEM_INFO_RECEIVED", first, true)
+    T.eq(b.icon.file, 134000 + first, "its icon once loaded")
+    T.eq(b.waiting, nil)
+end)
+
+T.test("an item button's edge takes its quality's colour", function()
+    scene(LW, 225)
+    World.patch("C_Item.GetItemQualityColor", function(q) return q / 10, 0.5, 0.25, "x" end)
+    Specs.OpenPreview(LW, "main")
+    local b = Preview.ui.frame.items[1]
+    local q = b.it.r.quality
+    T.ok(q, "the data gives its quality")
+    T.eq(b.edgeColor, { q / 10, 0.5, 0.25 })
+end)
+
+T.test("the tooltip: the game's item, then the recipe, materials have / need and cost, how to learn it, the route", function()
+    scene(LW, 225)
+    local e = Specs.Info(DRAGONSCALE)
+    local it = Specs.Sections(LW, e)[1].items[1]
+    World.set(CP.Pricing, "Get", function() return 150 end)
+    local first = it.r.reagents[1]
+    World.set(CP.Purchases, "Have", function(id) return id == first[1] and 2 or 0 end)
+    local lines = Preview.TipLines(LW, it)
+    T.eq(lines[1][1], ("Dragonscale Leatherworking recipe · learn at %d"):format(it.r.learn))
+    T.eq(lines[2][2], ("2 / %d"):format(first[2]), "the first material, have / need")
+    local total = 0
+    for _, pair in ipairs(it.r.reagents) do total = total + 150 * pair[2] end
+    local cost = lines[#it.r.reagents + 2]
+    T.eq({ cost[1], cost[2] }, { "Materials cost", CP.Pricing.FormatColored(total) }, "from the player's price source")
+    local learn = lines[#it.r.reagents + 3][1]
+    T.ok(learn:find("^Recipe: ") and learn:find(" at ", 1, true), "a trainer's fee and name: " .. learn)
+    T.eq(lines[#lines][1], "Not on your route", "a specialization recipe without it")
+
+    -- A planned step of the recipe.
+    World.set(CP.GuideTab, "RowsOf", function()
+        return { { spell = it.recipe, recipe = it.r, from = 230, to = 241 } }
+    end)
+    World.set(CP.Window, "LiveFor", function() return { guide = CP.Guides[LW] } end)
+    lines = Preview.TipLines(LW, it)
+    T.eq(lines[#lines][1], "Skill-up on your route: 230-241")
+
+    -- The game's tooltip first.
+    Specs.OpenPreview(LW, "main")
+    local b = Preview.ui.frame.items[1]
+    local link
+    World.set(GameTooltip, "SetHyperlink", function(_, l) link = l end)
+    b:GetScript("OnEnter")(b)
+    T.eq(link, "item:" .. b.it.item)
+end)
+
+T.test("a pattern's tooltip line says how it is found, and a price with its seller", function()
+    scene(LW, 225)
+    local drop = { r = { name = "X", learn = 250, reagents = {},
+                         sources = { { kind = "drop", item = 1, skill = 250, how = "Drops from Grizzle (100%)" } } } }
+    T.eq(Preview.RecipeCost(drop.r), "Recipe: Drops from Grizzle (100%)")
+    local rep = { name = "Y", learn = 300, reagents = {},
+                  sources = { { kind = "reputation", npcs = { 12944 }, fee = 70000, item = 2, skill = 300, faction = 59,
+                                standing = 7 } } }
+    local text = Preview.RecipeCost(rep)
+    T.ok(text:find("Lokhtos Darkbargainer", 1, true) and text:find("Thorium Brotherhood", 1, true)
+        and text:find("Revered", 1, true), text)
+end)
+
+-- The footer -----------------------------------------------------------------------------
+
+T.test("the footer: the quest, then No specialization and Choose; No specialization closes and changes nothing", function()
+    scene(LW, 225)
+    Specs.OpenPreview(LW, "main")
+    local f = Preview.ui.frame
+    click(f.tabs[2])
+    local quest = Specs.Quest(Specs.Info(ELEMENTAL))
+    T.ok(f.quest:GetText():find(quest.name .. " · level 40", 1, true), f.quest:GetText())
+    T.ok(f.turnin:GetText():find("^Turn in: "), f.turnin:GetText())
+    T.eq(f.none.label:GetText(), "No specialization")
+    T.eq(f.choose.label:GetText(), "Choose Elemental Leatherworking")
+    click(f.none)
+    T.eq(f:IsShown(), false, "closed")
+    T.eq(#asked, 0)
+    T.eq(Specs.Picked(LW, "main"), nil)
+end)
+
+T.test("Choose asks first; then the footer offers Clear pick, which asks too", function()
+    scene(LW, 225)
+    Specs.OpenPreview(LW, "main")
+    local f = Preview.ui.frame
+    click(f.tabs[3])
+    click(f.choose)
+    T.eq(asked[1].title, "Go with Tribal Leatherworking?")
+    asked[1].onYes()
+    T.eq(Specs.Picked(LW, "main").spell, TRIBAL)
+    T.eq(f.none.label:GetText(), "Clear pick", "the window redraws with the pick")
+    T.eq(f.choose.label:GetText(), "Chosen")
+    T.eq(CP.Style.IsOn(f.choose), false)
+    click(f.choose)
+    T.eq(#asked, 1, "Chosen asks nothing")
+    click(f.tabs[1])
+    T.eq(f.choose.label:GetText(), "Choose Dragonscale Leatherworking", "another may replace the pick")
+    click(f.none)
+    T.eq(asked[2].title, "Clear Tribal Leatherworking?")
+    T.eq(asked[2].yes, "Clear pick")
+    asked[2].onYes()
+    T.eq(Specs.Picked(LW, "main"), nil)
+    T.eq(f.none.label:GetText(), "No specialization")
+end)
+
+T.test("opened on a pick, the window starts on its tab", function()
+    scene(LW, 225)
+    Specs.Choose(LW, Specs.Info(TRIBAL))
+    Specs.OpenPreview(LW, "main")
+    T.eq(Preview.ui.tab, 3)
+end)
+
+T.test("learned, the window reads only; another tab cannot be chosen", function()
+    scene(LW, 250, { ELEMENTAL })
+    Specs.OpenPreview(LW, "main")
+    local f = Preview.ui.frame
+    T.eq(Preview.ui.tab, 2, "it opens on the learned one")
+    T.eq(f.status:GetText(), "Elemental Leatherworking learned")
+    T.eq(f.status:IsShown(), true)
+    T.eq(f.none:IsShown(), false)
+    T.eq(f.choose:IsShown(), false)
+    click(f.tabs[1])
+    T.eq(f.status:GetText(), "Elemental Leatherworking learned. Unlearn it at its trainer to choose another.")
+    T.eq(f.none:IsShown(), false)
+    T.eq(CP.Style.IsOn(f.choose), false, "Choose stays off")
+    click(f.choose)
+    T.eq(#asked, 0, "and asks nothing")
+end)

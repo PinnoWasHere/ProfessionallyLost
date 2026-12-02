@@ -1,7 +1,7 @@
--- The specialization choice in the guide (owner, 2026-12-01 and 2026-12-02). At the
--- specialization point the step card offers one line; a pick asks first and adds only the quest
--- steps; learning or unlearning in game says so and replans; the header names a learned
--- specialization, never a pick.
+-- The specialization choice in the guide (owner, 2026-12-01 and 2026-12-02). The step list holds a
+-- specialization row at the point from any skill; its card opens the preview window, where a pick
+-- asks first and adds only the quest steps; learning or unlearning in game says so and replans; the
+-- header names a learned specialization, never a pick. The window itself: specpreview_test.lua.
 
 local CP = ProfLost
 local LW = 165
@@ -32,6 +32,7 @@ local function scene(rank, spells)
     World.patch("IsPlayerSpell", function(id) return held[id] == true end)
     Specs.Forget()
     World.onEnd(function()
+        CP.SpecPreview.Close()
         Specs.Forget()
         CraftWorld.Close()
     end)
@@ -46,17 +47,32 @@ local function scene(rank, spells)
     T.advance(0.5)
 end
 
-local function shownLinks()
-    local out = {}
-    for _, b in ipairs(GT.SpecLinks()) do
-        if b:IsShown() then out[#out + 1] = b end
+-- The step list's specialization row of `group` (main by default), or nil.
+local function specRow(group)
+    CP.Panel:Refresh()
+    for _, row in ipairs(GT.ui.drawn or {}) do
+        if row.specRow and row.group == (group or "main") then return row end
     end
-    return out
 end
 
 local function lineText()
-    local links = shownLinks()
-    return links[1] and links[1].label:GetText() or nil
+    local row = specRow()
+    return row and row.text or nil
+end
+
+-- The card's shown link, or nil.
+local function shownLink()
+    for _, b in ipairs(GT.SpecLinks()) do
+        if b:IsShown() then return b end
+    end
+end
+
+-- Picks the specialization row and clicks its card's link: the preview window.
+local function openWindow()
+    GT.Pick(specRow())
+    local link = shownLink()
+    link:GetScript("OnClick")(link)
+    return CP.SpecPreview.ui.frame
 end
 
 local function rowsNow()
@@ -89,74 +105,88 @@ local function texts()
     return out
 end
 
--- The choice line ------------------------------------------------------------------
+-- The row --------------------------------------------------------------------------
 
-T.test("before the point the step card has no specialization line", function()
-    scene(224)
-    T.eq(#shownLinks(), 0)
-    T.eq(GT.ui.spec:IsShown(), false)
+T.test("from a low skill the step list shows the row ahead at its skill; the current step stays picked", function()
+    scene(176)
+    local row = specRow()
+    T.ok(row, "a specialization row at 176")
+    T.eq(row.text, "Specialization available")
+    T.eq({ GT.RowTexts(row) }, { "225", "Specialization available", "level 40" })
+    T.ok(GT.ui.details.title:GetText() ~= row.text, "the card shows the current step, not the row")
+    -- It stands before the first step at or past 225, after every step before it.
+    local seen = false
+    for _, r in ipairs(GT.ui.drawn) do
+        if r == row then
+            seen = true
+        else
+            local at = Specs.RowAt(r)
+            if at then T.ok(seen == (at >= 225), ("a row at %d %s it"):format(at, seen and "after" or "before")) end
+        end
+    end
+    T.eq(shownLink(), nil, "the step card has no specialization line")
 end)
 
-T.test("at the point the card offers the choice with the quest's level", function()
-    scene(225)
-    T.eq(lineText(), "Specialization available · quest at level 40")
+T.test("the row's card: where it opens, the quest's level and the link to the preview", function()
+    scene(176)
+    GT.Pick(specRow())
+    local d = GT.ui.details
+    T.eq(d.title:GetText(), "Specialization available")
+    local status = d.status:GetText():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    T.ok(status:find("Opens at skill", 1, true) and status:find("225", 1, true)
+        and status:find("quest at level 40", 1, true), status)
+    T.eq(d.sale:GetText(), GT.SPEC_EACH)
+    T.eq(d.craftAll:IsShown(), false, "nothing to craft")
+    local link = shownLink()
+    T.eq(link.label:GetText(), "See what each specialization unlocks")
+    link:GetScript("OnClick")(link)
+    T.eq(CP.SpecPreview.ui.frame:IsShown(), true, "the link opens the preview window")
 end)
 
-T.test("a pick reads not learned yet; a learned one reads learned", function()
+T.test("a pick reads not learned yet and its card holds the quest, its giver and the turn-ins", function()
     scene(225)
     Specs.Choose(LW, Specs.Info(ELEMENTAL))
     T.eq(lineText(), "Specialization: Elemental Leatherworking · not learned yet")
+    GT.Pick(specRow())
+    -- The card as the row draws it (GuideTab.FillSpec), the quest counts read below.
+    CP.GuideTab.FillSpec(specRow())
+    local d = GT.ui.details
+    local quest = Specs.Quest(Specs.Info(ELEMENTAL))
+    T.ok(quest and quest.name, "the data names the Horde quest")
+    T.ok(d.status:GetText():find(quest.name, 1, true), d.status:GetText())
+    T.ok(d.status:GetText():find("from ", 1, true), "its giver and where: " .. d.status:GetText())
+    local turnins = Specs.TurnIns(Specs.Info(ELEMENTAL))
+    T.ok(#turnins > 0)
+    T.eq(d.rows[1].itemID, turnins[1][1])
+    T.eq(d.rows[1].count:GetText(), ("0 / %d"):format(turnins[1][2]))
+    T.eq(shownLink().label:GetText(), "See what each specialization unlocks")
+end)
+
+T.test("a learned one reads learned and its link names it", function()
+    scene(225)
     learn(ELEMENTAL)
     T.eq(lineText(), "Elemental Leatherworking learned")
+    T.eq(select(3, GT.RowTexts(specRow())), "", "no quest level once learned")
+    GT.Pick(specRow())
+    T.eq(shownLink().label:GetText(), "See what Elemental Leatherworking unlocks")
 end)
 
 -- Choosing --------------------------------------------------------------------------
 
-T.test("the line opens the chooser; Choose asks first and Cancel changes nothing", function()
+T.test("the card's link opens the preview; Choose asks first and Cancel changes nothing", function()
     scene(225)
-    local link = shownLinks()[1]
-    link:GetScript("OnClick")(link)
-    local st = DaylightWorld.state
-    T.eq(st.menu.owner, link, "Daylight UI's menu under the line")
-    T.eq(st.menu.values["choose:" .. ELEMENTAL], "Choose Elemental Leatherworking")
-    T.eq(st.menu.values.none, "No specialization")
-    DaylightWorld.PickMenu("choose:" .. ELEMENTAL)
+    local f = openWindow()
+    T.eq(f.choose.label:GetText(), "Choose Dragonscale Leatherworking")
+    f.choose:GetScript("OnClick")(f.choose)
     T.eq(#asked, 1, "a confirmation")
-    T.eq(asked[1].title, "Go with Elemental Leatherworking?")
-    T.eq(asked[1].yes, "Choose Elemental Leatherworking")
+    T.eq(asked[1].title, "Go with Dragonscale Leatherworking?")
+    T.eq(asked[1].yes, "Choose Dragonscale Leatherworking")
     T.eq(asked[1].no, "Cancel")
     T.eq(Specs.Picked(LW, "main"), nil, "nothing picked until it is answered")
     asked[1].onYes()
-    T.eq(Specs.Picked(LW, "main").spell, ELEMENTAL, "Choose saves the pick")
-    T.eq(CP.charDB.specPicks[LW].main, ELEMENTAL, "per character, per profession")
-end)
-
-T.test("No specialization closes the chooser and changes nothing", function()
-    scene(225)
-    local link = shownLinks()[1]
-    link:GetScript("OnClick")(link)
-    DaylightWorld.PickMenu("none")
-    T.eq(#asked, 0)
-    T.eq(Specs.Picked(LW, "main"), nil)
-end)
-
-T.test("with a pick the chooser offers Clear pick, which asks first", function()
-    scene(225)
-    Specs.Choose(LW, Specs.Info(TRIBAL))
-    CP.Panel:Refresh()
-    local link = shownLinks()[1]
-    link:GetScript("OnClick")(link)
-    local st = DaylightWorld.state
-    T.eq(st.menu.values.clear, "Clear pick")
-    T.eq(st.menu.values.none, nil)
-    T.eq(st.menu.current, "choose:" .. TRIBAL)
-    DaylightWorld.PickMenu("clear")
-    T.eq(asked[1].title, "Clear Tribal Leatherworking?")
-    T.eq(asked[1].yes, "Clear pick")
-    T.eq(asked[1].no, "Cancel")
-    T.eq(Specs.Picked(LW, "main").spell, TRIBAL, "Cancel keeps it")
-    asked[1].onYes()
-    T.eq(Specs.Picked(LW, "main"), nil, "Clear pick clears it")
+    T.eq(Specs.Picked(LW, "main").spell, DRAGONSCALE, "Choose saves the pick")
+    T.eq(CP.charDB.specPicks[LW].main, DRAGONSCALE, "per character, per profession")
+    T.eq(lineText(), "Specialization: Dragonscale Leatherworking · not learned yet")
 end)
 
 -- Quest steps -------------------------------------------------------------------------
@@ -250,10 +280,13 @@ T.test("the data file's specializations read as the guide's: groups, quests per 
     T.eq(Specs.Level(ENG, "main"), 30)
     World.patch("C_SpellBook.IsSpellKnown", function(id) return id == WEAPON end)
     World.patch("IsPlayerSpell", function(id) return id == WEAPON end)
-    local lines = Specs.Lines(BS, 200)
-    T.eq(#lines, 2, "Weaponsmith held: a second line for the schools")
-    T.eq(lines[1].text, "Weaponsmith learned")
-    T.eq(lines[2].text, "Specialization available")
+    local rows = Specs.Rows(BS, 150)
+    T.eq(#rows, 2, "Weaponsmith held: a second row for the schools")
+    T.eq({ rows[1].text, rows[1].at }, { "Weaponsmith learned", 200 })
+    T.eq({ rows[2].text, rows[2].at }, { "Specialization available", 200 })
+    World.patch("C_SpellBook.IsSpellKnown", function() return false end)
+    World.patch("IsPlayerSpell", function() return false end)
+    T.eq(#Specs.Rows(BS, 150), 1, "the schools wait for Weaponsmith")
 end)
 
 -- Learned and unlearned ---------------------------------------------------------------
@@ -295,7 +328,7 @@ T.test("unlearning says so and the choice comes back", function()
     unlearn(ELEMENTAL)
     T.eq(texts(), { "Elemental Leatherworking unlearned. The guide is back to regular recipes." })
     T.eq(CP.Professions.SpecKey(CP.Guides[LW]), "", "planned without it")
-    T.eq(lineText(), "Specialization available · quest at level 40")
+    T.eq(lineText(), "Specialization available")
 end)
 
 T.test("a specialization learned before the first load shows no popup", function()

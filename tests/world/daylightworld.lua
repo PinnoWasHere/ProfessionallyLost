@@ -471,6 +471,32 @@ function DaylightWorld.begin(spec)
         return t
     end
     addon.Win.Parts = Parts
+    -- [docs] API 1.18's window kit with `minor` 18 or more (API.md "Look like Daylight UI"): API.Tab is
+    -- Widgets.Tab, a text tab with b.text, b.Pick(on, animate), b.SetOff(on) and b.FitWidth(pad, min)
+    -- (state.tabs); API.Rule is Parts.Rule.
+    S.tabs = {}
+    if (spec.minor or 3) >= 18 then
+        function API.Tab(parent, text)
+            local b = CreateFrame("Button", nil, parent)
+            b:SetHeight(24)
+            b.text = b:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+            b.text:SetPoint("CENTER")
+            b.text:SetText(text or "")
+            function b.Pick(on) b.picked = on and true or nil end
+            function b.SetOff(on)
+                b.off = on and true or nil
+                b:SetEnabled(not on)
+            end
+            function b.FitWidth(pad, min)
+                local w = b.text:GetStringWidth()
+                if type(w) ~= "number" then w = 40 end
+                b:SetWidth(math.max(min or 24, math.ceil(w) + (pad or 4)))
+            end
+            S.tabs[#S.tabs + 1] = b
+            return b
+        end
+        function API.Rule(parent, vertical) return Parts.Rule(parent, vertical) end
+    end
     -- W.Link, W.Bar and W.BarAccent (Options/Widgets.lua).
     function addon.Widgets.Link(parent, size)
         local b = CreateFrame("Button", nil, parent)

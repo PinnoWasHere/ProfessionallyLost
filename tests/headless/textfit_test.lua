@@ -76,7 +76,7 @@ local function paint(list, items, init, height)
 end
 
 local function guideRows()
-    return paint(GT.ui.scroll, GT.ui.rows, GT.PaintRow, GT.RowHeight)
+    return paint(GT.ui.scroll, GT.ui.shown, GT.PaintRow, GT.RowHeight)
 end
 
 local function width(fs, text) return P.TextWidth(fs, text) end
@@ -173,12 +173,12 @@ end
 T.test("a profession change measures its own rows", function()
     scene()
     font("wide", 1.15)
-    local need = GT.Measure(GT.ui.rows)
+    local need = GT.Measure(GT.ui.shown)
     T.eq(P.needs.guide, need, "Leatherworking's rows")
     W.Pick(TAILOR)
     P:Refresh()
     settle()
-    T.eq(P.needs.guide, (GT.Measure(GT.ui.rows)), "Tailoring's rows")
+    T.eq(P.needs.guide, (GT.Measure(GT.ui.shown)), "Tailoring's rows")
 end)
 
 T.test("a title too long for the widest window reads ProfLost, never truncated", function()
@@ -224,7 +224,7 @@ for _, face in ipairs(FACES) do
         T.test(("the range and info columns are one line, as wide as their widest text: %s, %.2f"):format(face, size), function()
             scene()
             font(face, size)
-            local rows = GT.ui.rows
+            local rows = GT.ui.shown
             T.ok(#rows > 3, "rows to draw")
             local ranges, infos = {}, {}
             for i, row in ipairs(rows) do

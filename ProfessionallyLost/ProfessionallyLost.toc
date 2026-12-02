@@ -106,3 +106,4 @@ UI\Plugin.lua
 UI\News.lua
 UI\PriceAsk.lua
 UI\SpecChoice.lua
+UI\SpecPreview.lua
