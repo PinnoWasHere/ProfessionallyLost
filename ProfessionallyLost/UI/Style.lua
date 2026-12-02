@@ -1231,6 +1231,98 @@ function Style.OwnedRow(row, on)
     end
 end
 
+-- Shine ------------------------------------------------------------------------------
+
+-- A soft light that runs across a frame's text, as on Daylight UI's support buttons
+-- (Motion.Sweep over its glow.png). It runs every SHINE.every seconds while the frame shows,
+-- and once more on hover. Nothing runs without Daylight UI's Motion.Sweep, with its motion
+-- off, or in combat. One ticker serves every shining frame and stops once none shows.
+Style.SHINE = { every = 4, dur = 0.6, alpha = 0.35, width = 1.6, color = { 1, 1, 1 } }   -- width: x text height
+
+local shining = setmetatable({}, { __mode = "k" })   -- frame -> true while its shine is on
+local shineTicker
+
+-- Daylight UI's Motion when it has Sweep, else nil.
+local function sweeper()
+    local M = motion()
+    return M and type(M.Sweep) == "function" and M or nil
+end
+
+local function stopShineTicker()
+    if shineTicker then shineTicker:Cancel() end
+    shineTicker = nil
+end
+
+-- Runs the light across `f`'s text once, when it may run now.
+local function shineOnce(f)
+    local s, M = f.shine, sweeper()
+    if not (s and s.on and M and motionOn()) or InCombatLockdown() then return end
+    local w = tonumber((s.text:GetStringWidth())) or 0
+    local room = tonumber((s.text:GetWidth())) or 0
+    if room > 0 then w = math.min(w, room) end
+    if w <= 0 then return end
+    local h = Style.LineHeight("body")
+    s.over:SetWidth(w)
+    s.over:SetHeight(h)
+    s.tex:SetHeight(h * 2)
+    local S = Style.SHINE
+    M.Sweep(s.tex, s.over, { width = h * S.width, dur = S.dur, alpha = S.alpha, color = S.color, key = s.tex })
+end
+
+local function shineTick()
+    if not motionOn() then return stopShineTicker() end
+    local any = false
+    for f in pairs(shining) do
+        if f:IsVisible() then
+            any = true
+            shineOnce(f)
+        end
+    end
+    if not any then stopShineTicker() end
+end
+
+local function startShineTicker()
+    if shineTicker or not sweeper() or not motionOn() then return end
+    shineTicker = C_Timer.NewTicker(Style.SHINE.every, shineTick)
+end
+
+-- True while the shared shine ticker runs.
+function Style.Shining() return shineTicker ~= nil end
+
+-- Turns the shine across `text` (a font string on `f`) on or off. Off stops a light mid-run.
+function Style.Shine(f, text, on)
+    if not on then
+        local s = f.shine
+        if not (s and s.on) then return end
+        s.on = false
+        shining[f] = nil
+        local M = motion()
+        if M then M.Tween(s.tex, 0, 0, 0) end
+        s.tex:Hide()
+        if next(shining) == nil then stopShineTicker() end
+        return
+    end
+    if not sweeper() then return end
+    if not f.shine then
+        local s = { text = text }
+        s.over = CreateFrame("Frame", nil, f)
+        s.over:SetPoint("LEFT", text, "LEFT")
+        s.tex = f:CreateTexture(nil, "OVERLAY")
+        s.tex.file = Style.Media("glow.png")
+        s.tex:SetTexture(s.tex.file)
+        s.tex:SetBlendMode("ADD")
+        s.tex:Hide()
+        f.shine = s
+        f:HookScript("OnEnter", shineOnce)
+        f:HookScript("OnShow", function(self)
+            if self.shine.on then startShineTicker() end
+        end)
+    end
+    f.shine.on = true
+    shining[f] = true
+    startShineTicker()
+end
+
 -- Icons --------------------------------------------------------------------------------
 
 -- Daylight UI's Widgets table when it has `name`, else nil.
@@ -1321,6 +1413,36 @@ function Style.Link(parent, size)
         b:SetWidth(type(w) == "number" and w > 0 and w or 200)
     end
     b:HookScript("PostClick", clickSound)
+    return b
+end
+
+-- Holds link `b` (Style.Link) in its hover look, so it reads as a link at rest. With Daylight UI
+-- that is its own hover, drawn by the link's OnEnter, and a leave no longer undoes it. Without
+-- it the accent text gains an accent underline. b.SetLabel and an accent change redraw it.
+function Style.LinkLit(b)
+    if b.heldLit then return b end
+    b.heldLit = true
+    if b.daylight then
+        local enter = b:GetScript("OnEnter")
+        b:SetScript("OnLeave", nil)
+        function b.Relight()
+            if enter then enter(b) end
+        end
+    else
+        b.underline = accentTexture(b, "ARTWORK")
+        b.underline:SetHeight(1)
+        b.underline:SetPoint("TOPLEFT", b.label, "BOTTOMLEFT", 0, -2)
+        function b.Relight()
+            b.underline:SetWidth(math.max(1, tonumber((b.label:GetStringWidth())) or 1))
+        end
+    end
+    local set = b.SetLabel
+    function b.SetLabel(text)
+        set(text)
+        b.Relight()
+    end
+    accents[#accents + 1] = b.Relight
+    b.Relight()
     return b
 end
 

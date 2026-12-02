@@ -1526,7 +1526,7 @@ local function specLink(row)
     local d = ui.details
     local b = d.specs[1]
     if row and not b then
-        b = S.Link(d, "small")
+        b = S.LinkLit(S.Link(d, "small"))
         b:SetScript("OnClick", function(self)
             local at = self.specRow
             if at then CP.Specs.OpenPreview(at.line, at.group, self) end
@@ -1583,7 +1583,7 @@ local function fillSpecDetails(row)
         if pair then
             local held = CP.Purchases.Have(pair[1])
             line.itemID = pair[1]
-            line.icon:SetTexture(C_Item.GetItemIconByID(pair[1]))
+            line.icon:SetTexture(CP.ItemIcon(pair[1]))
             line.name:SetText(CP.ItemName(pair[1]) or "…")
             if not C_Item.GetItemNameByID(pair[1]) then watchName(pair[1]) end
             line.count:SetText(("%d / %d"):format(held, pair[2]))
@@ -2171,6 +2171,8 @@ local function initRow(btn, row)
     end
 
     btn.row = row
+    -- A specialization row shines while it offers a choice not yet taken.
+    S.Shine(btn, btn.name, row.specRow == true and row.state == "available")
     if row.marker then
         extraLayout(btn, nil)
         markerLayout(btn, true)
@@ -2214,7 +2216,14 @@ local function initRow(btn, row)
     local target = CP.Guide.WaypointFor(row, ui.live and ui.live.prof)
     btn.pin:SetShown(target ~= nil and row.key ~= pickOf(profID))
     btn.mark:SetShown(row.current)
-    if row.specQuest or row.specRow then
+    -- A specialization row's name is in ProfLost's gradient.
+    if row.specRow then
+        btn.name:SetText(CP.Gradient(name))
+        btn.name:SetTextColor(unpack(S.color.text))
+        btn.info:SetTextColor(unpack(S.color.label))
+        return
+    end
+    if row.specQuest then
         btn.name:SetTextColor(unpack(S.color.title))
         btn.info:SetTextColor(unpack(S.color.label))
         return

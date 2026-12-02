@@ -216,6 +216,27 @@ function CP.ItemName(id)
     return CP.ItemNames and CP.ItemNames[id]
 end
 
+-- The question-mark icon, by file id and by path. It counts as no icon, as do 0 and "".
+CP.QUESTION_ICONS = { [134400] = true, ["Interface\\Icons\\INV_Misc_QuestionMark"] = true }
+
+local function realIcon(icon)
+    if icon and icon ~= 0 and icon ~= "" and not CP.QUESTION_ICONS[icon] then return icon end
+end
+
+-- Item `id`'s icon, from the calls that read the client's item tables first, so it shows before the
+-- item's data loads: C_Item.GetItemIconByID, then GetItemInfoInstant, then the loaded item's
+-- GetItemInfo. Nil when none knows it.
+function CP.ItemIcon(id)
+    if not id then return nil end
+    local real = realIcon
+    local icon = real(C_Item.GetItemIconByID(id))
+    if icon then return icon end
+    local instant = C_Item.GetItemInfoInstant or GetItemInfoInstant
+    icon = real(instant and select(5, instant(id)))
+    if icon then return icon end
+    return real(select(10, C_Item.GetItemInfo(id)))
+end
+
 CP:On("GET_ITEM_INFO_RECEIVED", function(_, id)
     if not (id and waiting[id]) then return end
     waiting[id] = nil
