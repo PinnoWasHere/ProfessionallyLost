@@ -103,6 +103,34 @@ T.test("a sold-out card's last resort needs only materials the player can get", 
     T.ok(text:find("Blue Suede Shoes (pattern)", 1, true), text)
 end)
 
+-- Simulator gate, 1.10.0: an Engineer without Mining in Level-as-you-go reaches Thorium Tube (290-300).
+-- No recipe that gives points there uses only materials they can get, so the plan levels on Thorium
+-- Bars anyway. The card's last resort does the same and names Thorium Shells, not only Masterwork
+-- Target Dummy, which sells out too.
+T.test("a sold-out card falls back to a learnable recipe when none uses only materials the player can get", function()
+    local ENG, TUBE, DUMMY, THORIUM_BAR = 202, 19795, 19814, 12359
+    -- Client class (Item table): Trade Goods > Metal & Stone.
+    GatherWorld.AnswerClasses({ [THORIUM_BAR] = { 7, 7 } })
+    World.patch("UnitFactionGroup", function(unit)
+        if unit == "player" then return "Horde", "Horde" end
+        return World.PASS
+    end)
+    World.set(CP.db, "collect", true)
+    CraftWorld.begin({ professions = { [ENG] = 290 } })
+    local guide = CP.Guides[ENG]
+    local learned = {}
+    for id, r in pairs(guide.recipes) do
+        if (r.src == "trainer" or r.src == "auto") and r.learn <= 290 then learned[id] = true end
+    end
+    local live = { guide = guide, learned = learned, recipes = {}, plan = { step(DUMMY, 285, 290), step(TUBE, 290, 300) },
+                   sides = {}, alias = {}, dead = {}, prof = { id = ENG, skill = 290, max = 300 } }
+    T.ok(not CP.Sourcing.CanGet(guide, THORIUM_BAR, CP.Sourcing.PlayerSkills()), "Thorium Bar needs Mining")
+    local out = P.SoldOut(live, { spell = TUBE, recipe = guide.recipes[TUBE], from = 290, to = 300, planIndex = 2 })
+    T.ok(out.last ~= nil, "the card ends in something that can't sell out")
+    local text = card(live, 2)
+    T.ok(text:find("Thorium Shells (pattern)", 1, true), text)
+end)
+
 T.test("the client data marks these patterns bound, with their sellers' restock intervals", function()
     local r = CP.Guides[LW].recipes
     T.eq(r[WICKED].bound, true)

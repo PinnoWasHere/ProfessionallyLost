@@ -2324,26 +2324,40 @@ function Plan.SoldOut(live, step)
         if live.alts[k] == nil then live.alts[k] = fn() or false end
         return live.alts[k] or nil
     end
-    local gets = gettableFor(live.guide, live.learned)
-    local names, ended = {}, any
+    local names = {}
     for _, alt in ipairs(cached(key, function() return Plan.Alternatives(live, step) end)) do
         if not (shown[alt.spell] or any and (alt.learned or CP.Guide.SourceWord(alt.recipe) == "trainer")) then
             shown[alt.spell] = true
             names[#names + 1] = alt
-            ended = ended or endsChain(live, step, alt, gets)
         end
     end
-    local last
-    if not ended then
+
+    -- The end that passes `gets`: a name already shown, else a steady alternative, else lastResort.
+    local function chainEnd(gets, tag)
+        for _, alt in ipairs(names) do
+            if endsChain(live, step, alt, gets) then return nil, true end
+        end
         for _, alt in ipairs(cached(key .. ":steady", function() return Plan.Alternatives(live, step, nil, true) end)) do
-            if not last and not shown[alt.spell] and endsChain(live, step, alt, gets) then last = alt end
+            if not shown[alt.spell] and endsChain(live, step, alt, gets) then return alt end
         end
-        last = last or cached(key .. ":last", function() return lastResort(live, step, gets) end)
-        if last and shown[last.spell] then last = nil end
-        if last then
-            while #names >= ALTERNATIVES do names[#names] = nil end
-            names[#names + 1] = last
-        end
+        local alt = cached(key .. tag, function() return lastResort(live, step, gets) end)
+        if alt and shown[alt.spell] then return nil end
+        return alt
+    end
+
+    -- Under "Gather it yourself" an end whose materials the player gets comes first. Without one, the
+    -- card ends where the plan's own gap filling would level, on a recipe the player can learn.
+    local last, ended = nil, any
+    if not ended then last, ended = chainEnd(gettableFor(live.guide, live.learned), ":last") end
+    if not (ended or last) and CP.db.collect then
+        local side = CP.Sourcing.Side()
+        last, ended = chainEnd(function(id, rec)
+            return CP.Sourcing.CanLearn(live.guide, id, rec, live.learned, side)
+        end, ":learn")
+    end
+    if last then
+        while #names >= ALTERNATIVES do names[#names] = nil end
+        names[#names + 1] = last
     end
     return { any = any, names = names, last = last, auction = Plan.AuctionText(r), recipe = r }
 end
