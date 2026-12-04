@@ -1,5 +1,11 @@
 # Professionally Lost (DaylightUI Plugin) changelog
 
+## 1.10.1
+Hotfix: the guide no longer reopens after a reload when the profession window closed it.
+
+### Fixed
+- Guide: Closing the profession window keeps the guide closed after a reload
+
 ## 1.10.0
 The Buy for guide button moves inside the default vendor window, with a setting to turn it off.
 
