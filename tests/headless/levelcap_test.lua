@@ -154,8 +154,33 @@ T.test("Plan.CutLevelCaps cuts only at the caps the level can't train past", fun
     local out = CP.Plan.CutLevelCaps(guide, steps, 140, 150, 10)
     local r = guide.recipes[BRACERS]
     T.eq(#out, 2)
-    T.eq({ out[1][1], out[1][2], out[1][5], out[1][6] }, { 120, 150, G.Crafts(r, 140, 150), nil }, "the part to the cap, from the skill")
-    T.eq({ out[2][1], out[2][2], out[2][5], out[2][6] }, { 150, 175, G.Crafts(r, 150, 175), 3 }, "the part past it keeps the keeps")
+    T.eq({ out[1][1], out[1][2], out[1][5], out[1][6] }, { 120, 150, G.Crafts(r, 140, 150), 3 }, "the part to the cap, from the skill, makes the keeps")
+    T.eq({ out[2][1], out[2][2], out[2][5], out[2][6] }, { 150, 175, G.Crafts(r, 150, 175), nil }, "the part past it keeps none")
+end)
+
+-- The Whirring Bronze Gizmo shape: later steps keep more of the product than the points need, so the
+-- step's count is its keeps. The two parts together make what the whole step made.
+T.test("Plan.CutLevelCaps splits a step's keeps between its parts", function()
+    local guide = CP.Guides[BS]
+    local r = guide.recipes[BRACERS]
+    local whole = 50
+    T.ok(whole > G.Crafts(r, 140, 175), "the keeps drive the step's count")
+    local old = { 140, 175, BRACERS, nil, G.Crafts(r, 140, 175), whole, { "x" }, 5000, whole }
+    local out = CP.Plan.CutLevelCaps(guide, { old }, 140, 150, 10)
+    T.eq(#out, 2)
+    local head, tail = out[1], out[2]
+
+    -- Each part's count as its row reads it: the saved count, at least what it keeps.
+    local function shown(f) return math.max(f[9] or 0, G.KeepCrafts(r, f[6])) end
+    local made = shown(head) + shown(tail)
+    T.ok(made >= whole and made <= whole + 1, ("head %d + tail %d against %d"):format(shown(head), shown(tail), whole))
+    T.eq((head[6] or 0) + (tail[6] or 0), whole, "the keeps add up")
+
+    -- Materials: the parts ask for no more than the whole step did.
+    for _, pair in ipairs(r.reagents) do
+        T.ok(pair[2] * made <= pair[2] * (whole + 1), ("reagent %d"):format(pair[1]))
+        T.ok(pair[2] * shown(tail) <= pair[2] * (whole - shown(head) + 1), ("reagent %d past the cap"):format(pair[1]))
+    end
 end)
 
 T.test("at the locked cap the card names the rank and the level it needs", function()
