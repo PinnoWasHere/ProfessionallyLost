@@ -5,6 +5,12 @@ local _, CP = ...
 if CP.stopped then return end
 
 CP.CHANGES = {
+    { version = "1.10.2", summary = "Hotfix: when your level is too low for the next rank, the guide stops the step at your skill cap.", sections = {
+        { "Fixed", {
+            "Guide: When your level is too low for the next rank, the current step stops at your skill cap and asks only for the materials you can use now",
+            "Guide: A rank your level can't train yet shows the level it needs, and the steps after it are dimmed",
+        } },
+    } },
     { version = "1.10.1", summary = "Hotfix: the guide no longer reopens after a reload when the profession window closed it.", sections = {
         { "Fixed", {
             "Guide: Closing the profession window keeps the guide closed after a reload",
@@ -17,11 +23,6 @@ CP.CHANGES = {
         { "Fixed", {
             "Guide: A sold-out pattern's card no longer suggests a recipe whose materials you can't get",
             "Vendors: Buy for guide no longer covers the Merchant and Buyback tabs",
-        } },
-    } },
-    { version = "1.9.1", summary = "A hotfix for an error some players saw after updating to 1.9.0.", sections = {
-        { "Fixed", {
-            "Guide: No error after updating when your last plan used a recipe that left the guide",
         } },
     } },
 }
