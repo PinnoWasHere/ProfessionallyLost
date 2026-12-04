@@ -86,6 +86,7 @@
 --   CraftWorld.Open(165[, late or "list"]) / DataArrives() / Asked() / Selected() / Close() / SetBag(item, n) / Learn(line, spell) / SetSkill(line, rank, max)
 --   CraftWorld.Cast() / Cast(false) / Miss(); CraftWorld.state.casts lists what was asked for.
 --   CraftWorld.Press(button[, mouse]) / Opens()
+--   CraftWorld.ForeverItems([known]): the item calls as Forever answers them (see the function)
 
 CraftWorld = {}
 
@@ -423,6 +424,38 @@ CraftWorld.BAGS = 4
 
 -- An item's facts: { quality, ilvl, class, subclass, sell, stack, bonding }, or nil.
 function CraftWorld.ItemFacts(id) return S.items and S.items[id] end
+
+-- The item calls as Forever answers them, for the rest of the test. `known(id)` is true for an item with
+-- a Forever ItemSparse row; by default an item Data/ItemNames.lua names, since the build takes those
+-- names from ItemSparse. A known item's icon is 135000 + id and its quality 2.
+function CraftWorld.ForeverItems(known)
+    known = known or function(id) return CP.ItemNames[id] ~= nil end
+
+    -- [seen in game 2026-12-04] The globals GetItemInfo and GetItemInfoInstant are nil.
+    World.set(_G, "GetItemInfo", nil)
+    -- [seen in game 2026-12-04] Both globals are nil.
+    World.set(_G, "GetItemInfoInstant", nil)
+
+    -- [seen in game 2026-12-04] C_Item.GetItemIconByID answers before the item loads; 227866 gives 135044.
+    -- [guess] An item without an ItemSparse row gives 134400, the question mark.
+    World.patch("C_Item.GetItemIconByID", function(id)
+        return known(id) and 135000 + id or 134400
+    end)
+
+    -- [seen in game 2026-12-04] For 227866, with no ItemSparse row, it returns only the id.
+    World.patch("C_Item.GetItemInfoInstant", function(id)
+        if not known(id) then return id end
+        return id, "Armor", "Leather", "INVTYPE_CHEST", 135000 + id, 4, 2
+    end)
+
+    -- [seen in game 2026-12-04] The server never answers for an item without an ItemSparse row: this
+    -- stays nil and GET_ITEM_INFO_RECEIVED never comes (227866). Storm Gauntlets 12632 answers.
+    World.patch("C_Item.GetItemInfo", function(id)
+        if type(id) == "string" then id = tonumber(id:match("item:(%d+)")) end
+        if not (id and known(id)) then return nil end
+        return CP.ItemNames[id] or ("item " .. id), "item:" .. id, 2, 1, 0, "", "", 1, "", 135000 + id, 0, 4, 2
+    end)
+end
 
 local function stackOf(id)
     local f = CraftWorld.ItemFacts(id)
