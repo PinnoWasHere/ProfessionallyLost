@@ -90,7 +90,10 @@ T.test("the first stretch suits a level 5 Horde player in Durotar", function()
         for _, r in ipairs(g) do
             T.ok(r.gather.zone ~= ELWYNN, "never the Alliance home zones")
             T.ok(r.gather.zone ~= THUNDER_BLUFF, "never a city")
-            T.ok(r.gather.zone ~= HYJAL, "never a Forever zone without data nodes")
+
+            -- Hyjal's data holds only high nodes, Dreamfoil (270) and Rich Thorium (275) the lowest.
+
+            T.ok(r.gather.zone ~= HYJAL or r.from >= 270, "Hyjal only where its high nodes give skill")
         end
     end
     local a = gatherRows(rows(HERB, 1, 75, 5, "Alliance", ELWYNN))

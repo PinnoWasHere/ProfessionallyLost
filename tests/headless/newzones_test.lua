@@ -165,24 +165,42 @@ T.test("a zone needs GG.MIN_SPAWNS skill-giving spawns to be a candidate", funct
     T.ok(ok, err)
 end)
 
+local function hyjalRows(line, skill)
+    return GG.Rows({ line = line, skill = skill, max = 300, level = 60, side = "Horde", zone = 1411,
+                     needs = {}, have = function() return 0 end })
+end
+
+local function targetNames(row)
+    local names = {}
+    for _, t in ipairs(row.gather.targets) do names[t.name] = true end
+    return names
+end
+
 T.test("Hyjal is an or row under the stretches its nodes cover", function()
-    local function rows(line, skill)
-        return GG.Rows({ line = line, skill = skill, max = 300, level = 60, side = "Horde", zone = 1411,
-                         needs = {}, have = function() return 0 end })
+    local list = hyjalRows(HERB, 280)
+    local main, alt = list[1], list[2]
+    T.ok(main.gather and not main.side, "the main pick comes first")
+    T.ok(main.gather.zone ~= HYJAL, "Hyjal is not the main pick here")
+    T.ok(alt and alt.side and alt.gather.zone == HYJAL, "an or row for Hyjal follows")
+    T.ok(alt.gathers and alt.gathers > 0 and alt.to == main.to, "it has gathers and the band's end")
+    T.ok(targetNames(alt)["Dreamfoil"], "it lists Dreamfoil")
+end)
+
+-- GatherLite 1752105 records 228 Rich Thorium spawns in Hyjal, more than any other zone,
+-- so Hyjal wins mining from 275 outright.
+
+T.test("Hyjal is the main pick for Rich Thorium, with no or row of itself", function()
+    local list = hyjalRows(MINE, 280)
+    local main = list[1]
+    T.ok(main.gather and not main.side, "the main pick comes first")
+    T.eq(main.gather.zone, HYJAL, "Hyjal is the main pick at 280")
+    T.eq(main.to, 300)
+    T.ok(targetNames(main)["Rich Thorium Vein"], "it lists Rich Thorium Vein")
+    for _, r in ipairs(list) do
+        T.ok(not (r.side and r.gather.zone == HYJAL), "no or row for Hyjal under its own stretch")
     end
-    for _, c in ipairs({ { MINE, 280, "Rich Thorium Vein" }, { HERB, 280, "Dreamfoil" } }) do
-        local list = rows(c[1], c[2])
-        local main, alt = list[1], list[2]
-        T.ok(main.gather and not main.side, "the main pick comes first")
-        T.ok(main.gather.zone ~= HYJAL, "Hyjal is not the main pick here")
-        T.ok(alt and alt.side and alt.gather.zone == HYJAL, "an or row for Hyjal follows")
-        T.ok(alt.gathers and alt.gathers > 0 and alt.to == main.to, "it has gathers and the band's end")
-        local names = {}
-        for _, t in ipairs(alt.gather.targets) do names[t.name] = true end
-        T.ok(names[c[3]], "it lists " .. c[3])
-    end
-    for _, r in ipairs(rows(MINE, 200)) do
-        T.ok(not (r.side and r.gather.zone == HYJAL and r.from < 275), "no Hyjal row below its ore")
+    for _, r in ipairs(hyjalRows(MINE, 200)) do
+        T.ok(not (r.gather and r.gather.zone == HYJAL and r.from < 275), "no Hyjal row below its ore")
     end
 end)
 
