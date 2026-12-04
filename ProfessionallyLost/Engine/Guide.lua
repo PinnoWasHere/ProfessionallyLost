@@ -322,9 +322,10 @@ end
 
 -- The trainer visit pending rank `p` (a PendingRanks entry) rides: the first of `visits`
 -- (TrainStops) from the rank's learn skill up to below its cap, at or before the step the rank
--- would stand before. Nil for a book or quest rank, or with no such visit.
-function Guide.RankVisit(p, visits)
-    if p.rank.kind ~= "trainer" then return nil end
+-- would stand before. Nil for a book or quest rank, the rank the character `level` must train past
+-- `maxSkill` but can't yet (Guide.LevelLocked), or with no such visit.
+function Guide.RankVisit(p, visits, level, maxSkill)
+    if p.rank.kind ~= "trainer" or Guide.LevelLocked(p.rank, maxSkill, level) then return nil end
     for _, stop in ipairs(visits) do
         if not stop.pattern and stop.skill >= p.rank.skill and stop.skill < p.rank.cap and stop.before <= p.before then
             return stop
@@ -345,11 +346,12 @@ end
 -- saved step through that cap (cut nowhere by SplitAtCaps while the rank rode a visit) is
 -- drawn as two rows with the rank row between, unless it is the current step.
 -- A trainer rank joins the first trainer visit from its learn skill up to below its cap,
--- so one trip does both, and leads that visit's rows. The rank that holds the player at their
--- cap gets `capped`; one the player's skill has opened but their level can't train gets
--- `levelShort` (Guide.LevelShort). `learned` is a set of recipe ids; `maxSkill` the
--- player's current cap; `level` the character level, else the game's; `held` the made
--- materials in the bags and bank (item -> count), else Plan.Held's.
+-- so one trip does both, and leads that visit's rows, unless `level` can't train it yet
+-- (Guide.LevelLocked). The rank that holds the player at their cap gets `capped`; one the
+-- player's skill has opened but their level can't train gets `levelShort` (Guide.LevelShort).
+-- `learned` is a set of recipe ids; `maxSkill` the player's current cap; `level` the character
+-- level, else the game's; `held` the made materials in the bags and bank (item -> count), else
+-- Plan.Held's.
 function Guide.WithStops(guide, steps, learned, skill, maxSkill, level, held)
     local at = {}
     local function add(before, row, first)
@@ -371,7 +373,7 @@ function Guide.WithStops(guide, steps, learned, skill, maxSkill, level, held)
     for i = #ranks, 1, -1 do
         local p = ranks[i]
         local before, where = p.before, p.at
-        local visit = Guide.RankVisit(p, visits)
+        local visit = Guide.RankVisit(p, visits, level, maxSkill)
         if visit then before, where = visit.before, visit.skill end
         local row = { key = "rank" .. p.rank.skill, rank = p.rank, at = where, capped = p.rank == held or nil,
                       levelShort = Guide.LevelShort(p.rank, skill, level) }
@@ -444,6 +446,12 @@ function Guide.JoinRuns(rows, alone)
         end
     end
     return out
+end
+
+-- True when `rank` lifts the player's cap `maxSkill` and character `level` is below the level it
+-- needs. False when the level is unknown. Later ranks wait until they hold the cap.
+function Guide.LevelLocked(rank, maxSkill, level)
+    return rank.cap == maxSkill and rank.level ~= nil and level ~= nil and level < rank.level
 end
 
 -- The character's level, nil where the game can't say.
@@ -848,14 +856,16 @@ end
 
 -- The pending trainer ranks of a solved plan (Solver.Plan's `steps`, which carry the solve's
 -- `learned`) that ride a trainer visit before their cap (Guide.RankVisit). A set of ranks.
-function Guide.RidingRanks(guide, steps, maxSkill)
+-- `level` is the character level, else the game's.
+function Guide.RidingRanks(guide, steps, maxSkill, level)
     local out = {}
+    level = level or Guide.PlayerLevel()
     local learned, first = steps.learned, steps[1]
     if not (learned and first) then return out end
     local held = CP.Plan and CP.Plan.Held and CP.Plan.Held(guide) or {}
     local visits = Guide.TrainStops(guide, steps, learned, first.from, held)
     for _, p in ipairs(Guide.PendingRanks(guide, maxSkill, steps)) do
-        if Guide.RankVisit(p, visits) then out[p.rank] = true end
+        if Guide.RankVisit(p, visits, level, maxSkill) then out[p.rank] = true end
     end
     return out
 end
@@ -863,11 +873,12 @@ end
 -- `steps` with the step that climbs past a rank's cap cut at the cap, so the rank sits
 -- between its two parts. Only ranks the player still needs count (`maxSkill` at or below
 -- their cap). A rank that rides an earlier trainer visit (Guide.RidingRanks) sits there,
--- so its cap cuts nothing. A cut step keeps its spell; crafts and cost are counted again
--- for each part.
-function Guide.SplitAtCaps(guide, steps, maxSkill)
+-- so its cap cuts nothing. The rank at the player's cap that the character `level` can't train
+-- yet rides nothing, so its cap cuts the current step too. A cut step keeps its spell; crafts
+-- and cost are counted again for each part.
+function Guide.SplitAtCaps(guide, steps, maxSkill, level)
     local out = steps
-    local riding = Guide.RidingRanks(guide, steps, maxSkill)
+    local riding = Guide.RidingRanks(guide, steps, maxSkill, level)
     for _, rank in ipairs(guide.ranks or {}) do
         if (maxSkill or 0) <= rank.cap and not riding[rank] then
             for i, st in ipairs(out) do
