@@ -2818,7 +2818,11 @@ function GatherList.NextLines()
         local item = st.item and nameOf(st.item)
         local text, color, info
         local tip = { ("%s, skill %d to %d"):format(st.name, st.skill, st.to) }
-        if st.rank then
+        if st.specQuest then
+            -- A ready "Turn in and learn": the step's own words, its giver and where in the tip.
+            text, color = st.name, S.color.warn
+            tip = { text, (CP.GuideTab.QuestWhere(st.specQuest)) }
+        elseif st.rank then
             -- At the cap: the rank to learn, worded as the guide's rank row.
             text, color = ("%s %s"):format(CP.Guide.RankVerb(st.rank), st.name), S.color.warn
             tip = { ("%s (skill capped at %d)"):format(text, st.max) }

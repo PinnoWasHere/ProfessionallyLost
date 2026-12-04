@@ -16,12 +16,12 @@ local held
 local asked
 
 -- A Horde Leatherworker at `rank` holding `spells` and knowing `known` (recipe ids; else every
--- trainer recipe to `rank`), the guide window showing its One view.
-local function scene(rank, spells, known)
+-- trainer recipe to `rank`), the guide window showing its One view. Level 60 unless `level`.
+local function scene(rank, spells, known, level)
     held = {}
     for _, s in ipairs(spells or {}) do held[s] = true end
     asked = {}
-    MapWorld.begin({ zone = DUROTAR, level = 60, side = "Horde" })
+    MapWorld.begin({ zone = DUROTAR, level = level or 60, side = "Horde" })
     DaylightWorld.begin({ plugin = true })
     World.set(DaylightUI.Widgets, "Ask", function(spec) asked[#asked + 1] = spec end)
     CraftWorld.begin({ professions = { [LW] = { rank = rank, max = 300, known = known } } })
@@ -286,25 +286,101 @@ T.test("after a pick the turn-in craft is the current step, and Next up and the 
     T.eq(card.crafts, cur.crafts)
 end)
 
-T.test("a turn-in in the bags is done: the route's step is current again and the learn step waits", function()
-    scene(225)
+-- What Next up says for Leatherworking: its line and hover tip.
+local function nextUp()
+    World.set(CP.GatherList, "nextOpen", true)
+    local lines = CP.GatherList.NextLines()
+    for i, l in ipairs(lines) do
+        if l.text == CP.Guides[LW].name and lines[i + 1] then return lines[i + 1] end
+    end
+end
+
+-- The launcher tooltip's line for Leatherworking: left and right.
+local function launcherLine()
+    local out = {}
+    local tip = { AddLine = function() end }
+    function tip.AddDoubleLine(_, left, right)
+        if left:find("^" .. CP.Guides[LW].name) then out = { left, right } end
+    end
+    CP.Launcher.Steps(tip)
+    return out[1], out[2]
+end
+
+-- A Tribal pick with both turn-ins (Wild Leather Vest and Helmet) in the bags.
+local function tribalHeld(level)
+    scene(225, nil, nil, level)
     Specs.Choose(LW, Specs.Info(TRIBAL))
     CP.Plan.Current()
-    -- Wild Leather Vest and Wild Leather Helmet.
     CraftWorld.SetBag(8211, 1)
     CraftWorld.SetBag(8214, 1)
     T.advance(0.5)
-    local live = CP.Plan.Current()
+    CP.Panel:Refresh()
+    return CP.Plan.Current()
+end
+
+T.test("every turn-in held: Turn in and learn is the current step on every surface", function()
+    local live = tribalHeld()
+    local name = "Turn in and learn Tribal Leatherworking"
     local rows = GT.RowsOf(live)
-    local learn
+    local learn, marked = nil, {}
     for _, row in ipairs(rows) do
         T.ok(not row.turnin, "no turn-in craft left: " .. tostring(row.key))
         if row.specQuest then learn = row end
+        if row.current then marked[#marked + 1] = tostring(row.key) end
     end
     T.ok(learn, "Turn in and learn stays")
+    T.eq(rows[1], learn, "it leads the list")
+    T.eq(marked, { learn.key }, "it alone carries the current mark")
+    T.eq(GT.ui.details.title:GetText(), name, "the card shows it")
+
+    local st = CP.charDB.nextStep[LW]
+    T.eq(st.specQuest, TRIBAL, "the saved step is the quest")
+    T.eq(st.spell, nil, "not a craft")
+    local line = nextUp()
+    T.eq(line and line.text, name, "Next up names it")
+    local tip = table.concat(line and line.tip or {}, " / ")
+    T.ok(tip:find("from ", 1, true), "and its giver and where: " .. tip)
+
+    local card = GT.Card(live)
+    T.eq(card.step, name, "All mode's card names it")
+    T.eq(card.goLabel, "Go to quest giver", "and its button goes to the giver")
+    T.ok(card.need and card.need:find("from ", 1, true), tostring(card.need))
+    T.eq(card.spell, nil, "nothing to craft")
+
+    local left, right = launcherLine()
+    T.eq(left, ("%s 225: %s"):format(CP.Guides[LW].name, name), "the launcher names it")
+    T.ok(right and right:find("from ", 1, true), tostring(right))
+end)
+
+T.test("held turn-ins the level can't hand in yet: the route leads and every surface names its step", function()
+    local live = tribalHeld(30)
+    local rows = GT.RowsOf(live)
     local cur = firstCraft(rows)
     T.eq(cur.current, true, "the route's step is current")
-    T.eq(CP.charDB.nextStep[LW].spell, cur.spell, "and Next up names it")
+    for _, row in ipairs(rows) do
+        if row.specQuest then T.ok(not row.current, "the learn step waits") end
+    end
+    T.eq(CP.charDB.nextStep[LW].spell, cur.spell, "Next up names the route's step")
+    T.eq(GT.ui.details.title:GetText(), cur.recipe.name, "the card shows the route's step")
+    T.eq(GT.Card(live).step, ("%s  %d-%d"):format(cur.recipe.name, cur.from, cur.to), "All mode's card")
+end)
+
+T.test("a turn-in no recipe makes still short: the route leads and the card shows its step", function()
+    -- Dragonscale's own turn-ins held; its Worn Dragonscale (a drop) is not.
+    scene(225)
+    Specs.Choose(LW, Specs.Info(DRAGONSCALE))
+    CP.Plan.Current()
+    CraftWorld.SetBag(8203, 2)
+    CraftWorld.SetBag(8204, 2)
+    T.advance(0.5)
+    CP.Panel:Refresh()
+    local live = CP.Plan.Current()
+    local rows = GT.RowsOf(live)
+    local cur = firstCraft(rows)
+    T.ok(cur and not cur.turnin, "no turn-in craft left")
+    T.eq(cur.current, true, "the route's step is current")
+    T.eq(CP.charDB.nextStep[LW].spell, cur.spell, "Next up names it")
+    T.eq(GT.ui.details.title:GetText(), cur.recipe.name, "the card shows it")
 end)
 
 T.test("a turn-in's made material the player can't make yet is trained before the turn-in", function()

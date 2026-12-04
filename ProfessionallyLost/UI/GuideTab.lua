@@ -50,6 +50,10 @@ local function pickOf(id) return id and picks()[id] or nil end
 -- off and on again re-plans without the picked step and then with it; at the same skill the
 -- pick comes back. The player's own pick clears it.
 local displaced = {}
+
+-- The ready learn step's key per profession id when the list was last drawn (refreshOne).
+local readyWas = {}
+
 local function setPick(id, key)
     if not id then return end
     picks()[id] = key
@@ -1482,6 +1486,8 @@ local function fillQuestDetails(row)
         local have = CP.Guide.PlayerLevel()
         status = status .. "  ·  " .. ((have and have < e.level) and ink("warn", level) or level)
     end
+    local giver = CP.GuideTab.GiverText(CP.Specs.Quest(e))
+    if giver then status = status .. "\n" .. giver end
     d.status:SetText(skillInk(status))
     d.status:SetTextColor(unpack(S.color.label))
     local turnins = CP.Specs.TurnIns(e)
@@ -1550,6 +1556,15 @@ function CP.GuideTab.GiverText(quest)
     local target = CP.Waypoint.NearestFor({ npcs = CP.Specs.Table("npcs") }, { npcs = npcs })
     if not target then return nil end
     return CP.GuideTab.SPEC_GIVER:format(target.name, CP.Waypoint.Describe(target))
+end
+
+-- Where a ready "Turn in and learn" step (Gather.StepOf's `specQuest`) is handed in: its giver and
+-- where, or QUEST_HELD when the data places no giver. Also the quest, for a waypoint.
+CP.GuideTab.QUEST_HELD = "Every turn-in held"
+function CP.GuideTab.QuestWhere(spell)
+    local e = CP.Specs.Info(spell)
+    local quest = e and CP.Specs.Quest(e)
+    return CP.GuideTab.GiverText(quest) or CP.GuideTab.QUEST_HELD, quest
 end
 
 -- Details for a specialization row: where it opens and its quest's level; with a pick, the quest,
@@ -2493,6 +2508,8 @@ local function stepMarks(rows, alias, marks)
     marks = marks or {}
     local first = true
     for _, row in ipairs(rows) do
+        -- A ready learn step is the current step, so no recipe is.
+        if row.specQuest and row.current then first = false end
         if row.spell and row.learned and not (row.rank or row.train) then
             local id = alias and alias[row.spell] or row.spell
             if marks[id] == nil then marks[id] = first and "current" or "step" end
@@ -2789,6 +2806,15 @@ local function refreshOne()
     if guide and not ui.line then shown, ui.markerRow = CP.GuideTab.WithMarker(rows) end
     ui.shown = shown
 
+    -- A learn step that just became the current step (Specs.Ready) takes the card once; a later
+    -- pick of another row holds.
+    local ready
+    for _, row in ipairs(rows) do
+        if row.specQuest and row.current then ready = row.key end
+    end
+    if ready and readyWas[p.id] ~= ready then setPick(p.id, ready) end
+    readyWas[p.id] = ready
+
     local chosen
     local picked = pickOf(p.id)
     local away = displaced[p.id]
@@ -2804,9 +2830,9 @@ local function refreshOne()
         end
     end
     if not chosen and rows[1] then
-        -- The current step, not a specialization row ahead of it.
+        -- The current step, not a specialization row or a waiting learn step ahead of it.
         for _, row in ipairs(rows) do
-            if not row.specRow then
+            if not (row.specRow or (row.specQuest and not row.current)) then
                 chosen = row
                 break
             end
@@ -2872,9 +2898,19 @@ local function baseCard(live)
     local card = { key = CP.Window.KeyOf(live), name = p.name or "", skill = ("%d / %d"):format(p.skill, p.max),
                    open = not live.offline }
     if guide then
-        local st = live.plan and CP.Gather.NextStep(guide, p, CP.Specs.Lead(live), live.learned)
+        local st = live.plan and CP.Gather.StepOf(live)
         if not st then
             card.step, card.need, card.needColor = "Guide complete", "", S.color.good
+            return card
+        end
+
+        -- A ready "Turn in and learn": the button goes to the quest giver.
+        if st.specQuest then
+            local where, quest = CP.GuideTab.QuestWhere(st.specQuest)
+            local go = quest and quest.npcs and #quest.npcs > 0
+            card.step, card.need, card.needColor = st.name, where, S.color.label
+            card.go, card.goLabel = go and quest or nil, go and CP.GuideTab.GO_LABELS["quest giver"] or nil
+            card.guide = go and { npcs = CP.Specs.Table("npcs") } or nil
             return card
         end
         if st.rank then

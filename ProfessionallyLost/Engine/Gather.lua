@@ -1108,6 +1108,19 @@ function Gather.NextStep(guide, p, plan, learned)
     return nil
 end
 
+-- `live`'s current step: its specialization's "Turn in and learn" once it is ready (Specs.Ready),
+-- { specQuest = spell, name, skill, max, to, short = 0, learned = true }; else the plan's next step
+-- with the turn-in crafts ahead of it (Specs.Lead).
+function Gather.StepOf(live)
+    local p, Specs = live.prof, CP.Specs
+    local q = Specs.Ready(live)
+    if q then
+        return { specQuest = q.specQuest.spell, name = Specs.TURN_IN:format(q.specQuest.name), skill = p.skill,
+                 max = p.max, to = q.at, short = 0, learned = true }
+    end
+    return Gather.NextStep(live.guide, p, Specs.Lead(live), live.learned)
+end
+
 -- What the plan still needs of the step's short material to its target: the plan's
 -- need less the bags and bank, never under the step's own shortfall.
 local function stillToGet(st)
@@ -1249,7 +1262,7 @@ function Gather.SaveNeeds(live)
     if not key or not live.plan then return end
     needsReach[key] = CP.Plan.ReachKey(guide)
     local Q = CP.Queue
-    -- A picked specialization's turn-in crafts lead the plan its needs and next step read.
+    -- A picked specialization's turn-in crafts lead the plan its needs read.
     local lead = { guide = guide, prof = p, plan = CP.Specs.Lead(live), learned = live.learned }
     local function needsTo(target) return Gather.NeedsTo(lead, target) end
     CP.charDB.gatherNeeds = CP.charDB.gatherNeeds or {}
@@ -1260,7 +1273,7 @@ function Gather.SaveNeeds(live)
     CP.charDB.needsShapedBy = CP.charDB.needsShapedBy or {}
     CP.charDB.needsShapedBy[key] = live.shapedBy
     CP.charDB.nextStep = CP.charDB.nextStep or {}
-    CP.charDB.nextStep[key] = Gather.NextStep(guide, p, lead.plan, live.learned)
+    CP.charDB.nextStep[key] = Gather.StepOf(live)
     if live.recipes then CP.charDB.lastProf = key end
     if CP.Launcher then CP.Launcher.Update() end
     CP.charDB.gatherSoon[key] = needsTo(Q.DefaultTarget(guide, p.skill, p.max))

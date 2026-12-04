@@ -395,6 +395,27 @@ function Specs.QuestCrafts(live)
     return out
 end
 
+-- The "Turn in and learn" row of Specs.QuestRows (`extra`, read when nil) that is `live`'s current
+-- step: no turn-in craft is left, the bags, bank and mail hold every turn-in, and the level allows the
+-- quest. Nil while the route leads, so the guide never waits on a quest the player can't hand in.
+function Specs.Ready(live, extra)
+    for _, q in ipairs(extra or Specs.QuestRows(live)) do
+        if q.turnin then return nil end
+        if q.specQuest then
+            local e = q.specQuest
+            local turnins = Specs.TurnIns(e)
+            if #turnins == 0 then return nil end
+            for _, pair in ipairs(turnins) do
+                if CP.Purchases.Have(pair[1]) < pair[2] then return nil end
+            end
+            local level = CP.Guide.PlayerLevel()
+            if e.level and level and level < e.level then return nil end
+            return q
+        end
+    end
+    return nil
+end
+
 -- `live`'s plan with the turn-in crafts ahead of its steps, as plan steps (`quest` the
 -- specialization, `left` the crafts). Next up, the All mode card, the launcher and the saved needs
 -- read their current step from it, so they name the turn-in the step list leads with.
@@ -482,11 +503,18 @@ end
 
 -- `rows` with `live`'s quest steps placed before the first row at or past their skill, and never
 -- after the current step: the quest is open now. While a turn-in craft leads, it is the current step.
+-- Once the learn step is ready (Specs.Ready), it heads the list as the current step.
 function Specs.WithQuest(live, rows)
     local extra = Specs.QuestRows(live)
     if #extra == 0 then return rows end
     local block, leads = questBlock(live, extra)
+    local ready = Specs.Ready(live, extra)
     local out, placed = {}, false
+    if ready then
+        ready.current, leads = true, true
+        for _, q in ipairs(block) do out[#out + 1] = q end
+        placed = true
+    end
     local at = extra[#extra].at
     for _, row in ipairs(rows) do
         local here = rowAt(row)

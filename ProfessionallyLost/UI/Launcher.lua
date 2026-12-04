@@ -100,6 +100,9 @@ function Launcher.Steps(tooltip)
             local what = ("%s to %d"):format(st.name, st.to)
             -- At the cap: the rank to learn, not a craft.
             if st.rank then what, info = (CP.Guide.StopText({ rank = st.rank })), ("capped at %d"):format(st.max) end
+
+            -- A ready "Turn in and learn": the quest, then its giver and where.
+            if st.specQuest then what, info = st.name, (CP.GuideTab.QuestWhere(st.specQuest)) end
             local warn = CP.Style.color.warn
             tooltip:AddDoubleLine(("%s %d: %s"):format(guide.name, st.skill, what), info,
                 1, 1, 1, warn[1], warn[2], warn[3])
