@@ -727,8 +727,8 @@ end
 
 -- The crafts the held materials of `reagents` ({ itemID, need per craft, held }) allow. Vendor goods
 -- are left out, since their buy tag covers them. A recipe of vendor goods alone gives `bags`, the
--- crafts the bags make.
-function CP.GuideTab.HeldCrafts(guide, reagents, bags)
+-- crafts the bags make. The count stops at `crafts`, the crafts the step still needs.
+function CP.GuideTab.HeldCrafts(guide, reagents, bags, crafts)
     local items, n = guide and guide.items or {}, nil
     for _, m in ipairs(reagents or {}) do
         local item = items[m.itemID]
@@ -736,7 +736,8 @@ function CP.GuideTab.HeldCrafts(guide, reagents, bags)
             n = math.min(n or math.huge, math.floor((m.held or m.have or 0) / m.need))
         end
     end
-    return n or bags or 0
+    n = n or bags or 0
+    return crafts and math.min(n, crafts) or n
 end
 
 -- A material's per-craft count on `line`: "(6 / 6)", what is held for one craft of `per`, good
@@ -752,7 +753,7 @@ end
 CP.GuideTab.MATERIALS_FOR = "materials for %d"
 CP.GuideTab.MAKE_FIRST = "make %d %s first"
 function CP.GuideTab.MaterialsText(guide, row, reagents)
-    local can = CP.GuideTab.HeldCrafts(guide, reagents, row.craftable)
+    local can = CP.GuideTab.HeldCrafts(guide, reagents, row.craftable, row.crafts)
     if can == 0 and guide and guide.prep then
         for _, m in ipairs(reagents or {}) do
             local short = CP.GuideTab.MakeShort(guide, row, m)
@@ -1317,7 +1318,7 @@ end
 function CP.GuideTab.ExtraStatus(row, reagents, guide)
     local s, G = row.supplement, CP.GuideTab
     return ("%d-%d  ·  %s  ·  %s"):format(row.from, row.to, G.CraftsText(s.crafts, true),
-        G.MATERIALS_FOR:format(G.HeldCrafts(guide, reagents, s.now)))
+        G.MATERIALS_FOR:format(G.HeldCrafts(guide, reagents, s.now, s.crafts)))
 end
 
 -- What the extra card's one button does for extra `s` of `live`: { label, enabled, tip, count,

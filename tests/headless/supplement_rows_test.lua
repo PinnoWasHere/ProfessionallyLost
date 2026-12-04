@@ -149,7 +149,7 @@ T.test("a click on an extra shows its card and changes nothing", function()
     local d = GT.ui.details
     T.ok(d:IsShown(), "the card shows")
     T.eq(d.title:GetText(), "Dusky Bracers")
-    T.eq(d.status:GetText(), ("%d-%d  ·  ~4 crafts  ·  materials for %d"):format(x.from, x.to, math.floor(CraftWorld.Bag(HEAVY) / PER_DUSKY)),
+    T.eq(d.status:GetText(), ("%d-%d  ·  ~4 crafts  ·  materials for %d"):format(x.from, x.to, math.min(4, math.floor(CraftWorld.Bag(HEAVY) / PER_DUSKY))),
         "the step's range, its crafts and what the held Heavy Leather makes, as a step card reads")
     T.eq(d.sale:GetText(), "", "no explanation line")
     local counts = {}

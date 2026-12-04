@@ -104,7 +104,7 @@ T.test("an extra's card reads like a step card", function()
     click(x)
     local d = GT.ui.details
     T.eq(d.title:GetText(), "Dusky Bracers")
-    T.eq(d.status:GetText(), "171-176  ·  ~5 crafts  ·  materials for 6", "range, crafts, materials for")
+    T.eq(d.status:GetText(), "171-176  ·  ~5 crafts  ·  materials for 5", "range, crafts, materials for (6 are held, the step needs 5)")
     local m = materials()
     T.eq(m[HEAVY], "98 / 80 (16 / 16)", "Heavy Leather")
     T.eq(m[BLACK_DYE], "0 / 5 (0 / 1)", "Black Dye")
