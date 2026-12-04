@@ -119,3 +119,21 @@ T.test("locked fires on a cut whose parts make more than the step did, or that m
     bad = lockedLooks(whole, { { "A", 100, 120, 10 }, { "B", 120, 140, 12 }, { "B", 140, 175, 18 } })
     T.eq(#bad, 1, "a cut off any rank cap fires")
 end)
+
+T.test("locked holds parts cut at a rank cap that rejoin into one step", function()
+    local cut = { { "A", 100, 120, 10 }, { "B", 120, 150, 12 }, { "B", 150, 175, 18 } }
+    local bad = lockedLooks(cut, { { "A", 100, 120, 10 }, { "B", 120, 175, 30 } })
+    T.eq(#bad, 0, "the rejoin holds: " .. tostring(bad[1]))
+    bad = lockedLooks(cut, { { "A", 100, 120, 10 }, { "B", 120, 175, 29 } })
+    T.eq(#bad, 0, "one craft fewer, the parts' rounding gone, holds: " .. tostring(bad[1]))
+end)
+
+T.test("locked fires on a rejoin that makes more than its parts did, or joins off a cap", function()
+    local cut = { { "A", 100, 120, 10 }, { "B", 120, 150, 12 }, { "B", 150, 175, 18 } }
+    local bad = lockedLooks(cut, { { "A", 100, 120, 10 }, { "B", 120, 175, 31 } })
+    T.eq(#bad, 1, "30 crafts rejoined as 31 fires")
+    T.ok(bad[1] and bad[1]:find("for less than", 1, true) ~= nil, tostring(bad[1]))
+    bad = lockedLooks({ { "A", 100, 120, 10 }, { "B", 120, 140, 12 }, { "B", 140, 175, 18 } },
+        { { "A", 100, 120, 10 }, { "B", 120, 175, 30 } })
+    T.eq(#bad, 1, "parts joined off any rank cap fire")
+end)
