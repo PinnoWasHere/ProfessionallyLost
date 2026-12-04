@@ -145,6 +145,41 @@ local function needsKey(CP)
     return table.concat(items, ",")
 end
 
+-- `new` and `gone` less each gone step that the new rows cut at rank caps (Plan.CutLevelCaps,
+-- Guide.SplitAtCaps): two or more touching parts of its recipe, every cut at a rank's cap, that span
+-- its range and make its crafts, or one more since each part rounds up on its own.
+local function uncut(guide, new, gone)
+    local caps = {}
+    for _, rank in ipairs(guide.ranks or {}) do caps[rank.cap] = true end
+    local taken, kept = {}, {}
+    for _, g in ipairs(gone) do
+        local parts, at, made = {}, g.from, 0
+        while at < g.to do
+            local part
+            for j, r in ipairs(new) do
+                if not taken[j] and not parts[j] and r.spell == g.spell and r.from == at and r.to <= g.to then
+                    part = j
+                    break
+                end
+            end
+            if not part or (at ~= g.from and not caps[at]) then parts = nil break end
+            parts[part], made, at = true, made + (new[part].crafts or 0), new[part].to
+        end
+        local n = 0
+        for _ in pairs(parts or {}) do n = n + 1 end
+        if n >= 2 and made >= (g.crafts or 0) and made <= (g.crafts or 0) + 1 then
+            for j in pairs(parts) do taken[j] = true end
+        else
+            kept[#kept + 1] = g
+        end
+    end
+    local left = {}
+    for j, r in ipairs(new) do
+        if not taken[j] then left[#left + 1] = r end
+    end
+    return left, kept
+end
+
 local function rowText(row) return ("%s %d-%d x%d"):format(row.recipe.name, row.from, row.to, row.crafts) end
 
 -- @rule[Locked] self: route costs from Plan.RouteCost and BETTER_BY, locks from Rules.LockSet
@@ -255,6 +290,7 @@ function Rules.Locked(ctx)
                 gone[#gone + 1] = r
             end
         end
+        new, gone = uncut(guide, new, gone)
         if #new > 0 or #gone > 0 then
             st.changes = st.changes + 1
             -- The rule read here, not through Plan.Better: the old rows can't be done, cover other
