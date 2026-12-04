@@ -54,6 +54,24 @@ function Style.TipHeader(tooltip)
     tooltip:AddLine("|T" .. CP.MEDIA .. "Icon:14:14|t " .. CP.Gradient("Professionally Lost"), 1, 1, 1)
 end
 
+Style.UNDISCOVERED = "Not discovered on Forever yet"
+
+-- Opens `tooltip` on item `id`. A known item gets the game's item tooltip (`link`, else
+-- "item:<id>"). One the server has not described (CP.ItemState) gets `name` instead, and an
+-- undiscovered one adds Style.UNDISCOVERED, so the tooltip never waits on "Retrieving item
+-- information". Returns the item's state.
+function Style.ItemTip(tooltip, id, link, name)
+    local state = CP.ItemState(id)
+    if state == "known" then
+        tooltip:SetHyperlink(link or ("item:" .. id))
+        return state
+    end
+    local c = Style.color
+    tooltip:SetText(name or CP.ItemName(id) or ("item:" .. id), c.title[1], c.title[2], c.title[3])
+    if state == "undiscovered" then tooltip:AddLine(Style.UNDISCOVERED, c.muted[1], c.muted[2], c.muted[3]) end
+    return state
+end
+
 -- The colour of a have / need count: bad at nothing, warn at half, good once `have` reaches
 -- `need`, blended smoothly between. A need of 0 or less is done. Reads Style.color on each
 -- call, so Daylight UI's colours apply.

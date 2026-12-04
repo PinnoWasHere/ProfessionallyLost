@@ -577,7 +577,7 @@ local function reagentRow(d, i)
     r:SetScript("OnEnter", function(self)
         if not self.itemID then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetHyperlink("item:" .. self.itemID)
+        S.ItemTip(GameTooltip, self.itemID, nil, self.name:GetText())
         GameTooltip:Show()
     end)
     r:SetScript("OnLeave", GameTooltip_Hide)

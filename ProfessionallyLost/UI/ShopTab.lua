@@ -149,7 +149,7 @@ local function initRow(r, m)
         r:SetScript("OnEnter", function(self)
             local row = self.row
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetHyperlink("item:" .. row.itemID)
+            S.ItemTip(GameTooltip, row.itemID, nil, nameOf(row.itemID))
             GameTooltip:Show()
         end)
         r:SetScript("OnLeave", GameTooltip_Hide)

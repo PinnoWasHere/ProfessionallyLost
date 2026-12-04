@@ -82,7 +82,7 @@ end)
 
 -- Runic Leather Headband's last resort was Supple Scorpid Bracers, whose Heavy Scorpid Scale only
 -- Skinning gets. A Leatherworker without Skinning can't make it, so the card offers a recipe whose
--- materials they can get (Blue Suede Shoulders: Rugged Leather they make, Rune Thread and Blue Dye sold).
+-- materials they can get (Blue Suede Shoes: Rugged Leather they make, Rune Thread and Blue Dye sold).
 T.test("a sold-out card's last resort needs only materials the player can get", function()
     -- Client classes (Item table): Trade Goods > Leather, Trade Goods > Cloth.
     GatherWorld.AnswerClasses({ [15408] = { 7, 6 }, [8170] = { 7, 6 }, [14341] = { 7, 5 } })
@@ -100,7 +100,7 @@ T.test("a sold-out card's last resort needs only materials the player can get", 
     end
     local text = card(live, 2)
     T.ok(not text:find("Supple Scorpid Bracers", 1, true), text)
-    T.ok(text:find("Blue Suede Shoulders (pattern)", 1, true), text)
+    T.ok(text:find("Blue Suede Shoes (pattern)", 1, true), text)
 end)
 
 -- Simulator gate, 1.10.0: an Engineer without Mining in Level-as-you-go reaches Thorium Tube (290-300).

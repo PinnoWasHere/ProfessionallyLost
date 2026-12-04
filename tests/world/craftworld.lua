@@ -86,7 +86,7 @@
 --   CraftWorld.Open(165[, late or "list"]) / DataArrives() / Asked() / Selected() / Close() / SetBag(item, n) / Learn(line, spell) / SetSkill(line, rank, max)
 --   CraftWorld.Cast() / Cast(false) / Miss(); CraftWorld.state.casts lists what was asked for.
 --   CraftWorld.Press(button[, mouse]) / Opens()
---   CraftWorld.ForeverItems([known]): the item calls as Forever answers them (see the function)
+--   CraftWorld.ForeverItems([known][, late]): the item calls as Forever answers them (see the function)
 
 CraftWorld = {}
 
@@ -427,9 +427,14 @@ function CraftWorld.ItemFacts(id) return S.items and S.items[id] end
 
 -- The item calls as Forever answers them, for the rest of the test. `known(id)` is true for an item with
 -- a Forever ItemSparse row; by default an item Data/ItemNames.lua names, since the build takes those
--- names from ItemSparse. A known item's icon is 135000 + id and its quality 2.
-function CraftWorld.ForeverItems(known)
-    known = known or function(id) return CP.ItemNames[id] ~= nil end
+-- names from ItemSparse. A known item's icon is 135000 + id and its quality 2. `late` (item -> seconds)
+-- holds discovered items the client has not loaded: each reads as unknown until a load request for it
+-- is answered that many seconds later. ProfLost's item verdicts start empty (World.finish drops them too).
+function CraftWorld.ForeverItems(known, late)
+    local base = known or function(id) return CP.ItemNames[id] ~= nil end
+    local loaded = {}
+    known = function(id) return loaded[id] or (base(id) and not (late and late[id])) end
+    if CP.ForgetItems then CP.ForgetItems() end
 
     -- [seen in game 2026-12-04] The globals GetItemInfo and GetItemInfoInstant are nil.
     World.set(_G, "GetItemInfo", nil)
@@ -454,6 +459,18 @@ function CraftWorld.ForeverItems(known)
         if type(id) == "string" then id = tonumber(id:match("item:(%d+)")) end
         if not (id and known(id)) then return nil end
         return CP.ItemNames[id] or ("item " .. id), "item:" .. id, 2, 1, 0, "", "", 1, "", 135000 + id, 0, 4, 2
+    end)
+
+    -- [guess] A load request for a discovered item is answered by GET_ITEM_INFO_RECEIVED (id, true) once
+    -- its data arrives; one for an item without an ItemSparse row gets no answer (seen above).
+    World.patch("C_Item.RequestLoadItemDataByID", function(id)
+        local wait = late and late[id]
+        if not wait or loaded[id] then return end
+        C_Timer.After(wait, function()
+            if loaded[id] then return end
+            loaded[id] = true
+            T.fire("GET_ITEM_INFO_RECEIVED", id, true)
+        end)
     end)
 end
 

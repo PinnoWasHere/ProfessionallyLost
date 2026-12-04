@@ -118,11 +118,13 @@ function Plan.Held(guide)
     return held
 end
 
--- A pattern sold only at a faction standing the game shows the player lacks, or a recipe whose
--- trainers teach only a specialization the player lacks (`spec`). One whose standing can't be
--- read stays in, and its step names the standing it needs.
+-- A pattern sold only at a faction standing the game shows the player lacks, a recipe whose
+-- trainers teach only a specialization the player lacks (`spec`), or one whose made item or pattern
+-- is not known to exist on Forever yet (CP.RecipeItemsKnown). One whose standing can't be read
+-- stays in, and its step names the standing it needs.
 function Plan.Locked(_, r)
     if r.spec and not Prof.Holds(r.spec) then return true end
+    if not CP.RecipeItemsKnown(r) then return true end
     return r.faction ~= nil and CP.Guide.HasStanding(r) == false
 end
 
@@ -574,6 +576,12 @@ end
 CP:On("NEW_RECIPE_LEARNED", Plan.Invalidate)
 CP:On("ProfLost_SKILLS", skillsMoved)            -- the open plan re-reads the skills
 CP:On("MERCHANT_SHOW", Plan.Invalidate)       -- a sold-out pattern drops out of the plan
+-- An item turned known or undiscovered: its recipes join or leave the plan.
+local function itemStateChanged()
+    Plan.Invalidate()
+    if CP.Panel and CP.Panel.Changed then CP.Panel.Changed() end
+end
+CP:On("ProfLost_ITEM_STATE", itemStateChanged)
 -- A window's recipe list changed: the open plan re-reads it; a saved list that moved bumps readRev.
 CP:On("TRADE_SKILL_DATA_SOURCE_CHANGED", skillsMoved)
 

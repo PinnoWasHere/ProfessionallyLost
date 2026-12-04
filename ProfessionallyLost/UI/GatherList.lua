@@ -1007,7 +1007,7 @@ local function itemTip(self)
         return
     end
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    GameTooltip:SetHyperlink("item:" .. itemID)
+    S.ItemTip(GameTooltip, itemID)
     -- A cloth row adds where to farm it under the item.
     for _, l in ipairs(line.kind == "item" and line.tip or {}) do tipLine(l) end
     GameTooltip:Show()

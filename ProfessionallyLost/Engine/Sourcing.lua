@@ -36,11 +36,13 @@ function Sourcing.PlayerSkills()
 end
 
 -- A recipe the player knows, gets with the profession, or can learn from an NPC of
--- their faction. One whose trainers teach only holders of a specialization (`spec`) needs it held.
+-- their faction. One whose trainers teach only holders of a specialization (`spec`) needs it held,
+-- and one whose made item or pattern Forever has not shown yet can't be learned (CP.RecipeItemsKnown).
 -- Recipes with no NPC data are assumed learnable.
 function Sourcing.CanLearn(guide, id, recipe, learned, side)
     if learned[id] then return true end
     if recipe.spec and not CP.Professions.Holds(recipe.spec) then return false end
+    if not CP.RecipeItemsKnown(recipe) then return false end
     if recipe.src == "auto" or not recipe.npcs or #recipe.npcs == 0 then
         return true
     end

@@ -177,7 +177,7 @@ end
 function DisenchantTab.RowTip(self)
     local it = self.item
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetHyperlink(it.link or ("item:" .. it.itemID))
+    S.ItemTip(GameTooltip, it.itemID, it.link, it.name)
     for _, id in ipairs(it.advice and it.advice.missing or {}) do
         GameTooltip:AddLine("No price for " .. nameOf(id), unpack(S.color.warn))
     end

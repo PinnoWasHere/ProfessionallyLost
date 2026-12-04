@@ -109,6 +109,8 @@ function World.finish()
     end
     -- The harness's T.stub keeps a call's identity, so map caches can't see a stub come off.
     if ProfLost and ProfLost.Waypoint then ProfLost.Waypoint.ForgetMaps() end
+    -- An item verdict (CP.ItemState) read from one test's item calls never reaches the next.
+    if ProfLost and ProfLost.ForgetItems then ProfLost.ForgetItems() end
     for i = #World.patches, 1, -1 do
         local p = World.patches[i]
         rawset(p.t, p.key, p.old)

@@ -243,6 +243,108 @@ CP:On("GET_ITEM_INFO_RECEIVED", function(_, id)
     CP:Emit("ProfLost_ITEM_LOADED", id)
 end)
 
+-- Items Forever has not shown yet ---------------------------------------------------------
+-- WoW Forever hides an item until a player discovers it. Until then the client has no
+-- ItemSparse row for it: C_Item.GetItemInfo stays nil and C_Item.GetItemInfoInstant returns the
+-- id alone. A discovered item the client has not loaded can look the same, so such an item is
+-- asked for, and reads undiscovered only once the answer comes back empty (success false) or none
+-- comes within CP.ITEM_ANSWER_WAIT seconds. A later answer with the item's data turns it known.
+-- Verdicts last the session. ProfLost_ITEM_STATE (id, state) raises on each change.
+
+CP.ITEM_ANSWER_WAIT = 10
+
+-- Item id -> "known", "asked" or "undiscovered".
+local itemState = {}
+
+-- Asked item id -> the time its wait runs out, and the one timer that settles them.
+local deadline, sweep = {}, nil
+
+-- True when the client describes item `id` now: Data/ItemNames.lua names it (the build read its
+-- ItemSparse row, and a discovered item stays discovered), GetItemInfo answers, or the instant
+-- answer has a class. A client without the instant call counts every item known.
+local function describes(id)
+    if CP.ItemNames and CP.ItemNames[id] then return true end
+    if C_Item.GetItemInfo(id) then return true end
+    local instant = C_Item.GetItemInfoInstant or GetItemInfoInstant
+    if not instant then return true end
+    return select(6, instant(id)) ~= nil
+end
+
+local function setState(id, state)
+    deadline[id] = nil
+    if itemState[id] == state then return end
+    itemState[id] = state
+    CP:Emit("ProfLost_ITEM_STATE", id, state)
+end
+
+-- Calls each asked item whose wait ran out undiscovered, then waits for the next one. A wait
+-- within CP.ITEM_WAIT_SLACK seconds of its end counts as run out, so clock rounding never spins.
+CP.ITEM_WAIT_SLACK = 0.05
+
+local function settle()
+    sweep = nil
+    local now, due, nextDue = GetTime(), {}, nil
+    for id, at in pairs(deadline) do
+        if at <= now + CP.ITEM_WAIT_SLACK then
+            due[#due + 1] = id
+        elseif not nextDue or at < nextDue then
+            nextDue = at
+        end
+    end
+    for _, id in ipairs(due) do
+        if itemState[id] == "asked" then setState(id, "undiscovered") end
+        deadline[id] = nil
+    end
+    if nextDue and not sweep then sweep = C_Timer.NewTimer(nextDue - now, settle) end
+end
+
+-- Item `id`'s state: "known", "asked" (waiting on the server) or "undiscovered". The first call
+-- for an item the client can't describe asks the server for it.
+function CP.ItemState(id)
+    if not id then return "known" end
+    local state = itemState[id]
+    if state then return state end
+    if describes(id) then
+        itemState[id] = "known"
+        return "known"
+    end
+    itemState[id] = "asked"
+    deadline[id] = GetTime() + CP.ITEM_ANSWER_WAIT
+    CP.RequestItem(id)
+    if not sweep then sweep = C_Timer.NewTimer(CP.ITEM_ANSWER_WAIT, settle) end
+    return "asked"
+end
+
+-- True only once the server's answer for item `id` came back empty.
+function CP.Undiscovered(id)
+    return CP.ItemState(id) == "undiscovered"
+end
+
+-- True when recipe `r`'s made item and its pattern, if it has one, are known to exist.
+function CP.RecipeItemsKnown(r)
+    return CP.ItemState(r.makes) == "known" and CP.ItemState(r.pattern) == "known"
+end
+
+-- Forgets every verdict (tests).
+function CP.ForgetItems()
+    for id in pairs(itemState) do itemState[id] = nil end
+    for id in pairs(deadline) do deadline[id] = nil end
+    if sweep then sweep:Cancel() end
+    sweep = nil
+end
+
+local function answered(_, id, success)
+    local state = id and itemState[id]
+    if not state or state == "known" then return end
+    if describes(id) then
+        setState(id, "known")
+    elseif success == false and state == "asked" then
+        setState(id, "undiscovered")
+    end
+end
+CP:On("GET_ITEM_INFO_RECEIVED", answered)
+CP:On("ITEM_DATA_LOAD_RESULT", answered)
+
 -- The plugin's colours, teal to green to brass: the TOC title, the chat prefix and the
 -- Daylight UI sidebar colour.
 CP.ACCENT = { "1fb5a6", "6cc36f", "e0b43c" }

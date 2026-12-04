@@ -30,6 +30,7 @@ Preview.HEAD_H, Preview.SECTION_GAP = 18, 10
 Preview.CLOSE = 16
 Preview.KIT_MINOR = 18      -- Daylight UI's API minor with the window kit
 Preview.QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
+Preview.CROP = { 0.07, 0.93, 0.07, 0.93 }   -- an item icon's texcoords, inside its baked border
 
 Preview.TITLE = "%s specializations"
 Preview.SCHOOLS_TITLE = "%s master schools"
@@ -55,6 +56,7 @@ Preview.TIP_FEE = "Recipe: %s"
 Preview.TIP_SOURCE = "Recipe: %s"
 Preview.TIP_ROUTE = "Skill-up on your route: %d-%d"
 Preview.TIP_OFF_ROUTE = "Not on your route"
+Preview.TIP_PATTERN_HIDDEN = "pattern not discovered on Forever yet"
 
 local ui = {}
 Preview.ui = ui
@@ -93,7 +95,15 @@ function Preview.RecipeCost(r)
             return who and Preview.TIP_TRAINER:format(fee, who.name) or Preview.TIP_FEE:format(fee)
         end
     end
-    local s = sources[1]
+    -- A source whose pattern Forever has not shown yet comes last.
+    local s
+    for _, src in ipairs(sources) do
+        if not (src.item and CP.Undiscovered(src.item)) then
+            s = src
+            break
+        end
+    end
+    s = s or sources[1]
     if not s then return nil end
     local how = CP.Guide.LearnText({ how = s.how, src = SRC[s.kind] or "pattern", learn = s.skill or r.learn or 0 })
     local parts = {}
@@ -107,6 +117,7 @@ function Preview.RecipeCost(r)
         parts[#parts + 1] = CP.Guide.StandingText({ factions = Specs.Table("factions") },
             { faction = s.faction, standing = s.standing })
     end
+    if s.item and CP.Undiscovered(s.item) then parts[#parts + 1] = Preview.TIP_PATTERN_HIDDEN end
     return Preview.TIP_SOURCE:format(table.concat(parts, "  ·  "))
 end
 
@@ -172,7 +183,8 @@ function Preview.TipLines(line, it)
 end
 
 -- The game's item tooltip for button `b`'s item, then ProfLost's lines. An item or material the
--- client has not loaded is asked for, and its GET_ITEM_INFO_RECEIVED draws the tooltip again.
+-- client has not loaded is asked for, and its GET_ITEM_INFO_RECEIVED draws the tooltip again. An
+-- item the server has not described opens on the recipe's name instead (Style.ItemTip).
 function Preview.Tip(b)
     local it = b.it
     if not it then return end
@@ -180,7 +192,7 @@ function Preview.Tip(b)
         if not C_Item.GetItemInfo(id) then request(id) end
     end
     GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
-    GameTooltip:SetHyperlink("item:" .. it.item)
+    S.ItemTip(GameTooltip, it.item, nil, it.r.name)
     S.TipHeader(GameTooltip)
     for _, l in ipairs(Preview.TipLines(ui.line, it)) do
         if l[3] then
@@ -319,7 +331,7 @@ local function makeItem(parent)
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetPoint("TOPLEFT", 1, -1)
     b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
-    b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    b.icon:SetTexCoord(unpack(Preview.CROP))
     b.edges = {}
     for i, side in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" },
                             { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
@@ -341,14 +353,36 @@ local function makeItem(parent)
     return b
 end
 
+-- The padlock an undiscovered item shows without an icon of its own: Daylight UI's, else ours.
+function Preview.LockIcon()
+    if S.Daylight() then return S.Media(S.LOCK_ICONS.daylight[1]) end
+    return S.LOCK_ICONS.own[1]
+end
+
+-- Paints an item Forever has not shown yet: its icon if the client has one, else the padlock, and
+-- a muted edge. It waits on nothing; ProfLost_ITEM_STATE paints it again once it turns known.
+local function paintUndiscovered(b)
+    local icon = CP.ItemIcon(b.it.item)
+    b.icon.file = icon or Preview.LockIcon()
+    b.icon:SetTexture(b.icon.file)
+    if icon then b.icon:SetTexCoord(unpack(Preview.CROP)) else b.icon:SetTexCoord(0, 1, 0, 1) end
+    local c = S.color.muted
+    b.edgeColor = { c[1], c[2], c[3] }
+    for _, t in ipairs(b.edges) do t:SetColorTexture(c[1], c[2], c[3], 1) end
+    b.waiting, b.undiscovered = nil, true
+end
+
 -- Paints item button `b` from its item: the icon, and the edge in its quality's colour. The icon
 -- comes from the client's item tables (CP.ItemIcon), so it shows before the item loads; one they
--- lack shows a question mark and a muted edge until it loads.
+-- lack shows a question mark and a muted edge until it loads. An undiscovered item: paintUndiscovered.
 local function paintItem(b)
     local it = b.it
+    if CP.Undiscovered(it.item) then return paintUndiscovered(b) end
+    b.undiscovered = nil
     local icon = CP.ItemIcon(it.item)
     b.icon.file = icon or Preview.QUESTION
     b.icon:SetTexture(b.icon.file)
+    b.icon:SetTexCoord(unpack(Preview.CROP))
     local quality = it.r.quality
     if quality == nil then quality = select(3, C_Item.GetItemInfo(it.item)) end
     local r, g, bl = nil, nil, nil
@@ -699,13 +733,14 @@ function Specs.OpenPreview(prof, group, owner)
     return Preview.Open(prof, group)
 end
 
--- An item loaded: its buttons fill in, the tooltip of the hovered button draws again when it
--- names the item, and the footer when a turn-in loaded.
-CP:On("GET_ITEM_INFO_RECEIVED", function(_, id)
+-- An item loaded or changed state: its buttons paint again, the tooltip of the hovered button
+-- draws again when it names the item, and the footer when a turn-in loaded. `any` repaints a
+-- button that was not waiting (an item turned known or undiscovered).
+local function itemChanged(id, any)
     local f = ui.frame
     if not (id and f and f:IsShown()) then return end
     for _, b in ipairs(f.items) do
-        if b:IsShown() and b.it and b.waiting and b.it.item == id then paintItem(b) end
+        if b:IsShown() and b.it and (b.waiting or any) and b.it.item == id then paintItem(b) end
     end
     local b = ui.hovered
     if b and b:IsVisible() and b.it then
@@ -719,4 +754,7 @@ CP:On("GET_ITEM_INFO_RECEIVED", function(_, id)
     for _, pair in ipairs(ui.footer and ui.footer.turnins or {}) do
         if pair[1] == id then return fillFooter(f, ui.list[ui.tab]) end
     end
-end)
+end
+
+CP:On("GET_ITEM_INFO_RECEIVED", function(_, id) itemChanged(id, false) end)
+CP:On("ProfLost_ITEM_STATE", function(_, id) itemChanged(id, true) end)

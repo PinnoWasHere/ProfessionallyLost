@@ -377,20 +377,22 @@ T.test("an icon shows without the item cache: the client's item table, then GetI
     T.eq(b.icon.file, 136000 + b.it.item)
 end)
 
--- Forever never answers for an item without an ItemSparse row (CraftWorld.ForeverItems), so such an
--- item would show a question mark and a tooltip stuck on "Retrieving item information".
+-- Forever hides an item until a player discovers it, and never answers for one without an ItemSparse
+-- row (CraftWorld.ForeverItems). Once the wait for an answer runs out, every item the preview shows
+-- has loaded or reads undiscovered: no question mark, nothing left waiting.
 for _, line in ipairs({ BS, LW, 202 }) do
-    T.test(("on Forever every item %d's preview shows has its icon and loads"):format(line), function()
+    T.test(("on Forever every item %d's preview shows loads or reads undiscovered"):format(line), function()
         scene(line, 300)
         CraftWorld.ForeverItems()
         T.eq(Specs.OpenPreview(line, "main"), true)
         local f, bad = Preview.ui.frame, {}
-        for i, t in ipairs(f.tabs) do
+        for _, t in ipairs(f.tabs) do
             if t:IsShown() then
                 click(t)
+                T.advance(CP.ITEM_ANSWER_WAIT + 1)
                 for _, b in ipairs(f.items) do
                     if b:IsShown() and (b.icon.file == Preview.QUESTION or b.waiting
-                            or not C_Item.GetItemInfo(b.it.item)) then
+                            or not (C_Item.GetItemInfo(b.it.item) or b.undiscovered)) then
                         bad[#bad + 1] = ("%s: %s (%d)"):format(t.label:GetText(), b.it.r.name or "?", b.it.item)
                     end
                 end
@@ -399,6 +401,155 @@ for _, line in ipairs({ BS, LW, 202 }) do
         T.eq(table.concat(bad, "; "), "")
     end)
 end
+
+-- Masterwork Volcanic Shoulders and Breastplate (461663, 461661): no Forever ItemSparse row for either.
+local SHOULDERS, BREASTPLATE = 227866, 227868
+
+-- The shown item button for `item`, or nil.
+local function button(item)
+    for _, b in ipairs(Preview.ui.frame.items) do
+        if b:IsShown() and b.it and b.it.item == item then return b end
+    end
+end
+
+-- What GameTooltip is given until the test ends: { link, title, lines }.
+local function watchTip()
+    local tip = { lines = {} }
+    World.set(GameTooltip, "SetHyperlink", function(_, l) tip.link = l end)
+    World.set(GameTooltip, "SetText", function(_, text) tip.title, tip.lines = text, {} end)
+    World.set(GameTooltip, "AddLine", function(_, text) tip.lines[#tip.lines + 1] = text end)
+    World.set(GameTooltip, "AddDoubleLine", function(_, text) tip.lines[#tip.lines + 1] = text end)
+    return tip
+end
+
+T.test("an undiscovered item shows its icon or a padlock, a muted edge, and its recipe's name in the tooltip", function()
+    scene(LW, 300)
+    CraftWorld.ForeverItems()
+    -- [seen in game 2026-12-04] C_Item.GetItemIconByID(227866) gives 135044.
+    World.patch("C_Item.GetItemIconByID", function(id) return id == SHOULDERS and 135044 or World.PASS end)
+    Specs.OpenPreview(LW, "main")
+    click(Preview.ui.frame.tabs[2])
+    local b = button(BREASTPLATE)
+    local tip = watchTip()
+    b:GetScript("OnEnter")(b)
+    T.eq(tip.link, nil, "no item link while the server has not answered")
+    T.eq(tip.title, "Masterwork Volcanic Breastplate")
+    T.ok(not CP.Undiscovered(BREASTPLATE), "not undiscovered before the wait runs out")
+    b:GetScript("OnLeave")(b)
+
+    T.advance(CP.ITEM_ANSWER_WAIT + 1)
+    T.eq(CP.Undiscovered(BREASTPLATE), true)
+    T.eq(b.icon.file, Preview.LockIcon(), "no icon of its own: the padlock")
+    T.eq(button(SHOULDERS).icon.file, 135044, "its own icon")
+    T.eq(b.waiting, nil)
+    local muted = CP.Style.color.muted
+    T.eq(b.edgeColor, { muted[1], muted[2], muted[3] })
+    tip = watchTip()
+    b:GetScript("OnEnter")(b)
+    T.eq(tip.link, nil)
+    T.eq(tip.title, "Masterwork Volcanic Breastplate")
+    T.eq(tip.lines[1], "Not discovered on Forever yet")
+    T.eq(tip.lines[3], Preview.TIP_RECIPE:format("Elemental Leatherworking", 285), "ProfLost's lines as usual")
+    T.eq(tip.lines[4], CP.ItemName(b.it.r.reagents[1][1]), "then its materials")
+end)
+
+T.test("an undiscovered item turns normal once the server describes it, and the plan takes its recipe again", function()
+    scene(LW, 300, { ELEMENTAL })
+    local found = {}
+    CraftWorld.ForeverItems(function(id) return found[id] or CP.ItemNames[id] ~= nil end)
+    local recipe = CP.Guides[LW].recipes[461661]
+    Specs.OpenPreview(LW, "main")
+    click(Preview.ui.frame.tabs[2])
+    T.advance(CP.ITEM_ANSWER_WAIT + 1)
+    T.eq(CP.Plan.Locked(nil, recipe), true, "undiscovered: never planned")
+    T.eq(CP.Sourcing.CanLearn(CP.Guides[LW], 461661, recipe, {}, "H"), false)
+    local b = button(BREASTPLATE)
+    T.eq(b.undiscovered, true)
+
+    local replans = 0
+    local invalidate = CP.Plan.Invalidate
+    World.set(CP.Plan, "Invalidate", function()
+        replans = replans + 1
+        invalidate()
+    end)
+    local tip = watchTip()
+    b:GetScript("OnEnter")(b)
+    found[BREASTPLATE] = true
+    T.fire("GET_ITEM_INFO_RECEIVED", BREASTPLATE, true)
+    T.eq(CP.Undiscovered(BREASTPLATE), false)
+    T.eq(b.undiscovered, nil)
+    T.eq(b.icon.file, 135000 + BREASTPLATE, "its icon")
+    T.eq(tip.link, "item:" .. BREASTPLATE, "the hovered tooltip is the game's item tooltip again")
+    T.ok(replans > 0, "the plan is solved again")
+    T.eq(CP.Plan.Locked(nil, recipe), false)
+    T.eq(CP.Sourcing.CanLearn(CP.Guides[LW], 461661, recipe, {}, "H"), true)
+end)
+
+T.test("the planner never offers a recipe whose made item is undiscovered", function()
+    scene(LW, 300, { ELEMENTAL })
+    local hidden = true
+    CraftWorld.ForeverItems(function(id)
+        return CP.ItemNames[id] ~= nil or not (hidden and (id == BREASTPLATE or id == 227867))
+    end)
+    World.set(CP.db, "collect", false)
+    local guide = CP.Guides[LW]
+
+    -- The solver weighs only step recipes until learned. As step recipes, with essences at a copper
+    -- each, the Masterwork Volcanic recipes are the cheapest points from 270.
+    for _, spell in ipairs({ 461661, 461665 }) do World.set(guide.recipes[spell], "step", true) end
+    local get = CP.Pricing.Get
+    local CHEAP = { [7075] = true, [7076] = true, [7078] = true }
+    World.set(CP.Pricing, "Get", function(id, ...)
+        if CHEAP[id] then return 1, "auction" end
+        return get(id, ...)
+    end)
+
+    -- The Masterwork Volcanic steps of the plan from 270.
+    local function offered()
+        CP.Plan.Invalidate()
+        local live = CP.Plan.Offline(guide, "undiscovered", 270, 300, {})
+        local out = {}
+        for _, st in ipairs(live.plan or {}) do
+            if st.spell == 461661 or st.spell == 461665 then out[#out + 1] = st.spell end
+        end
+        return table.concat(out, ", ")
+    end
+    CP.ItemState(BREASTPLATE)
+    CP.ItemState(227867)
+    T.advance(CP.ITEM_ANSWER_WAIT + 1)
+    T.eq(offered(), "", "neither Masterwork Volcanic recipe while undiscovered")
+    hidden = false
+    T.fire("GET_ITEM_INFO_RECEIVED", BREASTPLATE, true)
+    T.fire("GET_ITEM_INFO_RECEIVED", 227867, true)
+    local found = offered()
+    T.ok(found ~= "", "a Masterwork Volcanic recipe once discovered")
+end)
+
+T.test("a discovered item the client has not loaded is not undiscovered before the server answers", function()
+    scene(LW, 300)
+    -- Masterwork Volcanic Leggings stands in for a discovered item the client loads 2 s after asking.
+    local LEGGINGS = 227867
+    local asks = 0
+    CraftWorld.ForeverItems(function(id) return id == LEGGINGS or CP.ItemNames[id] ~= nil end, { [LEGGINGS] = 2 })
+    World.patch("C_Item.RequestLoadItemDataByID", function(id)
+        if id == LEGGINGS then asks = asks + 1 end
+        return World.PASS
+    end)
+    T.eq(CP.ItemState(LEGGINGS), "asked")
+    T.ok(asks > 0, "asked the server")
+    T.eq(CP.Plan.Locked(nil, CP.Guides[LW].recipes[461665]), true, "not planned while unanswered")
+    T.advance(1)
+    T.eq(CP.Undiscovered(LEGGINGS), false)
+    T.advance(2)
+    T.eq(CP.ItemState(LEGGINGS), "known", "the server answered")
+    T.advance(CP.ITEM_ANSWER_WAIT)
+    T.eq(CP.ItemState(LEGGINGS), "known", "the wait running out changes nothing")
+
+    -- An empty answer (success false) settles it at once.
+    T.eq(CP.ItemState(SHOULDERS), "asked")
+    T.fire("ITEM_DATA_LOAD_RESULT", SHOULDERS, false)
+    T.eq(CP.Undiscovered(SHOULDERS), true)
+end)
 
 T.test("on Forever the globals GetItemInfo and GetItemInfoInstant are nil, and an icon still shows", function()
     scene(LW, 225)
