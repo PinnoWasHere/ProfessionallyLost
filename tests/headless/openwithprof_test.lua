@@ -36,7 +36,7 @@ local function scene(host, opts)
         W.CancelPick()
         W.opened = false
         W.byHand = false
-        W.autoOpened, W.autoShut = false, false
+        W.autoOpened = false
         CP.db.windowClosed = nil
         CP.db.gatherPanelClosed = nil
         CP.db.gatherAttached = true
@@ -158,7 +158,7 @@ end)
 -- Closing with the profession window (owner 2026-11-29) ---------------------------------
 
 for _, host in ipairs({ "game", "daylight" }) do
-    T.test(("%s window: the guide it opened closes with the profession window, the attached panel too, unsaved"):format(host), function()
+    T.test(("%s window: the guide it opened closes with the profession window, the attached panel too, saved"):format(host), function()
         scene(host)
         closeGuide()
         open()
@@ -166,11 +166,42 @@ for _, host in ipairs({ "game", "daylight" }) do
         shut()
         T.ok(not P.frame:IsShown(), "the guide closes with it")
         T.ok(not GP.Showing(), "the attached panel follows")
-        T.ok(not CP.db.windowClosed, "not saved as closed")
+        T.eq(CP.db.windowClosed, true, "saved as closed")
         open()
         T.ok(P.frame:IsShown() and GP.Showing(), "the next profession window opens it again")
     end)
 end
+
+T.test("the close with the profession window is saved, so a /reload keeps the guide closed", function()
+    scene("game")
+    closeGuide()
+    open()
+    T.ok(P.frame:IsShown(), "the profession window opens the guide")
+    shut()
+    T.ok(not P.frame:IsShown(), "closing it hides the guide")
+    T.eq(CP.db.windowClosed, true, "saved as closed")
+    -- A reload resets the session flags and runs the login path.
+    W.autoOpened = false
+    World.set(CP.Professions, "tradeSkillOpen", false)
+    T.fire("PLAYER_ENTERING_WORLD", false, true)
+    settle()
+    T.ok(not P.frame:IsShown(), "the guide stays closed after the reload")
+    open()
+    T.ok(P.frame:IsShown(), "the next profession window opens it again")
+end)
+
+T.test("a guide opened by hand before the profession window stays open after a reload too", function()
+    scene("game")
+    W.Open()
+    settle()
+    open()
+    shut()
+    T.ok(P.frame:IsShown(), "stays open")
+    T.ok(not CP.db.windowClosed, "and nothing is saved as closed")
+    T.fire("PLAYER_ENTERING_WORLD", false, true)
+    settle()
+    T.ok(P.frame:IsShown(), "still open after the reload")
+end)
 
 T.test("a detached gathering panel is left alone when the guide closes with the window", function()
     scene("game", { detached = true })
