@@ -3,7 +3,7 @@ if CP.stopped then return end
 
 -- Generated from 1.60.1.71139 game data; do not edit by hand. Data fixes are welcome as a PR or a data-error issue.
 -- Forever learn levels from GUIDZ, MIT License, Copyright (c) 2026 Martin Pipal.
--- Data: ForeverDB.net (https://foreverdb.net), build 1.60.1.71037. Reuse requires this credit: see LICENSE.txt (GPL-3.0 section 7(b)).
+-- Data: ForeverDB.net (https://foreverdb.net), build 1.60.1.71139. Reuse requires this credit: see LICENSE.txt (GPL-3.0 section 7(b)).
 
 CP.Guides = CP.Guides or {}
 CP.Guides[202] = {
