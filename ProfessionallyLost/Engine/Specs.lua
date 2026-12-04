@@ -476,8 +476,8 @@ end
 
 -- `live`'s quest steps as rows: the trainer visits and patterns the turn-in crafts' made materials
 -- ask (Guide.WithStops; the route's own rows hold its ranks), the crafts, then the learn steps.
--- The first craft is the current step.
-local function questBlock(live, extra)
+-- The first craft is the current step unless `capped`: the rank comes first then.
+local function questBlock(live, extra, capped)
     local crafts, out = {}, {}
     for _, q in ipairs(extra) do
         if q.turnin then crafts[#crafts + 1] = q end
@@ -493,21 +493,27 @@ local function questBlock(live, extra)
                 out[#out + 1] = row
             end
         end
-        crafts[1].current = true
+        crafts[1].current = not capped or nil
     end
     for _, q in ipairs(extra) do
         if q.specQuest then out[#out + 1] = q end
     end
-    return out, #crafts > 0
+    return out, #crafts > 0 and not capped
 end
 
 -- `rows` with `live`'s quest steps placed before the first row at or past their skill, and never
 -- after the current step: the quest is open now. While a turn-in craft leads, it is the current step.
 -- Once the learn step is ready (Specs.Ready), it heads the list as the current step.
+-- A skill at its cap greys the turn-ins, so the quest steps follow the rank that lifts it, and the
+-- route keeps the current step until that rank is learned.
 function Specs.WithQuest(live, rows)
     local extra = Specs.QuestRows(live)
     if #extra == 0 then return rows end
-    local block, leads = questBlock(live, extra)
+    local capRow
+    for _, row in ipairs(rows) do
+        if row.rank and row.capped then capRow = row end
+    end
+    local block, leads = questBlock(live, extra, capRow ~= nil)
     local ready = Specs.Ready(live, extra)
     local out, placed = {}, false
     if ready then
@@ -516,15 +522,17 @@ function Specs.WithQuest(live, rows)
         placed = true
     end
     local at = extra[#extra].at
+    local waiting = capRow
     for _, row in ipairs(rows) do
         local here = rowAt(row)
         local step = row.spell and row.recipe and not row.side and not (row.rank or row.train)
-        if not placed and ((here and here >= at) or step) then
+        if not (placed or waiting) and ((here and here >= at) or step) then
             for _, q in ipairs(block) do out[#out + 1] = q end
             placed = true
         end
         if leads and row.current then row.current = nil end
         out[#out + 1] = row
+        if row == waiting then waiting = nil end
     end
     if not placed then
         for _, q in ipairs(block) do out[#out + 1] = q end

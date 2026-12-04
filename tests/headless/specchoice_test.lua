@@ -16,15 +16,16 @@ local held
 local asked
 
 -- A Horde Leatherworker at `rank` holding `spells` and knowing `known` (recipe ids; else every
--- trainer recipe to `rank`), the guide window showing its One view. Level 60 unless `level`.
-local function scene(rank, spells, known, level)
+-- trainer recipe to `rank`), the guide window showing its One view. Level 60 unless `level`, cap
+-- 300 unless `max`.
+local function scene(rank, spells, known, level, max)
     held = {}
     for _, s in ipairs(spells or {}) do held[s] = true end
     asked = {}
     MapWorld.begin({ zone = DUROTAR, level = level or 60, side = "Horde" })
     DaylightWorld.begin({ plugin = true })
     World.set(DaylightUI.Widgets, "Ask", function(spec) asked[#asked + 1] = spec end)
-    CraftWorld.begin({ professions = { [LW] = { rank = rank, max = 300, known = known } } })
+    CraftWorld.begin({ professions = { [LW] = { rank = rank, max = max or 300, known = known } } })
     World.set(CP.db, "collect", false)
     World.set(CP.db, "windowClosed", nil)
     World.set(CP.db, "windowCollapsed", nil)
@@ -318,6 +319,41 @@ local function tribalHeld(level)
     return CP.Plan.Current()
 end
 
+T.test("a pick at a skill capped at the point: the rank comes first, then the turn-ins lead", function()
+    scene(225, nil, nil, 60, 225)
+    Specs.Choose(LW, Specs.Info(TRIBAL))
+    local live = CP.Plan.Current()
+    local rows = GT.RowsOf(live)
+    local rank, craft, marked = nil, nil, {}
+    for i, row in ipairs(rows) do
+        if row.rank and row.capped and not rank then rank = i end
+        if row.turnin and not craft then craft = i end
+        if row.turnin and row.current then marked[#marked + 1] = tostring(row.key) end
+    end
+    T.ok(rank, "the rank that holds the skill at 225")
+    T.eq(rows[rank].rank.name, "Artisan Leatherworking")
+    T.ok(craft and rank < craft, ("the rank (row %s) before the turn-ins (row %s)"):format(tostring(rank), tostring(craft)))
+    for i = 1, rank - 1 do
+        T.ok(not (rows[i].train and rows[i].questStop), "no quest stop ahead of the rank: " .. tostring(rows[i].key))
+    end
+    T.eq(marked, {}, "a capped turn-in is not the current step")
+    local st = CP.charDB.nextStep[LW]
+    T.eq(st.rank and st.rank.name, "Artisan Leatherworking", "Next up's step is the rank")
+    local card = GT.Card(live)
+    T.eq(card.step, CP.Guide.StopText({ rank = rows[rank].rank }), "All mode's card names the rank")
+    local left = launcherLine()
+    T.eq(left, ("%s 225: %s"):format(CP.Guides[LW].name, card.step), "the launcher names it")
+
+    -- Trained: the turn-in leads on every surface.
+    CraftWorld.SetSkill(LW, 225, 300)
+    T.advance(0.5)
+    live = CP.Plan.Current()
+    rows = GT.RowsOf(live)
+    local cur = firstCraft(rows)
+    T.ok(cur and cur.turnin and cur.current, "the turn-in is the current step")
+    T.eq(CP.charDB.nextStep[LW].spell, cur.spell, "Next up names it")
+end)
+
 T.test("every turn-in held: Turn in and learn is the current step on every surface", function()
     local live = tribalHeld()
     local name = "Turn in and learn Tribal Leatherworking"
@@ -363,6 +399,18 @@ T.test("held turn-ins the level can't hand in yet: the route leads and every sur
     T.eq(CP.charDB.nextStep[LW].spell, cur.spell, "Next up names the route's step")
     T.eq(GT.ui.details.title:GetText(), cur.recipe.name, "the card shows the route's step")
     T.eq(GT.Card(live).step, ("%s  %d-%d"):format(cur.recipe.name, cur.from, cur.to), "All mode's card")
+end)
+
+T.test("held turn-ins and a level-up to the quest's level: Next up and the launcher name the learn step", function()
+    tribalHeld(30)
+    MapWorld.SetLevel(60)
+    T.advance(0.2)
+    local name = "Turn in and learn Tribal Leatherworking"
+    T.eq(CP.charDB.nextStep[LW].specQuest, TRIBAL, "the saved step is the quest")
+    local line = nextUp()
+    T.eq(line and line.text, name, "Next up names it")
+    local left = launcherLine()
+    T.eq(left, ("%s 225: %s"):format(CP.Guides[LW].name, name), "the launcher names it")
 end)
 
 T.test("a turn-in no recipe makes still short: the route leads and the card shows its step", function()
