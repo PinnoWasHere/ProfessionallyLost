@@ -1704,9 +1704,18 @@ local peeks = {}
 
 -- After a craft of profession `id`'s current step, its saved needs count the crafts left
 -- (Plan.StepCrafts) from the plan it shows, which a craft does not solve again.
-function Plan.ResaveNeeds(id)
+-- `current`: the plan as its inputs stand now, from Plan.Current or Plan.Shut. A level-up asks
+-- for it, since the level moves the gathering reach (Plan.ReachKey) and SaveNeeds marks the
+-- needs with the reach of now.
+function Plan.ResaveNeeds(id, current)
     local p = Prof.Current()
-    local live = cached and p and guideKeyOf(p) == id and cached or (shut[id] and shut[id].live)
+    local open = cached and p and guideKeyOf(p) == id
+    local live
+    if current then
+        live = open and Plan.Current() or (not open and shut[id] and Plan.Shut(id))
+    else
+        live = open and cached or (shut[id] and shut[id].live)
+    end
     if not (live and live.guide and live.prof and live.plan) then return end
     CP.Gather.SaveNeeds({ guide = live.guide, prof = live.prof, plan = live.plan, learned = live.learned,
                           shapedBy = live.shapedBy })

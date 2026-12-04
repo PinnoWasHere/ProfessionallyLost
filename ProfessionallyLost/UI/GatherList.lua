@@ -3446,14 +3446,15 @@ CP:On("ProfLost_SKILLS", replan)
 
 -- A new level opens zones and lifts level rows and rank warnings. The client can answer
 -- UnitLevel with the old level during the event, so the level is read again a moment later.
--- Only a level that moved draws again; the crafting plan itself does not read it, but a held
--- quest's learn step does (Specs.Ready), so each saved step is read again.
+-- Only a level that moved draws again. A held quest's learn step reads the level (Specs.Ready),
+-- and so does the gathering reach a plan leans on (Plan.ReachKey), so each saved step and its
+-- needs are saved again from the plan as it stands at the new level.
 local drawnLevel
 local function levelled()
     local level = CP.Gather.PlayerLevel()
     if level == drawnLevel then return end
     drawnLevel = level
-    for key in pairs(CP.charDB and CP.charDB.nextStep or {}) do CP.Plan.ResaveNeeds(key) end
+    for key in pairs(CP.charDB and CP.charDB.nextStep or {}) do CP.Plan.ResaveNeeds(key, true) end
     if CP.Panel then CP.Panel:Refresh() end
     if CP.Launcher then CP.Launcher.Update() end
     GatherList.Changed()
