@@ -377,6 +377,40 @@ T.test("an icon shows without the item cache: the client's item table, then GetI
     T.eq(b.icon.file, 136000 + b.it.item)
 end)
 
+-- Forever never answers for an item without an ItemSparse row (CraftWorld.ForeverItems), so such an
+-- item would show a question mark and a tooltip stuck on "Retrieving item information".
+for _, line in ipairs({ BS, LW, 202 }) do
+    T.test(("on Forever every item %d's preview shows has its icon and loads"):format(line), function()
+        scene(line, 300)
+        CraftWorld.ForeverItems()
+        T.eq(Specs.OpenPreview(line, "main"), true)
+        local f, bad = Preview.ui.frame, {}
+        for i, t in ipairs(f.tabs) do
+            if t:IsShown() then
+                click(t)
+                for _, b in ipairs(f.items) do
+                    if b:IsShown() and (b.icon.file == Preview.QUESTION or b.waiting
+                            or not C_Item.GetItemInfo(b.it.item)) then
+                        bad[#bad + 1] = ("%s: %s (%d)"):format(t.label:GetText(), b.it.r.name or "?", b.it.item)
+                    end
+                end
+            end
+        end
+        T.eq(table.concat(bad, "; "), "")
+    end)
+end
+
+T.test("on Forever the globals GetItemInfo and GetItemInfoInstant are nil, and an icon still shows", function()
+    scene(LW, 225)
+    CraftWorld.ForeverItems()
+    T.eq(GetItemInfo, nil)
+    T.eq(GetItemInfoInstant, nil)
+    Specs.OpenPreview(LW, "main")
+    local b = Preview.ui.frame.items[1]
+    T.eq(b.icon.file, 135000 + b.it.item)
+    T.eq(b.waiting, nil)
+end)
+
 T.test("opening a tab asks the client for every item it shows or names", function()
     scene(LW, 225)
     local asks = {}
