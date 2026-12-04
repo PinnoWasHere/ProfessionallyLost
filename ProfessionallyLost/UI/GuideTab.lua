@@ -1907,7 +1907,9 @@ local function rowTexts(row)
     local mark = words ~= "" and (" · " .. words) or ""
     if row.rank or row.train then
         local stop = row.rank or row.train
-        local tag = row.rank and CP.Guide.RankTag(row.rank)
+        -- A rank the level can't train yet names the level it needs.
+        local tag = row.levelShort and ("level %d"):format(row.levelShort.need)
+            or row.rank and CP.Guide.RankTag(row.rank)
             or stop.pattern and CP.Guide.SourceWord(stop.recipes[1])
             or (stop.fee > 0 and CP.Pricing.Format(stop.fee) or "train")
         return tostring(row.at or stop.skill), (CP.Guide.StopText(row)), tag .. mark
@@ -2230,7 +2232,7 @@ local function initRow(btn, row)
     end
     if row.rank or row.train then
         btn.name:SetTextColor(unpack(S.color.title))
-        local fee = row.rank and row.rank.kind == "trainer" and (row.rank.fee or 0)
+        local fee = row.levelShort and 0 or row.rank and row.rank.kind == "trainer" and (row.rank.fee or 0)
             or (not row.rank and not row.train.pattern and row.train.fee) or 0
         -- A price reads in text ink, a source word (pattern, trainer, quest) in label.
         btn.info:SetTextColor(unpack(fee > 0 and S.color.text or S.color.label))
@@ -2346,6 +2348,7 @@ function CP.GuideTab.PaintRow(btn, row)
         if btn.spawn then CP.Supplements.Paint(btn.spawn, btn, nil) end
         btn.name:SetAlpha(1)
         btn.range:SetAlpha(1)
+        btn.info:SetAlpha(1)
         if not btn.markerGlow then
             btn.markerGlow = true
             S.Glow(btn, true, "shine")
@@ -2362,9 +2365,12 @@ function CP.GuideTab.PaintRow(btn, row)
     if row.supplement or btn.spawn then CP.Supplements.Paint(btn.spawn or btn, btn, row.supplement and row.key) end
 
     -- Unlearned recipes can't be picked in the profession window: their name is muted, their range dimmed.
-    local alpha = row.spell and row.learned == false and not (row.rank or row.train) and S.UNLEARNED_ALPHA or 1
-    btn.name:SetAlpha(1)
-    btn.range:SetAlpha(alpha)
+    -- Rows past a rank the level can't train yet are dimmed whole.
+    local unlearned = row.spell and row.learned == false and not (row.rank or row.train)
+    local whole = row.levelLocked and S.UNLEARNED_ALPHA or 1
+    btn.name:SetAlpha(whole)
+    btn.info:SetAlpha(whole)
+    btn.range:SetAlpha((unlearned or row.levelLocked) and S.UNLEARNED_ALPHA or 1)
 end
 
 local function buildOne(c)
@@ -2646,7 +2652,13 @@ local function guideRows(live)
     local alone = aloneKeys(live, main)
     local all = withSides(joinedStops(live, main, alone), live.sides or {}, craftable)
     markCauses(live, main, all, alone)
-    return CP.Specs.WithQuest(live, all)
+    -- Rows past a rank the level can't train yet wait on the level.
+    local out, waiting = CP.Specs.WithQuest(live, all), false
+    for _, row in ipairs(out) do
+        if waiting then row.levelLocked = true end
+        if row.rank and row.levelShort then waiting = true end
+    end
+    return out
 end
 
 -- The row the vendor Buy works from for `live`: the picked row while it belongs to this

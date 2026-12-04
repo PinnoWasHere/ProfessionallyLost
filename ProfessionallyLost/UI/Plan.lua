@@ -1107,11 +1107,47 @@ local function upgrade(id, guide, learned, skill)
     return pending
 end
 
+-- Saved steps `steps` cut at cap `maxSkill` when the rank that lifts it needs a higher character
+-- `level` (Guide.LevelLocked), as Guide.SplitAtCaps cuts a fresh solve. The current step's first
+-- part counts its crafts from `skill`. The step's keeps (what later steps use of its product) are
+-- split: the first part keeps what it makes, and the part past the cap keeps the rest.
+function Plan.CutLevelCaps(guide, steps, skill, maxSkill, level)
+    local locked
+    for _, rank in ipairs(guide.ranks or {}) do
+        if CP.Guide.LevelLocked(rank, maxSkill, level) then locked = true end
+    end
+    if not locked then return steps end
+    local out = {}
+    for _, f in ipairs(steps) do
+        local r = guide.recipes[f[3]]
+        local head = r and f[1] < maxSkill and f[2] > maxSkill and CP.Guide.Crafts(r, math.max(f[1], skill), maxSkill)
+        local tail = head and CP.Guide.Crafts(r, maxSkill, f[2])
+        if head and head < math.huge and tail < math.huge then
+            local each = (f[5] or 0) > 0 and (f[8] or 0) / f[5] or 0
+            local keep = f[6] or 0
+            local headKeep = math.min(keep, head * (r.yield or 1))
+            local tailKeep = keep - headKeep
+            out[#out + 1] = { f[1], maxSkill, f[3], f[4], head, headKeep > 0 and headKeep or nil,
+                              headKeep > 0 and f[7] or nil, each * head, head }
+            out[#out + 1] = { maxSkill, f[2], f[3], nil, tail, tailKeep > 0 and tailKeep or nil,
+                              tailKeep > 0 and f[7] or nil, each * tail, math.max(tail, CP.Guide.KeepCrafts(r, tailKeep)) }
+        else
+            out[#out + 1] = f
+        end
+    end
+    return out
+end
+
 -- Profession `p`'s saved plan before the solve: the one to hold to (or nil) and its locks.
 function Plan.Hold(p, guide, learned, dead, guess)
     local pending = upgrade(p.id, guide, learned, p.skill)
     local all = committedFor(p.id)
     local c = heldPlan(all, Plan.Context(p.id), p, learned, pending, guess)
+    if c then
+        local level = CP.Guide.PlayerLevel()
+        c.steps = Plan.CutLevelCaps(guide, c.steps, p.skill, p.max, level)
+        if c.plain then c.plain = Plan.CutLevelCaps(guide, c.plain, p.skill, p.max, level) end
+    end
     local locks = c and not c.resolve and Plan.Locks(c, guide, p.skill, learned, dead) or {}
     return c, locks
 end

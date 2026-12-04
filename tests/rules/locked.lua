@@ -148,6 +148,58 @@ local function needsKey(CP)
     return table.concat(items, ",")
 end
 
+-- The rows of `pool` not in `taken` that cut step `whole` at rank caps (`caps`): two or more touching
+-- parts of its recipe, every cut at a cap, that span its range. Returns their indexes and crafts, else nil.
+local function partsOf(whole, pool, taken, caps)
+    local parts, at, made, n = {}, whole.from, 0, 0
+    while at < whole.to do
+        local part
+        for j, r in ipairs(pool) do
+            if not taken[j] and not parts[j] and r.spell == whole.spell and r.from == at and r.to <= whole.to then
+                part = j
+                break
+            end
+        end
+        if not part or (at ~= whole.from and not caps[at]) then return nil end
+        parts[part], made, at, n = true, made + (pool[part].crafts or 0), pool[part].to, n + 1
+    end
+    if n < 2 then return nil end
+    return parts, made
+end
+
+-- `new` and `gone` less each step cut at rank caps (Plan.CutLevelCaps, Guide.SplitAtCaps) and each cut
+-- rejoined once the level reaches the rank. The parts make the whole step's crafts, or one more since
+-- each part rounds up on its own.
+local function uncut(guide, new, gone)
+    local caps = {}
+    for _, rank in ipairs(guide.ranks or {}) do caps[rank.cap] = true end
+    local takenNew, takenGone = {}, {}
+
+    -- `wholes` against parts from `pool`; marks both sides taken where they match.
+    local function match(wholes, wholeTaken, pool, poolTaken)
+        for i, w in ipairs(wholes) do
+            local parts, made
+            if not wholeTaken[i] then parts, made = partsOf(w, pool, poolTaken, caps) end
+            local crafts = w.crafts or 0
+            if parts and made >= crafts and made <= crafts + 1 then
+                wholeTaken[i] = true
+                for j in pairs(parts) do poolTaken[j] = true end
+            end
+        end
+    end
+    match(gone, takenGone, new, takenNew)
+    match(new, takenNew, gone, takenGone)
+
+    local function rest(list, taken)
+        local out = {}
+        for i, r in ipairs(list) do
+            if not taken[i] then out[#out + 1] = r end
+        end
+        return out
+    end
+    return rest(new, takenNew), rest(gone, takenGone)
+end
+
 local function rowText(row) return ("%s %d-%d x%d"):format(row.recipe.name, row.from, row.to, row.crafts) end
 
 -- @rule[Locked] self: route costs from Plan.RouteCost and BETTER_BY, locks from Rules.LockSet
@@ -258,6 +310,7 @@ function Rules.Locked(ctx)
                 gone[#gone + 1] = r
             end
         end
+        new, gone = uncut(guide, new, gone)
         if #new > 0 or #gone > 0 then
             st.changes = st.changes + 1
             -- The rule read here, not through Plan.Better: the old rows can't be done, cover other

@@ -2,7 +2,7 @@
 ## Title: |cff1fb5a6P|r|cff23b6a3r|r|cff28b7a0o|r|cff2cb79df|r|cff31b899e|r|cff35b996s|r|cff39ba93s|r|cff3ebb90i|r|cff42bb8do|r|cff47bc8an|r|cff4bbd87a|r|cff4fbe83l|r|cff54bf80l|r|cff58bf7dy|r |cff5dc07aL|r|cff61c177o|r|cff65c274s|r|cff6ac371t|r |cff6fc36e(|r|cff76c26bD|r|cff7dc168a|r|cff83c065y|r|cff8abf62l|r|cff90be5fi|r|cff97bd5cg|r|cff9ebd59h|r|cffa4bc56t|r|cffabbb53U|r|cffb2ba50I|r |cffb8b94dP|r|cffbfb84bl|r|cffc5b748u|r|cffccb745g|r|cffd3b642i|r|cffd9b53fn|r|cffe0b43c)|r
 ## Notes: Profession leveling guides and a shopping list in one movable window, with a Gathering window beside it.
 ## Author: PinnoWasHere
-## Version: 1.10.1
+## Version: 1.10.2
 ## IconTexture: Interface\AddOns\ProfessionallyLost\Media\Icon
 ## AddonCompartmentFunc: ProfLost_Open
 ## AddonCompartmentFuncOnEnter: ProfLost_OnEnter

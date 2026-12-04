@@ -1,5 +1,12 @@
 # Professionally Lost (DaylightUI Plugin) changelog
 
+## 1.10.2
+Hotfix: when your level is too low for the next rank, the guide stops the step at your skill cap.
+
+### Fixed
+- Guide: When your level is too low for the next rank, the current step stops at your skill cap and asks only for the materials you can use now
+- Guide: A rank your level can't train yet shows the level it needs, and the steps after it are dimmed
+
 ## 1.10.1
 Hotfix: the guide no longer reopens after a reload when the profession window closed it.
 
