@@ -1544,14 +1544,64 @@ function GatherList.SpotDetail(zone, spot, head, chances)
     return out
 end
 
+-- The materials crafting profession `pick` uses, { [item] = true }: every reagent its guide's
+-- recipes take, in reach or not (guide.items), and what Mining smelts a used bar from,
+-- SMELT_DEPTH deep. Nil for a gathering profession or a pick with no guide.
+GatherList.SMELT_DEPTH = 3
+local usesOf = {}
+
+function GatherList.CraftUses(pick)
+    local guide = pick and not PROF_ORDER[pick] and CP.Guides and CP.Guides[pick]
+    if not guide then return nil end
+    if usesOf[pick] then return usesOf[pick] end
+    local uses = {}
+    local function add(item, depth)
+        if uses[item] then return end
+        uses[item] = true
+        if depth >= GatherList.SMELT_DEPTH then return end
+        for _, smelt in ipairs(CP.Farm.SmeltsOf(item) or {}) do
+            for _, pair in ipairs(smelt.r.reagents or {}) do add(pair[1], depth + 1) end
+        end
+    end
+    for item in pairs(guide.items or {}) do add(item, 0) end
+    usesOf[pick] = uses
+    return uses
+end
+
+-- True when grind spot `spot` drops an item in `uses`.
+local function spotUses(spot, uses)
+    for item in pairs(spot.items or {}) do
+        if uses[item] then return true end
+    end
+    return false
+end
+
+-- True when node `entry` gives an item in `uses`.
+local function nodeUses(entry, uses)
+    local D = CP.GatherData
+    local n = D.nodes[entry]
+    for _, drop in ipairs(n and D.loot[n[3]] or {}) do
+        if uses[drop[1]] then return true end
+    end
+    return false
+end
+
 -- The map's grind spots for the player's zone, by profession: { [prof] = { line } },
 -- and a string that changes when they do. Each spot's first line carries its rank among
 -- its profession's spots shown here (best is "#1"), with the spot's levels and drop
--- chances; SpotDetail's lines follow it.
-function GatherList.SpotLines(zone)
+-- chances; SpotDetail's lines follow it. With `uses` (CraftUses), only the spots that drop
+-- one of its items list.
+function GatherList.SpotLines(zone, uses)
     local spots, at = CP.RouteMap.Spots()
     local out, sig = {}, {}
     if not zone or at ~= zone then return out, "" end
+    if uses then
+        local kept = {}
+        for _, spot in ipairs(spots) do
+            if spotUses(spot, uses) then kept[#kept + 1] = spot end
+        end
+        spots = kept
+    end
     local shown = {}
     for i, spot in ipairs(spots) do
         local rank = spot.rank or i
@@ -1675,16 +1725,19 @@ local function countWord(n, word)
 end
 
 -- Farm's herbs and ore: one line for each node kind the loop visits in `zone`, lowest
--- skill first, with how many stand there.
-function GatherList.NodeLines(zone, skills)
+-- skill first, with how many stand there. With `uses` (CraftUses), only the nodes that give
+-- one of its items.
+function GatherList.NodeLines(zone, skills, uses)
     local out = {}
     for _, r in ipairs(zone and Gather.SkillRows(zone, skills) or {}) do
         local src = r.sources[1]
-        local tip = { src.name, ("Needs %s %d"):format(PROF_NAME[src.prof] or "skill", src.skill) }
-        GatherList.AddMixTip(tip, zone, src)
-        out[#out + 1] = { kind = "source", prof = src.prof, src = src, text = src.name, skill = src.skill,
-            info = ("skill %d · %s"):format(src.skill, countWord(Gather.Spawns(zone, "nodes", src.entry), "node")),
-            tip = tip }
+        if not uses or nodeUses(src.entry, uses) then
+            local tip = { src.name, ("Needs %s %d"):format(PROF_NAME[src.prof] or "skill", src.skill) }
+            GatherList.AddMixTip(tip, zone, src)
+            out[#out + 1] = { kind = "source", prof = src.prof, src = src, text = src.name, skill = src.skill,
+                info = ("skill %d · %s"):format(src.skill, countWord(Gather.Spawns(zone, "nodes", src.entry), "node")),
+                tip = tip }
+        end
     end
     table.sort(out, function(a, b)
         if a.skill ~= b.skill then return a.skill < b.skill end
@@ -2199,10 +2252,11 @@ end
 -- leaves after the cut (the order), `source` the auction source's key. The same goods Farm's sections
 -- list: leathers, herbs and ore the skills reach, Cooking's goods a creature here drops as a grind
 -- spot counts it (Gather.GrindSource, as the row's pin finds it), cloth and the fish in `items`.
-function GatherList.FarmGoods(zone, items, skills)
+-- With `uses` (CraftUses), only its items.
+function GatherList.FarmGoods(zone, items, skills, uses)
     local seen, out = {}, {}
     local function add(item)
-        if item and item > 0 and not seen[item] then
+        if item and item > 0 and not seen[item] and (not uses or uses[item]) then
             seen[item] = true
             local value, tag, stale, age, net, source = GatherList.SalePrice(item)
             if not value then CP.ItemName(item) end
@@ -2251,11 +2305,15 @@ end
 -- for a Daylight UI price (SaleTip). The second value is true while a search
 -- still runs (Farm.FOUND then rebuilds the list). The third is the oldest auction price used, in
 -- seconds, or nil. A material whose item data has not loaded yet is asked for; its arrival
--- rebuilds the list with its vendor price.
-function GatherList.FarmBetter(zone)
+-- rebuilds the list with its vendor price. With `uses` (CraftUses), only its items.
+function GatherList.FarmBetter(zone, uses)
     local skills, level = Gather.Skills(), Gather.PlayerLevel()
     local cand = {}
+    local items = {}
     for _, item in ipairs(CP.Farm.Items(skills, level, GatherList.FARM_MIN_CHANCE)) do
+        if not uses or uses[item] then items[#items + 1] = item end
+    end
+    for _, item in ipairs(items) do
         local value, tag, _, age, net, source = GatherList.SalePrice(item)
         if value and value > 0 then
             cand[#cand + 1] = { item = item, value = value, tag = tag, age = age, net = net or value, source = source }
@@ -2332,11 +2390,13 @@ end
 -- The lines Farm leads with in `zone`: the Profit section, in every outdoor zone. It lists the
 -- zone's dearest goods, or FARM_NONE when the skills gather nothing here to sell, then the
 -- other zones with the dearest materials (FarmBetter). Each row's pin goes to its material's
--- nearest spot in its zone (FarmNav).
-function GatherList.WorthLines(zone, items, skills)
+-- nearest spot in its zone (FarmNav). With `uses` (a picked crafting profession's CraftUses), it
+-- lists only those items, and nothing when none is farmed here or elsewhere.
+function GatherList.WorthLines(zone, items, skills, uses)
     if not zone or Gather.IsInstance(zone) then return {} end
-    local goods = GatherList.FarmGoods(zone, items, skills)
-    local better, waiting, old = GatherList.FarmBetter(zone)
+    local goods = GatherList.FarmGoods(zone, items, skills, uses)
+    local better, waiting, old = GatherList.FarmBetter(zone, uses)
+    if uses and #goods == 0 and not (better and #better > 0) then return {} end
     local oldest = old
     for i = 1, math.min(#goods, GatherList.FARM_SHOW) do oldest = older(oldest, goods[i].age) end
     local stale = oldest and oldest > GatherList.FARM_STALE_AGE
@@ -2389,7 +2449,8 @@ end
 -- ore the loop visits and the fish the water gives. `fishLines`, the Fishing plan, opens the
 -- Fishing section, which shows even with no fish needed. The Cloth section sits after
 -- Skinning, Mining and Herbalism and before Cooking and Fishing (ClothLines). A picked
--- crafting profession's own section leads, above its Cloth (CraftLines).
+-- crafting profession's own section leads, above its Cloth (CraftLines). In Farm, a picked
+-- crafting profession keeps Farm's sections, cut to the items it uses (CraftUses).
 function GatherList.Lines(items, skills, fishLines)
     local out, closed = {}, CP.db[GatherList.FoldKey()] or {}
     local sections, order = {}, {}
@@ -2400,8 +2461,11 @@ function GatherList.Lines(items, skills, fishLines)
         order[1] = Gather.FISHING
     end
     local farming = Gather.RouteFarming()
+    local pick = GatherList.PanelProf()
+    local uses = farming and GatherList.CraftUses(GatherList.CraftPick()) or nil
     for _, row in ipairs(items) do
-        if farming and row.prof == Gather.FISHING and GatherList.Listed(row) and CP.Pricing.IsFish(row.itemID) then
+        if farming and row.prof == Gather.FISHING and GatherList.Listed(row) and CP.Pricing.IsFish(row.itemID)
+            and (not uses or uses[row.itemID]) then
             -- Farm lists the real catches the water gives (Pricing.IsFish), as sellables with no guide need.
             row = setmetatable({ need = false, soon = false }, { __index = row })
         elseif not (row.need and not row.done and not farming and GatherList.Listed(row)) then
@@ -2416,8 +2480,8 @@ function GatherList.Lines(items, skills, fishLines)
         end
     end
     local spots
-    spots, GatherList.spotSig = GatherList.SpotLines(zone)
-    for _, l in ipairs(farming and GatherList.NodeLines(zone, skills) or {}) do
+    spots, GatherList.spotSig = GatherList.SpotLines(zone, uses)
+    for _, l in ipairs(farming and GatherList.NodeLines(zone, skills, uses) or {}) do
         spots[l.prof] = spots[l.prof] or {}
         table.insert(spots[l.prof], l)
     end
@@ -2444,16 +2508,15 @@ function GatherList.Lines(items, skills, fishLines)
         end
     end
     table.sort(order, function(a, b) return PROF_ORDER[a] < PROF_ORDER[b] end)
-    local pick = GatherList.PanelProf()
-    if pick then
+    if pick and not uses then
         local only = {}
         for _, key in ipairs(order) do
             if key == pick then only[#only + 1] = key end
         end
         order = only
     end
-    if farming and not pick then
-        for _, l in ipairs(GatherList.WorthLines(zone, items, skills)) do out[#out + 1] = l end
+    if farming and (not pick or uses) then
+        for _, l in ipairs(GatherList.WorthLines(zone, items, skills, uses)) do out[#out + 1] = l end
     end
     local clothDone = false
     local function addCloth()
