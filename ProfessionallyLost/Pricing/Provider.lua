@@ -649,14 +649,22 @@ local fishSet
 local POOL_CATCH = 80
 local ALSO_FROM_NODES = 20
 
+-- Open water's loot is every item players fished up there. An item counts as a catch in a zone
+-- where it is at least this percent of what is fished up. The rare finds sit at 3% or under (a
+-- potion, Message in a Bottle, Battered Chest) and Gaffer Jack at 6%; the least common catch is
+-- Big-mouth Clam at 8%.
+Pricing.OPEN_WATER_CATCH = 7
+
 -- True for an item the player can fish up reliably: a fish, or Stranglekelp. Rare finds
--- (crates, wreckage, a patch of Elemental Water) are not.
+-- (crates, wreckage, a patch of Elemental Water, a potion in open water) are not.
 function Pricing.IsFish(itemID)
     if not fishSet then
         fishSet = {}
         local D = CP.GatherData
         for _, z in pairs(D and D.zones or {}) do
-            for _, l in ipairs(z.fish and D.loot[z.fish.loot] or {}) do fishSet[l[1]] = true end
+            for _, l in ipairs(z.fish and D.loot[z.fish.loot] or {}) do
+                if l[2] >= Pricing.OPEN_WATER_CATCH then fishSet[l[1]] = true end
+            end
         end
         for _, n in pairs(D and D.nodes or {}) do
             if n[4] == FISHING then

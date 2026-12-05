@@ -5,17 +5,17 @@
 
 local CP = ProfLost
 local G, GL, RM = CP.Gather, CP.GatherList, CP.RouteMap
-local SKIN, HERB, MINE = 393, 182, 186
+local SKIN, HERB, MINE, FISH = 393, 182, 186, 356
 local ALCHEMY, LEATHER = 171, 165
-local DUROTAR = 1411
-local PEACEBLOOM, LIGHT_LEATHER = 2447, 2318
+local DUROTAR, ORGRIMMAR = 1411, 1454
+local PEACEBLOOM, LIGHT_LEATHER, LESSER_MANA = 2447, 2318, 3385
 
 local NAMES = { [ALCHEMY] = "Alchemy", [LEATHER] = "Leatherworking" }
 
--- Farm (or `mode`) in Durotar with the gathering ranks in `skills` and crafting profession `pick`
--- picked on the panel.
-local function scene(pick, skills, mode)
-    MapWorld.begin({ zone = DUROTAR, x = 0.5, y = 0.5, level = 14, side = "Horde", shareSolves = true })
+-- Farm (or `mode`) in Durotar (or `zone`) with the gathering ranks in `skills` and crafting
+-- profession `pick` picked on the panel.
+local function scene(pick, skills, mode, zone)
+    MapWorld.begin({ zone = zone or DUROTAR, x = 0.5, y = 0.5, level = 14, side = "Horde", shareSolves = true })
     for _, key in ipairs({ "routeSkip", "skinSkip", "gatherClosed", "farmClosed" }) do
         World.set(CP.db, key, nil)
     end
@@ -177,4 +177,17 @@ T.test("Follow the guide, Alchemy picked: its own section with have / need, as b
     local row = s[ALCHEMY] and s[ALCHEMY].items[1]
     T.eq(row and row.row.itemID, PEACEBLOOM, "the Peacebloom need")
     T.eq(row and row.info, "0 / 20")
+end)
+
+-- Owner, in game: Orgrimmar's open-water catches hold Lesser Mana Potion at about 1%. Leatherworking
+-- uses it (Mystic Heavy Armor Kit), but a rare find is no catch to farm, so Farm lists it nowhere.
+T.test("Farm, Leatherworking picked in Orgrimmar: no rare fishing find listed", function()
+    T.ok(GL.CraftUses(LEATHER)[LESSER_MANA], "a reagent of a Leatherworking recipe")
+    T.ok(not CP.Pricing.IsFish(LESSER_MANA), "not a fish")
+    scene(LEATHER, { [SKIN] = 300, [FISH] = 5 }, "farm", ORGRIMMAR)
+    local _, lines = settled()
+    for _, l in ipairs(lines) do
+        T.ok(l.itemID ~= LESSER_MANA and not (l.row and l.row.itemID == LESSER_MANA),
+            "Lesser Mana Potion is listed: " .. tostring(l.kind) .. " " .. tostring(l.key))
+    end
 end)
