@@ -2,7 +2,7 @@ name: Release
 
 # Runs the tests, then builds ProfessionallyLost-<tag>.zip with the BigWigs packager from a pushed v* tag
 # and uploads it to CurseForge (project id in the toc, token in the CF_API_KEY secret). The zip is also
-# kept as a workflow artifact. Packaging rules live in .pkgmeta.
+# kept as a workflow artifact and attached to a GitHub Release. Packaging rules live in .pkgmeta.
 
 on:
   push:
@@ -42,6 +42,7 @@ jobs:
           args: -n "{package-name}-{project-version}"
         env:
           CF_API_KEY: ${{ secrets.CF_API_KEY }}
+          GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Keep the zip
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -50,3 +51,30 @@ jobs:
           path: .release/*.zip
           include-hidden-files: true
           if-no-files-found: error
+
+      # The packager's GitHub Release carries the whole CHANGELOG.md. This puts only the tag's
+      # version section there and marks the release Latest. It makes the release itself when
+      # the packager made none (no GITHUB_OAUTH, or -d).
+      - name: GitHub Release notes from this version's changelog
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" '
+            /^#+ / {
+              level = match($0, /[^#]/) - 1
+              if (found && level <= start) exit
+              if (!found && $NF == v) { found = 1; start = level; next }
+            }
+            found
+          ' CHANGELOG.md | sed '/./,$!d' > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "::warning::CHANGELOG.md has no section for $version"
+            echo "See CHANGELOG.md." > release-notes.md
+          fi
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release edit "$GITHUB_REF_NAME" --notes-file release-notes.md --latest
+          else
+            gh release create "$GITHUB_REF_NAME" .release/*.zip --title "$GITHUB_REF_NAME" --notes-file release-notes.md --latest
+          fi
