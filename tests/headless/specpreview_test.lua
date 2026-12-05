@@ -453,6 +453,18 @@ T.test("an undiscovered item shows its icon or a padlock, a muted edge, and its 
     T.eq(tip.lines[4], CP.ItemName(b.it.r.reagents[1][1]), "then its materials")
 end)
 
+T.test("an undiscovered item whose instant answer has a class is asked, then undiscovered, and never gets a hyperlink", function()
+    scene(LW, 300)
+    CraftWorld.ForeverItems()
+    T.ok(select(6, C_Item.GetItemInfoInstant(BREASTPLATE)) ~= nil, "the client's item table gives it a class")
+    T.eq(CP.ItemState(BREASTPLATE), "asked")
+    T.advance(CP.ITEM_ANSWER_WAIT + 1)
+    T.eq(CP.ItemState(BREASTPLATE), "undiscovered")
+    local tip = watchTip()
+    T.eq(CP.Style.ItemTip(GameTooltip, BREASTPLATE), "undiscovered")
+    T.eq(tip.link, nil, "no SetHyperlink")
+end)
+
 T.test("an undiscovered item turns normal once the server describes it, and the plan takes its recipe again", function()
     scene(LW, 300, { ELEMENTAL })
     local found = {}

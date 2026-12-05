@@ -245,10 +245,11 @@ end)
 
 -- Items Forever has not shown yet ---------------------------------------------------------
 -- WoW Forever hides an item until a player discovers it. Until then the client has no
--- ItemSparse row for it: C_Item.GetItemInfo stays nil and C_Item.GetItemInfoInstant returns the
--- id alone. A discovered item the client has not loaded can look the same, so such an item is
--- asked for, and reads undiscovered only once the answer comes back empty (success false) or none
--- comes within CP.ITEM_ANSWER_WAIT seconds. A later answer with the item's data turns it known.
+-- ItemSparse row for it, so C_Item.GetItemInfo stays nil. C_Item.GetItemInfoInstant still answers
+-- from the client's Item table (class, icon), so it says nothing about discovery. A discovered item
+-- the client has not loaded looks the same as a hidden one, so such an item is asked for, and reads
+-- undiscovered only once the answer comes back empty (success false) or none comes within
+-- CP.ITEM_ANSWER_WAIT seconds. A later answer with the item's data turns it known.
 -- Verdicts last the session. ProfLost_ITEM_STATE (id, state) raises on each change.
 
 CP.ITEM_ANSWER_WAIT = 10
@@ -260,14 +261,10 @@ local itemState = {}
 local deadline, sweep = {}, nil
 
 -- True when the client describes item `id` now: Data/ItemNames.lua names it (the build read its
--- ItemSparse row, and a discovered item stays discovered), GetItemInfo answers, or the instant
--- answer has a class. A client without the instant call counts every item known.
+-- ItemSparse row, and a discovered item stays discovered) or GetItemInfo answers.
 local function describes(id)
     if CP.ItemNames and CP.ItemNames[id] then return true end
-    if C_Item.GetItemInfo(id) then return true end
-    local instant = C_Item.GetItemInfoInstant or GetItemInfoInstant
-    if not instant then return true end
-    return select(6, instant(id)) ~= nil
+    return C_Item.GetItemInfo(id) ~= nil
 end
 
 local function setState(id, state)

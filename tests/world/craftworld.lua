@@ -447,10 +447,11 @@ function CraftWorld.ForeverItems(known, late)
         return known(id) and 135000 + id or 134400
     end)
 
-    -- [seen in game 2026-12-04] For 227866, with no ItemSparse row, it returns only the id.
+    -- [seen in game 2026-12-05] It answers from the client's Item table, which has a row (class, icon)
+    -- for an item without an ItemSparse row too (227866, 227873), so the class comes back for it.
+    -- Its icon here is the question mark, matching GetItemIconByID above.
     World.patch("C_Item.GetItemInfoInstant", function(id)
-        if not known(id) then return id end
-        return id, "Armor", "Leather", "INVTYPE_CHEST", 135000 + id, 4, 2
+        return id, "Armor", "Leather", "INVTYPE_CHEST", known(id) and 135000 + id or 134400, 4, 2
     end)
 
     -- [seen in game 2026-12-04] The server never answers for an item without an ItemSparse row: this
