@@ -266,7 +266,11 @@ end
 
 -- The giver pin's tooltip: who, where exactly and how far, and what a click does.
 function Preview.PinTip(pin)
-    local target = pin.target
+    Preview.TargetTip(pin, pin.target)
+end
+
+-- The same tooltip for `target` on `pin`, for a pin that keeps its giver elsewhere (the guide card's).
+function Preview.TargetTip(pin, target)
     if not target then return end
     GameTooltip:SetOwner(pin, "ANCHOR_RIGHT")
     GameTooltip:SetText(target.name, 1, 1, 1)

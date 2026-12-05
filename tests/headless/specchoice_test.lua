@@ -259,6 +259,67 @@ T.test("a pick's turn-ins it can craft come before the learn step, skill-ups cou
     T.eq(d.craftAll:IsShown(), false, "nothing to craft on this step")
 end)
 
+-- The giver pin on the two cards that name a giver ---------------------------------------
+
+-- Hovers and clicks the card's pin; returns its tooltip lines and the target Waypoint.Place got.
+local function pinHover()
+    local pin = GT.ui.details.pin
+    local lines, placed = {}, nil
+    World.set(GameTooltip, "SetText", function(_, text) lines[#lines + 1] = text end)
+    World.set(GameTooltip, "AddLine", function(_, text) lines[#lines + 1] = text end)
+    World.set(CP.Waypoint, "Place", function(target) placed = target end)
+    pin:GetScript("OnEnter")(pin)
+    pin:GetScript("OnClick")(pin)
+    return lines, placed
+end
+
+T.test("the spec row's card pins the quest giver; the pin tooltip names and a click places it", function()
+    scene(225)
+    Specs.Choose(LW, Specs.Info(DRAGONSCALE))
+    GT.Pick(specRow())
+    GT.FillSpec(specRow())
+    local d = GT.ui.details
+    local want = GT.GiverTarget(Specs.Quest(Specs.Info(DRAGONSCALE)))
+    T.ok(want, "the data places a giver")
+    T.eq(d.pin:IsShown(), true, "the pin")
+    local lines, placed = pinHover()
+    T.eq(lines[1], want.name)
+    T.eq(lines[2], CP.Waypoint.Describe(want))
+    T.eq(lines[3], GT.NAV_CLICK)
+    T.eq(placed, want, "the click places the giver")
+end)
+
+T.test("the Turn in and learn card pins the quest giver", function()
+    scene(225)
+    Specs.Choose(LW, Specs.Info(DRAGONSCALE))
+    local rows = rowsNow()
+    local learn
+    for _, row in ipairs(rows) do
+        if row.specQuest then learn = row end
+    end
+    T.ok(learn, "a Turn in and learn row")
+    GT.FillQuest(learn)
+    T.eq(GT.ui.details.pin:IsShown(), true, "the pin")
+    local lines, placed = pinHover()
+    T.eq(lines[1], GT.GiverTarget(Specs.Quest(learn.specQuest)).name)
+    T.eq(placed, GT.GiverTarget(Specs.Quest(learn.specQuest)))
+end)
+
+T.test("no giver placed, no pin; an unpicked row has none either", function()
+    scene(225)
+    Specs.Choose(LW, Specs.Info(DRAGONSCALE))
+    World.set(Specs.Quest(Specs.Info(DRAGONSCALE)), "npcs", nil)
+    GT.FillSpec(specRow())
+    T.eq(GT.ui.details.pin:IsShown(), false, "the spec card")
+    for _, row in ipairs(rowsNow()) do
+        if row.specQuest then GT.FillQuest(row) end
+    end
+    T.eq(GT.ui.details.pin:IsShown(), false, "the quest card")
+    Specs.Clear(LW, "main")
+    GT.FillSpec(specRow())
+    T.eq(GT.ui.details.pin:IsShown(), false, "an available row")
+end)
+
 -- The first step of the rows `rows` that crafts, as the simulator and Next up read the current step.
 local function firstCraft(rows)
     for _, row in ipairs(rows) do

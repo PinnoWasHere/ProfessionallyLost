@@ -616,11 +616,15 @@ local function buildDetails(c)
 
     -- Waypoint for the picked row: the nearest vendor or trainer it names.
     d.pin = S.PinButton(d, function(self)
+        if self.giver then return CP.Waypoint.Place(self.giver) end
         if self.gatherRow then return gatherPin(self.gatherRow) end
         if self.target and ui.guide then CP.Waypoint.ToRecipe(ui.guide, self.target) end
     end)
     d.pin:SetPoint("TOPRIGHT", d.title, "BOTTOMRIGHT", 0, -1)
-    d.pin:HookScript("OnEnter", fishTip)
+    d.pin:HookScript("OnEnter", function(self)
+        if self.giver then return CP.SpecPreview.TargetTip(self, self.giver) end
+        fishTip(self)
+    end)
     d.pin:HookScript("OnLeave", GameTooltip_Hide)
 
     d.status = S.Text(d, "small", S.color.label)
@@ -1488,6 +1492,7 @@ local function fillQuestDetails(row)
     end
     local giver = CP.GuideTab.GiverText(CP.Specs.Quest(e))
     if giver then status = status .. "\n" .. giver end
+    CP.GuideTab.AimGiverPin(CP.Specs.Quest(e))
     d.status:SetText(skillInk(status))
     d.status:SetTextColor(unpack(S.color.label))
     local turnins = CP.Specs.TurnIns(e)
@@ -1551,11 +1556,23 @@ CP.GuideTab.SpecLinks = function() return ui.details and ui.details.specs or {} 
 
 -- Where `quest`'s giver nearest the player stands: "from Name, Zone (x, y)", or nil.
 function CP.GuideTab.GiverText(quest)
-    local npcs = quest and quest.npcs
-    if not (npcs and #npcs > 0) then return nil end
-    local target = CP.Waypoint.NearestFor({ npcs = CP.Specs.Table("npcs") }, { npcs = npcs })
+    local target = CP.GuideTab.GiverTarget(quest)
     if not target then return nil end
     return CP.GuideTab.SPEC_GIVER:format(target.name, CP.Waypoint.Describe(target))
+end
+
+-- The waypoint target of `quest`'s giver nearest the player, or nil.
+function CP.GuideTab.GiverTarget(quest)
+    local npcs = quest and quest.npcs
+    if not (npcs and #npcs > 0) then return nil end
+    return CP.Waypoint.NearestFor({ npcs = CP.Specs.Table("npcs") }, { npcs = npcs })
+end
+
+-- Points the card's pin at `quest`'s giver, or hides it when no giver is placed.
+function CP.GuideTab.AimGiverPin(quest)
+    local pin = ui.details.pin
+    pin.giver = CP.GuideTab.GiverTarget(quest)
+    pin:SetShown(pin.giver ~= nil)
 end
 
 -- Where a ready "Turn in and learn" step (Gather.StepOf's `specQuest`) is handed in: its giver and
@@ -1589,6 +1606,7 @@ local function fillSpecDetails(row)
         local giver = G.GiverText(quest)
         status = status .. "\n" .. (giver and G.SPEC_QUEST:format(quest.name, giver) or quest.name)
     end
+    G.AimGiverPin(quest and quest.name and quest or nil)
     d.status:SetText(skillInk(status))
     d.status:SetTextColor(unpack(S.color.label))
     local turnins = quest and Specs.TurnIns(row.entry) or {}
@@ -1624,6 +1642,7 @@ CP.GuideTab.FillSpec = fillSpecDetails
 local function fillDetails(row)
     specLink(nil)
     ui.details.pin.gatherRow = nil
+    ui.details.pin.giver = nil
     for _, line in ipairs(ui.details.rows) do
         line.nav = nil
         line.pin:Hide()
