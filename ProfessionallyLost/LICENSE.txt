@@ -137,7 +137,7 @@ Masque's copies). The file carries no licence text; its project page states the 
 --------------------------------------------------------------------------------
 
 --------------------------------------------------------------------------------
-GatherLite (https://github.com/wuild/gatherlite), commit 1752105, by Wuild
+GatherLite (https://github.com/wuild/gatherlite), commit f9a693f, by Wuild
 Used for: herb and ore positions in Forever's new zones (Zephras Isle, Riverglades,
 Shen'dralas) in Data/Gather.lua, from GatherLite's plugins/database/data/forever.lua.
 GatherLite takes those positions from Wowhead (https://www.wowhead.com/forever).
