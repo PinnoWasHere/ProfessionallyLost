@@ -232,16 +232,15 @@ end
 
 -- The step list's specialization rows for `line` at skill `skill`, one per offered group at any
 -- skill: { specRow, key, line, group, state, text, entry, at }. `at` is the group's point, or the
--- player's skill once past it. A learned specialization wins over the pick.
+-- player's skill once past it. A group whose specialization is held has no row (the header names it
+-- and links to its preview); the row returns when it is unlearned.
 function Specs.Rows(line, skill)
     local out = {}
     for _, group in ipairs(Specs.GROUPS) do
-        if Specs.Offered(line, group) then
-            local held, picked = Specs.Held(line, group), Specs.Picked(line, group)
+        if Specs.Offered(line, group) and not Specs.Held(line, group) then
+            local picked = Specs.Picked(line, group)
             local state, text, entry
-            if held then
-                state, text, entry = "learned", Specs.LEARNED:format(held.name), held
-            elseif picked then
+            if picked then
                 state, text, entry = "picked", Specs.PICKED:format(picked.name), picked
             else
                 state, text = "available", Specs.AVAILABLE

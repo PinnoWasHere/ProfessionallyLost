@@ -77,7 +77,7 @@ T.test("while available a light runs across the name every few seconds and once 
     T.eq(sweeps(), 3, "one more on hover")
 end)
 
-T.test("picked or learned, the row never shines", function()
+T.test("picked, the row never shines; learned, there is no row", function()
     scene()
     Specs.SetPick(LW, "main", TRIBAL)
     World.onEnd(function() Specs.SetPick(LW, "main", nil) end)
@@ -89,11 +89,8 @@ T.test("picked or learned, the row never shines", function()
     T.eq(S.Shining(), false)
 
     scene({ ELEMENTAL })
-    btn, row = rowButton()
-    T.eq(row.state, "learned")
-    T.advance(S.SHINE.every * 2 + 0.1)
-    btn:GetScript("OnEnter")(btn)
-    T.eq(sweeps(), 0, "learned")
+    T.eq(#Specs.Rows(LW, 225), 0, "learned: no row")
+    T.eq(S.Shining(), false)
 end)
 
 T.test("a row reused for a pick stops shining", function()

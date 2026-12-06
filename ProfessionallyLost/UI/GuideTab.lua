@@ -2068,6 +2068,27 @@ local function switchTip(self)
     GameTooltip:Show()
 end
 
+-- The first held specialization of the header's profession, or nil.
+local function headerSpec()
+    local p = ui.live and ui.live.prof
+    return p and CP.Specs.Learned(p.id)[1], p
+end
+
+local function specTip(self)
+    local e = headerSpec()
+    if not e then return end
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    GameTooltip:SetText(CP.GuideTab.SPEC_OPEN_HELD:format(e.name), 1, 1, 1)
+    GameTooltip:Show()
+end
+
+-- A click on the header's learned specialization opens its preview, read only.
+function CP.GuideTab.SpecHeaderClick()
+    local e, p = headerSpec()
+    if not e then return false end
+    return CP.Specs.OpenPreview(p.id, e.group, ui.specSwitch)
+end
+
 -- A click on the header's "with Enchanting" turns its setting over.
 function CP.GuideTab.SwitchClick()
     local _, sw = CP.GuideTab.SwitchLines(ui.live)
@@ -2417,6 +2438,9 @@ local function buildOne(c)
     ui.spec:SetPoint("TOPLEFT", ui.prof, "BOTTOMLEFT", 0, -1)
     ui.spec:Hide()
 
+    -- The line opens the preview of the first held specialization, read only.
+    ui.specSwitch = S.TextSwitch(c, ui.spec, function() CP.GuideTab.SpecHeaderClick() end, specTip)
+
     ui.skillText = S.Text(c, "body", S.color.label)
     ui.skillText:SetPoint("TOPRIGHT", 0, -2)
     ui.skillText:SetJustifyH("RIGHT")
@@ -2763,6 +2787,7 @@ local function refreshOne()
     if not live then
         ui.prof:SetText("")
         ui.spec:Hide()
+        ui.specSwitch:Hide()
         fitHeader(nil, "")
         ui.switch:Hide()
         ui.bar:SetValue(0)
@@ -2796,6 +2821,7 @@ local function refreshOne()
     ui.spec:SetText(specName or "")
     ui.spec:SetTextColor(unpack(S.color.label))
     ui.spec:SetShown(specName ~= nil and specName ~= false)
+    ui.specSwitch:SetShown(ui.spec:IsShown())
     -- The professions that changed this plan, once, beside the skill.
     local with = not ui.line and CP.GuideTab.WithText(live)
     local skillText = ("%d / %d"):format(p.skill, p.max)

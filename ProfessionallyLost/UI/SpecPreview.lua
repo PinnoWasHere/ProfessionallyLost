@@ -36,6 +36,7 @@ Preview.TITLE = "%s specializations"
 Preview.SCHOOLS_TITLE = "%s master schools"
 Preview.CHOSEN = "Chosen"
 Preview.LEARNED = "%s learned"
+Preview.SWITCH = "To switch, unlearn %s at %s"
 Preview.HELD_OTHER = "%s learned. Unlearn it at its trainer to choose another."
 Preview.QUEST = "%s quest · level %d"
 Preview.GIVER = "%s · %s"
@@ -248,6 +249,8 @@ function Preview.Footer(line, group, e)
     local held, picked = Specs.Held(line, group), Specs.Picked(line, group)
     if held and held.spell == e.spell then
         out.status, out.statusColor = Preview.LEARNED:format(e.name), S.color.good
+        -- The giver line says where to unlearn it; the pin goes to the same specialist.
+        if out.target then out.giver = Preview.SWITCH:format(e.name, out.target.name) end
         return out
     end
     if held then

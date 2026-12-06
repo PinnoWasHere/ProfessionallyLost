@@ -361,6 +361,20 @@ T.test("the giver pin's tooltip says where and how far, and its click sets the w
     T.eq(placed, f.pin.target)
 end)
 
+T.test("learned, the footer says where to unlearn it and the pin goes to that specialist", function()
+    scene(LW, 250, { ELEMENTAL })
+    Specs.OpenPreview(LW, "main")
+    local f = Preview.ui.frame
+    T.eq(f.giver:GetText(), "To switch, unlearn Elemental Leatherworking at Brumn Winterhoof")
+    T.eq(f.giver:IsShown(), true)
+    T.eq(f.pin:IsShown(), true, "the waypoint pin")
+    T.eq(f.pin.target.name, "Brumn Winterhoof")
+    local placed
+    World.set(CP.Waypoint, "Place", function(target) placed = target end)
+    click(f.pin)
+    T.eq(placed, f.pin.target)
+end)
+
 -- Item data -------------------------------------------------------------------------------
 
 T.test("an icon shows without the item cache: the client's item table, then GetItemInfoInstant", function()

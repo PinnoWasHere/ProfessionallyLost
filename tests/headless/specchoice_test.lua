@@ -164,13 +164,49 @@ T.test("a pick reads not learned yet and its card holds the quest, its giver and
     T.eq(shownLink().label:GetText(), "See what each specialization unlocks")
 end)
 
-T.test("a learned one reads learned and its link names it", function()
+T.test("a learned one has no row; unlearned, the row is back", function()
     scene(225)
+    T.ok(specRow(), "a row before learning")
     learn(ELEMENTAL)
-    T.eq(lineText(), "Elemental Leatherworking learned")
-    T.eq(select(3, GT.RowTexts(specRow())), "", "no quest level once learned")
+    T.eq(specRow(), nil, "no row once learned")
+    unlearn(ELEMENTAL)
+    T.ok(specRow(), "the row returns when unlearned")
+end)
+
+T.test("the card is the route's current step, never a specialization row", function()
+    scene(225)
     GT.Pick(specRow())
-    T.eq(shownLink().label:GetText(), "See what Elemental Leatherworking unlocks")
+    learn(ELEMENTAL)
+    CP.Panel:Refresh()
+    T.eq(specRow(), nil)
+    local step
+    for _, r in ipairs(GT.ui.drawn) do
+        if not (r.specRow or (r.specQuest and not r.current)) then step = r break end
+    end
+    T.ok(step, "the route has a current step")
+    T.ok(GT.ui.details.title:GetText() ~= "Specialization available", "the card is not a spec row")
+    T.eq(GT.ui.shown[1].specRow, nil, "no spec row leads")
+end)
+
+T.test("the header's learned line opens the preview read only, with a tooltip", function()
+    scene(225)
+    T.eq(GT.ui.specSwitch:IsShown(), false, "nothing before learning")
+    learn(ELEMENTAL)
+    CP.Panel:Refresh()
+    T.eq(GT.ui.specSwitch:IsShown(), true)
+    local tip
+    World.set(GameTooltip, "SetOwner", function() end)
+    World.set(GameTooltip, "SetText", function(_, text) tip = text end)
+    World.set(GameTooltip, "Show", function() end)
+    local enter = GT.ui.specSwitch:GetScript("OnEnter")
+    T.ok(enter, "a hover tooltip")
+    enter(GT.ui.specSwitch)
+    T.eq(tip, "See what Elemental Leatherworking unlocks")
+    GT.ui.specSwitch:GetScript("OnClick")(GT.ui.specSwitch)
+    local f = CP.SpecPreview.ui.frame
+    T.eq(f:IsShown(), true, "the preview opened")
+    T.eq(CP.SpecPreview.ui.tab, 2, "on the learned one")
+    T.eq(f.status:GetText(), "Elemental Leatherworking learned")
 end)
 
 -- Choosing --------------------------------------------------------------------------
@@ -598,9 +634,8 @@ T.test("the data file's specializations read as the guide's: groups, quests per 
     World.patch("C_SpellBook.IsSpellKnown", function(id) return id == WEAPON end)
     World.patch("IsPlayerSpell", function(id) return id == WEAPON end)
     local rows = Specs.Rows(BS, 150)
-    T.eq(#rows, 2, "Weaponsmith held: a second row for the schools")
-    T.eq({ rows[1].text, rows[1].at }, { "Weaponsmith learned", 200 })
-    T.eq({ rows[2].text, rows[2].at }, { "Specialization available", 200 })
+    T.eq(#rows, 1, "Weaponsmith held: its row is gone, the schools' row stays")
+    T.eq({ rows[1].group, rows[1].text, rows[1].at }, { "master", "Specialization available", 200 })
     World.patch("C_SpellBook.IsSpellKnown", function() return false end)
     World.patch("IsPlayerSpell", function() return false end)
     T.eq(#Specs.Rows(BS, 150), 1, "the schools wait for Weaponsmith")
@@ -637,7 +672,8 @@ T.test("learning another than the pick clears the pick and says so", function()
     T.eq(texts(), { "Elemental Leatherworking learned. The guide now plans with Elemental Leatherworking "
         .. "recipes where they're cheaper. Your Tribal Leatherworking pick is cleared." })
     T.eq(Specs.Picked(LW, "main"), nil)
-    T.eq(lineText(), "Elemental Leatherworking learned")
+    T.eq(specRow(), nil, "no row once learned")
+    T.eq(GT.ui.spec:GetText(), "Elemental Leatherworking")
 end)
 
 T.test("unlearning says so and the choice comes back", function()
@@ -651,7 +687,7 @@ end)
 T.test("a specialization learned before the first load shows no popup", function()
     scene(250, { ELEMENTAL })
     T.eq(#asked, 0, "no popup at login")
-    T.eq(lineText(), "Elemental Leatherworking learned")
+    T.eq(specRow(), nil, "no row once learned")
     for _, row in ipairs(rowsNow()) do T.ok(not row.specQuest, "no quest step") end
 end)
 
