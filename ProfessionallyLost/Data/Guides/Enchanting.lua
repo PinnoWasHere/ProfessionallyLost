@@ -3,7 +3,6 @@ if CP.stopped then return end
 
 -- Generated from 1.60.1.71309 game data; do not edit by hand. Data fixes are welcome as a PR or a data-error issue.
 -- Forever learn levels from GUIDZ, MIT License, Copyright (c) 2026 Martin Pipal.
--- Data: ForeverDB.net (https://foreverdb.net), build 1.60.1.71309. Reuse requires this credit: see LICENSE.txt (GPL-3.0 section 7(b)).
 
 CP.Guides = CP.Guides or {}
 CP.Guides[333] = {
@@ -193,7 +192,7 @@ CP.Guides[333] = {
         [17035] = { 400, true },
         [18256] = { 30000, true },
         [20725] = { 1, false, nil, 100.0, false, { [197] = 14831.5 } },
-        [247786] = { 10, true, { 333 }, vendors = { 1318, 3012, 3346, 4228, 4617, 5158, 5695, 5757, 5758, 15419, 256573, 256740, 257004, 257020 }, seller = "Enchanting Supplies" },
+        [247786] = { 10, true, { 333 }, vendors = { 1318, 3012, 3346, 4228, 4617, 5158, 5695, 5757, 5758, 15419, 256573, 256740, 257004 }, seller = "Enchanting Supplies" },
     },
     -- crafted gear only an earlier step can supply
     craftOnly = {  },
@@ -252,6 +251,5 @@ CP.Guides[333] = {
         [256573] = { "Crate of Enchanting Supplies", "H", { { 1, -394.1, -2413.4 } } },
         [256740] = { "Crate of Enchanting Supplies", "A", { { 0, -9613.2, -1920.0 } } },
         [257004] = { "Eaysaa Brightgust", "N", { { 2991, 2126.8, 938.2 } } },
-        [257020] = { "Nasalanna Windsinger", "A", { { 2991, 3354.3, 1828.2 } } },
     },
 }
