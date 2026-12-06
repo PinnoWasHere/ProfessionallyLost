@@ -1,5 +1,24 @@
 # Professionally Lost (DaylightUI Plugin) changelog
 
+## 1.11.0
+Specializations: preview what each one unlocks, choose one, and the guide follows the one you learn.
+
+### New
+- Guide: A Specialization row shows where each specialization opens; click it to preview everything each one unlocks and choose one
+- Guide: Choosing a specialization adds its quest's turn-in crafts and a step to learn it, with a pin to the quest giver
+- Guide: Once you learn a specialization the guide plans with its recipes, and it shows under the profession name
+
+### Changed
+- Gathering: In Farm, picking a crafting profession under Show lists the materials it uses that you can farm here
+- Gathering: Mining from 275 now often goes to Mount Hyjal, where far more Rich Thorium has been found
+
+### Fixed
+- Guide: Leatherworking no longer plans patterns that need a specialization you don't have
+- Guide: Cards name items right away instead of showing item numbers
+- Guide: The step card's "materials for" count stops at the crafts the step still needs
+- Guide: Recipes for items not yet discovered on Forever wait until someone finds them
+- Gathering: A potion or other rare find fished from open water no longer counts as a fish
+
 ## 1.10.2
 Hotfix: when your level is too low for the next rank, the guide stops the step at your skill cap.
 
