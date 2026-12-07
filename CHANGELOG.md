@@ -1,5 +1,11 @@
 # Professionally Lost (DaylightUI Plugin) changelog
 
+## 1.11.1
+Hotfix: the guide no longer sends you to a specialization trainer, such as Caryssia Moonhunter, for regular recipes.
+
+### Fixed
+- Guide: Trainer stops no longer send you to a specialization trainer for regular recipes
+
 ## 1.11.0
 Specializations: preview what each one unlocks, choose one, and the guide follows the one you learn.
 

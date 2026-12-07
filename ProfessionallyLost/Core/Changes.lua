@@ -5,6 +5,11 @@ local _, CP = ...
 if CP.stopped then return end
 
 CP.CHANGES = {
+    { version = "1.11.1", summary = "Hotfix: the guide no longer sends you to a specialization trainer, such as Caryssia Moonhunter, for regular recipes.", sections = {
+        { "Fixed", {
+            "Guide: Trainer stops no longer send you to a specialization trainer for regular recipes",
+        } },
+    } },
     { version = "1.11.0", summary = "Specializations: preview what each one unlocks, choose one, and the guide follows the one you learn.", sections = {
         { "New", {
             "Guide: A Specialization row shows where each specialization opens; click it to preview everything each one unlocks and choose one",
@@ -27,11 +32,6 @@ CP.CHANGES = {
         { "Fixed", {
             "Guide: When your level is too low for the next rank, the current step stops at your skill cap and asks only for the materials you can use now",
             "Guide: A rank your level can't train yet shows the level it needs, and the steps after it are dimmed",
-        } },
-    } },
-    { version = "1.10.1", summary = "Hotfix: the guide no longer reopens after a reload when the profession window closed it.", sections = {
-        { "Fixed", {
-            "Guide: Closing the profession window keeps the guide closed after a reload",
         } },
     } },
 }
