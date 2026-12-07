@@ -695,11 +695,11 @@ function RouteMap.ContinentZones(continent)
 end
 
 -- What every other zone's loop depends on, cheaply: the player's zone and continent,
--- skills, level, filter, map answers, and the items the guides still need (none in Farm).
+-- skills, level, filter, map answers, the panel's pick, and the items the guides still need (none in Farm).
 local function passKey(zone, continent)
     local skills = CP.Gather.Skills()
     local parts = { zone, continent, here.asked or 0, CP.Gather.PlayerLevel(), CP.Gather.RouteSignature(),
-        CP.Gather.MapEpoch() }
+        CP.Gather.MapEpoch(), CP.GatherList.PanelProf() or 0 }
     for _, id in ipairs(CP.Gather.PROFS) do parts[#parts + 1] = skills[id] or 0 end
     local wanted = {}
     for item, n in pairs(not CP.Gather.RouteFarming() and (CP.Gather.Needs()) or {}) do
