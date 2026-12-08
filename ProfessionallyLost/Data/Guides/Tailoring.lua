@@ -1,14 +1,14 @@
 local _, CP = ...
 if CP.stopped then return end
 
--- Generated from 1.60.1.71309 game data; do not edit by hand. Data fixes are welcome as a PR or a data-error issue.
+-- Generated from 1.60.1.71139 game data; do not edit by hand. Data fixes are welcome as a PR or a data-error issue.
 -- Forever learn levels from GUIDZ, MIT License, Copyright (c) 2026 Martin Pipal.
--- Data: ForeverDB.net (https://foreverdb.net), build 1.60.1.71309. Reuse requires this credit: see LICENSE.txt (GPL-3.0 section 7(b)).
+-- Data: ForeverDB.net (https://foreverdb.net), build 1.60.1.71037. Reuse requires this credit: see LICENSE.txt (GPL-3.0 section 7(b)).
 
 CP.Guides = CP.Guides or {}
 CP.Guides[197] = {
     name = "Tailoring",
-    build = "1.60.1.71309",
+    build = "1.60.1.71139",
     steps = {
         { spell = 2963, from = 1, to = 31, crafts = 31, alt = { 2387, 3915, 12044 } },
         { spell = 2385, from = 31, to = 49, crafts = 19, alt = { 2963, 2387, 3915 } },

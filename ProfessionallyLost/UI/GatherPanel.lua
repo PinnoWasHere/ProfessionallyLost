@@ -40,7 +40,7 @@ local GatherPanel = {
     GUIDE = 16,            -- the detached panel's open-the-guide button
     ICON_GAP = 6,          -- between the detached controls, Daylight UI's Win.HEADER_ICON_GAP
     MOVER = "gatherpanel", -- Daylight UI's mover key and label for the detached panel
-    MOVER_LABEL = "Gathering window",
+    MOVER_LABEL = "채집 창",
     managed = { mover = false, fade = false },
     opened = false,        -- opened in a fight while hideInCombat hides it; stays for that fight
 }
@@ -123,7 +123,7 @@ GatherPanel.lockButton = lockBtn
 -- shut and closes it while it stands open, so a second press undoes the first. Daylight UI's
 -- header icon button with its journal icon.
 GatherPanel.GUIDE_ICONS = { daylight = "ui-micro-journal.png", own = CP.MEDIA .. "Icon" }
-GatherPanel.GUIDE_LABELS = { open = "Open the guide", close = "Close the guide" }   -- its tooltip and its menu entry
+GatherPanel.GUIDE_LABELS = { open = "가이드 열기", close = "가이드 닫기" }   -- its tooltip and its menu entry
 
 -- True while the guide window stands open.
 function GatherPanel.GuideOpen()

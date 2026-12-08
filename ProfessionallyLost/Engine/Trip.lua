@@ -23,9 +23,9 @@ Trip.STOCK_AHEAD = 50
 Trip.NAMES = 3
 Trip.LINES = 3
 
-Trip.LEAD = "While you're there, "
-Trip.GOLD = "Bring %s for this trip"
-Trip.UNPRICED = ", plus the patterns"
+Trip.LEAD = "그곳에 가면, "
+Trip.GOLD = "이번 여행에 필요한 %s"
+Trip.UNPRICED = ", 도안 별도"
 
 local SIDE = { Alliance = "A", Horde = "H" }
 
@@ -200,7 +200,7 @@ function Trip.Lines(offer)
     if #offer.others > 0 then
         local parts = {}
         for _, o in ipairs(offer.others) do parts[#parts + 1] = ("%s: %s"):format(o.name, names(o.items)) end
-        lines[#lines + 1] = "Other trainers here: " .. table.concat(parts, "; ")
+        lines[#lines + 1] = "여기 있는 다른 교관: " .. table.concat(parts, "; ")
     end
     if #offer.buy > 0 then lines[#lines + 1] = "Buy " .. names(offer.buy) end
     if #lines == 0 then return nil end

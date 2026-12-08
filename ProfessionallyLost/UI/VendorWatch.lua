@@ -115,7 +115,7 @@ function VendorWatch.Text(found)
     local color = CP.Style and CP.Style.color or {}
     local accent = hex(color.accent or { 0.12, 0.56, 1 })
     local muted = hex(color.muted or { 0.55, 0.51, 0.45 })
-    local lines = { "Patterns you can buy in this zone, for future crafts:" }
+    local lines = { "이 지역에서 살 수 있는 도안 (앞으로의 제작용):" }
     local vendors, listed = VendorWatch.ByVendor(found), 0
     for _, v in ipairs(vendors) do
         if listed >= SHOWN then break end
@@ -124,25 +124,25 @@ function VendorWatch.Text(found)
         for _, buy in ipairs(v.buys) do
             if listed >= SHOWN then break end
             listed = listed + 1
-            local need = ("skill %d"):format(buy.skill)
+            local need = ("숙련 %d"):format(buy.skill)
             if buy.faction then
                 local data = C_Reputation.GetFactionDataByID(buy.faction)
                 local label = _G["FACTION_STANDING_LABEL" .. buy.standing] or ""
                 need = ("%s, %s %s"):format(need, data and data.name or "faction", label)
             end
             if buy.limited then
-                lines[#lines + 1] = ("%s%s (%s, limited stock)|r"):format(accent, buy.name, need)
+                lines[#lines + 1] = ("%s%s (%s, 한정 재고)|r"):format(accent, buy.name, need)
             else
                 lines[#lines + 1] = ("%s (%s)"):format(buy.name, need)
             end
         end
     end
-    if listed < #found then lines[#lines + 1] = ("…and %d more"):format(#found - listed) end
+    if listed < #found then lines[#lines + 1] = ("…외 %d개"):format(#found - listed) end
     lines[#lines + 1] = ""
     if #vendors > 1 then
-        lines[#lines + 1] = ("Mark all %d vendors on the map, with a waypoint to the nearest?"):format(#vendors)
+        lines[#lines + 1] = ("상인 %d명을 모두 지도에 표시하고 가장 가까운 곳으로 경로 지점을 설정할까요?"):format(#vendors)
     else
-        lines[#lines + 1] = ("Mark %s on the map, with a waypoint?"):format(vendors[1].target.name)
+        lines[#lines + 1] = ("%s을(를) 지도에 표시하고 경로 지점을 설정할까요?"):format(vendors[1].target.name)
     end
     return table.concat(lines, "\n")
 end
@@ -165,14 +165,14 @@ local function pinTip(self)
     GameTooltip:SetText(v.target.name, 1, 1, 1)
     for _, buy in ipairs(v.buys) do
         if buy.limited then
-            GameTooltip:AddDoubleLine(buy.name, "limited stock", a[1], a[2], a[3], a[1], a[2], a[3])
+            GameTooltip:AddDoubleLine(buy.name, "한정 재고", a[1], a[2], a[3], a[1], a[2], a[3])
         else
-            GameTooltip:AddDoubleLine(buy.name, ("skill %d"):format(buy.skill), 0.9, 0.9, 0.9, 0.6, 0.6, 0.6)
+            GameTooltip:AddDoubleLine(buy.name, ("숙련 %d"):format(buy.skill), 0.9, 0.9, 0.9, 0.6, 0.6, 0.6)
         end
     end
     GameTooltip:AddLine(" ")
-    GameTooltip:AddLine("Right-click: remove this pin", 0.6, 0.6, 0.6)
-    GameTooltip:AddLine("Shift-right-click: remove all", 0.6, 0.6, 0.6)
+    GameTooltip:AddLine("오른쪽 클릭: 이 핀 제거", 0.6, 0.6, 0.6)
+    GameTooltip:AddLine("Shift-오른쪽 클릭: 모두 제거", 0.6, 0.6, 0.6)
     GameTooltip:Show()
 end
 
@@ -345,14 +345,14 @@ function VendorWatch.MarkAll(found, zone)
     if placed or (Pins and CP.db.mapIcons ~= false and #marked > 0) then
         local line
         if #marked > 1 then
-            line = ("Waypoints set for %d vendors."):format(#marked)
-            if placed then line = line .. (" The arrow points to the nearest, %s."):format(nearest.target.name) end
+            line = ("상인 %d명에 대한 경로 지점을 설정했습니다."):format(#marked)
+            if placed then line = line .. (" 화살표는 가장 가까운 %s을(를) 가리킵니다."):format(nearest.target.name) end
         elseif placed then
-            line = ("Waypoint set for %s, %s."):format(nearest.target.name, CP.Waypoint.Describe(nearest.target))
+            line = ("%s, %s에 경로 지점을 설정했습니다."):format(nearest.target.name, CP.Waypoint.Describe(nearest.target))
         else
-            line = ("%s is marked on the map."):format(marked[1].target.name)
+            line = ("%s이(가) 지도에 표시되었습니다."):format(marked[1].target.name)
         end
-        CP:Print(line .. " Right-click a pin to remove it, Shift-right-click to remove all.")
+        CP:Print(line .. " 핀을 오른쪽 클릭하면 제거하고, Shift-오른쪽 클릭하면 모두 제거합니다.")
     end
     return vendors, nearest
 end

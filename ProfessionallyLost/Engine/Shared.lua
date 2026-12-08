@@ -9,9 +9,9 @@ if CP.stopped then return end
 local Shared = {}
 CP.Shared = Shared
 
-local SHORT = { [129] = "First Aid", [197] = "Tailoring", [165] = "Leatherworking", [164] = "Blacksmithing",
-                [171] = "Alchemy", [202] = "Engineering", [333] = "Enchanting", [185] = "Cooking",
-                [356] = "Fishing", [182] = "Herbalism", [186] = "Mining", [393] = "Skinning" }
+local SHORT = { [129] = "응급 치료", [197] = "재봉술", [165] = "가죽 세공", [164] = "대장기술",
+                [171] = "연금술", [202] = "기계공학", [333] = "마법부여", [185] = "요리",
+                [356] = "낚시", [182] = "약초채집", [186] = "채광", [393] = "무두질" }
 
 -- A profession's name by skill line: "Alchemy".
 function Shared.Name(line)
@@ -40,7 +40,7 @@ function Shared.Tag(key, item)
     if #others == 1 then return ("+%d %s"):format(others[1].need, others[1].name) end
     local total = 0
     for _, o in ipairs(others) do total = total + o.need end
-    return ("+%d other guides"):format(total)
+    return ("+%d개 다른 가이드"):format(total)
 end
 
 -- The guide key of a `CP.Guides` table, or nil.

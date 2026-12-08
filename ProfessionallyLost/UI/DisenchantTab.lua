@@ -69,7 +69,7 @@ function DisenchantTab.ValueText(a)
 end
 
 -- A row's mark for gear another guide made for Enchanting's dust.
-DisenchantTab.DUST_MARK = "Made for Enchanting"
+DisenchantTab.DUST_MARK = "마법부여용으로 제작"
 
 -- Gear the other guides made for Enchanting's dust: { [itemID] = count }. A guide's step
 -- counts while it is the saved plan's current step (Plan.Committed), its recipe takes
@@ -128,7 +128,7 @@ end
 local function arm(head)
     local b = ui.button
     if InCombatLockdown() then
-        b.label:SetText("In combat")
+        b.label:SetText("전투 중")
         return
     end
     -- A profession preview never aims: its click only says why (build's PostClick).
@@ -143,16 +143,16 @@ local function arm(head)
     elseif head then
         -- The item's name when it fits; the list's top row names it either way. An item
         -- worth more sold says so: its row was picked on purpose.
-        local verb = head.advice and head.advice.verdict == "sell" and "Disenchant anyway" or "Disenchant"
+        local verb = head.advice and head.advice.verdict == "sell" and "그래도 마력 추출" or "마력 추출"
         local full = verb .. ": " .. head.name
         local room = CP.Panel.WIDTH - 2 * CP.Panel.BODY_PAD - DisenchantTab.LABEL_PAD
         b.label:SetText(CP.Panel.TextWidth(b.label, full) <= room and full or verb)
         S.SetEnabled(b, true)
     elseif onlySell(ui.queue) then
-        b.label:SetText("Pick an item to disenchant")
+        b.label:SetText("마력 추출할 아이템을 고르세요")
         S.SetEnabled(b, false)
     else
-        b.label:SetText("Nothing to disenchant")
+        b.label:SetText("마력 추출할 것이 없습니다")
         S.SetEnabled(b, false)
     end
 end
@@ -177,9 +177,9 @@ end
 function DisenchantTab.RowTip(self)
     local it = self.item
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    S.ItemTip(GameTooltip, it.itemID, it.link, it.name)
+    GameTooltip:SetHyperlink(it.link or ("item:" .. it.itemID))
     for _, id in ipairs(it.advice and it.advice.missing or {}) do
-        GameTooltip:AddLine("No price for " .. nameOf(id), unpack(S.color.warn))
+        GameTooltip:AddLine("가격 없음: " .. nameOf(id), unpack(S.color.warn))
     end
     GameTooltip:Show()
 end
@@ -376,12 +376,12 @@ local function refresh()
     end
     for _ in pairs(ignored()) do hidden = hidden + 1 end
     if count == 0 then
-        ui.summary:SetText("No greens or blues in your bags that you can disenchant.")
+        ui.summary:SetText("가방에 마력 추출할 수 있는 고급(녹색)·희귀(파랑) 아이템이 없습니다.")
     else
-        ui.summary:SetText(("%d to disenchant%s"):format(count,
-            sell > 0 and ("  ·  %d worth more sold (marked)"):format(sell) or ""))
+        ui.summary:SetText(("마력 추출 %d개%s"):format(count,
+            sell > 0 and ("  ·  %d개는 파는 쪽이 더 이득 (표시됨)"):format(sell) or ""))
     end
-    ui.toggle.SetLabel(showIgnored and "Hide ignored items" or ("Show ignored items (%d)"):format(hidden))
+    ui.toggle.SetLabel(showIgnored and "무시한 아이템 숨기기" or ("무시한 아이템 보기 (%d)"):format(hidden))
     ui.toggle:SetShown(hidden > 0)
     DisenchantTab.Measure(queue)
     ui.scroll:SetDataProvider(CreateDataProvider(queue), true)
@@ -423,7 +423,7 @@ local function enchantingOpen()
     for _, id in ipairs(p.ids or {}) do
         if id == DE.ENCHANTING then return true end
     end
-    return p.name == "Enchanting"
+    return p.name == "Enchanting" or p.name == CP.Shared.Name(DE.ENCHANTING)
 end
 
-CP.Panel:AddTab("disenchant", "Disenchant", build, refresh, enchantingOpen)
+CP.Panel:AddTab("disenchant", "마력 추출", build, refresh, enchantingOpen)

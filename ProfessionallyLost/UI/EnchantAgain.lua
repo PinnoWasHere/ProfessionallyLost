@@ -16,8 +16,8 @@ local SLOTS = {
     Bracer = 9, Chest = 5, Cloak = 15, Boots = 8, Gloves = 10, Shield = 17,
     Weapon = 16, ["2H Weapon"] = 16,
 }
-local SLOT_NAME = { [9] = "wrist", [5] = "chest", [15] = "back", [8] = "feet", [10] = "hands",
-                    [17] = "off hand", [16] = "main hand" }
+local SLOT_NAME = { [9] = "손목", [5] = "가슴", [15] = "등", [8] = "발", [10] = "손",
+                    [17] = "보조 장비", [16] = "무기" }
 
 -- Set when the game blocks confirming the dialog from the button: the player clicks
 -- the dialog's Yes instead for the rest of the session.
@@ -26,7 +26,8 @@ local confirmBlocked = false
 -- The equipment slot an enchant recipe targets, or nil for anything else (rods, oils).
 function EA.SlotFor(recipe)
     if not recipe or recipe.makes then return nil end
-    local what = recipe.name and recipe.name:match("^Enchant (.-) %- ")
+    local en = recipe.en or recipe.name
+    local what = en and en:match("^Enchant (.-) %- ")
     return what and SLOTS[what] or nil
 end
 
@@ -87,7 +88,7 @@ function EA.Press(row)
         local _, loc = EA.Target(row.recipe)
         C_TradeSkillUI.CraftEnchant(EA.Spell(row), 1, nil, loc)
     elseif action == "noitem" then
-        CP:Print(("Equip an item in your %s slot to enchant it."):format(EA.SlotName(EA.SlotFor(row.recipe))))
+        CP:Print(("마법부여하려면 %s 부위에 아이템을 착용하세요."):format(EA.SlotName(EA.SlotFor(row.recipe))))
     end
     CP:Soon("refresh", function() CP.Panel:Refresh() end)
 end
@@ -95,9 +96,9 @@ end
 -- Button label for the current state.
 function EA.Label(recipe)
     local action = EA.Action(recipe)
-    if action == "confirm" then return "Confirm replace" end
-    if action == "bind" then return "Confirm binding" end
-    return "Enchant again"
+    if action == "confirm" then return "교체 확인" end
+    if action == "bind" then return "귀속 확인" end
+    return "다시 마법부여"
 end
 
 -- The step the key binding acts on; the Guide tab sets it.
@@ -107,8 +108,8 @@ EA.row = nil
 local key = CreateFrame("Button", EA.BUTTON, UIParent)
 key:SetScript("OnClick", function() EA.Key() end)
 
-_G.BINDING_HEADER_PROFLOST = "Professionally Lost"
-_G["BINDING_NAME_CLICK " .. EA.BUTTON .. ":LeftButton"] = "Enchant again"
+_G.BINDING_HEADER_PROFLOST = "프로페셔널리 로스트"
+_G["BINDING_NAME_CLICK " .. EA.BUTTON .. ":LeftButton"] = "다시 마법부여"
 
 -- The game said no to confirming from the button: leave the dialog to the player.
 CP:On("ADDON_ACTION_BLOCKED", function(_, addon)
@@ -117,7 +118,7 @@ end)
 CP:On("ADDON_ACTION_FORBIDDEN", function(_, addon)
     if addon == CP.name and EA.confirming then
         confirmBlocked = true
-        CP:Print("Click Yes on the replace dialog; the game doesn't let Professionally Lost confirm it.")
+        CP:Print("교체 창에서 '예'를 직접 클릭하세요. 게임이 애드온의 자동 확인을 허용하지 않습니다.")
     end
 end)
 

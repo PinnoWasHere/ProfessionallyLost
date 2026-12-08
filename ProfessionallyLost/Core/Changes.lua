@@ -5,33 +5,23 @@ local _, CP = ...
 if CP.stopped then return end
 
 CP.CHANGES = {
-    { version = "1.11.1", summary = "Hotfix: the guide no longer sends you to a specialization trainer, such as Caryssia Moonhunter, for regular recipes.", sections = {
+    { version = "1.10.1", summary = "긴급 수정: 전문 기술 창이 가이드를 닫은 경우, 다시 불러오기 후 가이드가 다시 열리지 않습니다.", sections = {
         { "Fixed", {
-            "Guide: Trainer stops no longer send you to a specialization trainer for regular recipes",
+            "가이드: 전문 기술 창을 닫으면 다시 불러오기 후에도 가이드가 닫힌 채로 유지됩니다",
         } },
     } },
-    { version = "1.11.0", summary = "Specializations: preview what each one unlocks, choose one, and the guide follows the one you learn.", sections = {
+    { version = "1.10.0", summary = "'가이드용 구매' 버튼이 기본 상인 창 안으로 이동하며, 끌 수 있는 설정이 추가되었습니다.", sections = {
         { "New", {
-            "Guide: A Specialization row shows where each specialization opens; click it to preview everything each one unlocks and choose one",
-            "Guide: Choosing a specialization adds its quest's turn-in crafts and a step to learn it, with a pin to the quest giver",
-            "Guide: Once you learn a specialization the guide plans with its recipes, and it shows under the profession name",
-        } },
-        { "Changed", {
-            "Gathering: In Farm, picking a crafting profession under Show lists the materials it uses that you can farm here",
-            "Gathering: Mining from 275 now often goes to Mount Hyjal, where far more Rich Thorium has been found",
+            "설정: '가이드용 구매' 버튼 끄기",
         } },
         { "Fixed", {
-            "Guide: Leatherworking no longer plans patterns that need a specialization you don't have",
-            "Guide: Cards name items right away instead of showing item numbers",
-            "Guide: The step card's \"materials for\" count stops at the crafts the step still needs",
-            "Guide: Recipes for items not yet discovered on Forever wait until someone finds them",
-            "Gathering: A potion or other rare find fished from open water no longer counts as a fish",
+            "가이드: 품절된 도안 카드가 재료를 구할 수 없는 제작법을 더 이상 추천하지 않습니다",
+            "상인: '가이드용 구매'가 더 이상 상인·되사기 탭을 가리지 않습니다",
         } },
     } },
-    { version = "1.10.2", summary = "Hotfix: when your level is too low for the next rank, the guide stops the step at your skill cap.", sections = {
+    { version = "1.9.1", summary = "1.9.0 업데이트 후 일부 플레이어에게 발생한 오류에 대한 긴급 수정입니다.", sections = {
         { "Fixed", {
-            "Guide: When your level is too low for the next rank, the current step stops at your skill cap and asks only for the materials you can use now",
-            "Guide: A rank your level can't train yet shows the level it needs, and the steps after it are dimmed",
+            "가이드: 마지막 계획에 가이드에서 빠진 제작법이 있어도 업데이트 후 오류가 나지 않습니다",
         } },
     } },
 }

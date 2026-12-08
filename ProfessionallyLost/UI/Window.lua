@@ -36,7 +36,7 @@ function Window.Professions()
         local rank = info and not info.isHeader and (info.rank or 0) or 0
         if rank > 0 then out[#out + 1] = { id = id, name = name, skill = rank, modifier = info.modifier or 0 } end
     end
-    for id, guide in pairs(CP.Guides or {}) do add(id, guide.name) end
+    for id, guide in pairs(CP.Guides or {}) do add(id, CP.Shared.Name(id)) end
     for id, name in pairs(GATHER) do
         if not (CP.Guides and CP.Guides[id]) then add(id, name) end
     end
@@ -623,8 +623,8 @@ Window.GUARD_SECONDS, Window.GUARD_TRIES = 1, 2
 -- OpenTradeSkill needs a hardware event but carries no combat flag, so Open works in combat.
 -- False greys Open in combat with OPEN_COMBAT_TIP.
 Window.OPEN_IN_COMBAT = true
-Window.OPEN_COMBAT_TIP = "Can't open a profession window in combat"
-Window.OPEN_BUSY_TIP = "Wait for the batch to finish"
+Window.OPEN_COMBAT_TIP = "전투 중에는 전문 기술 창을 열 수 없습니다"
+Window.OPEN_BUSY_TIP = "일괄 제작이 끝날 때까지 기다리세요"
 
 local pick    -- { id, recipe, at } while a pick waits for its window
 local guard   -- { id, prof, ends, tries } after a pick landed in Daylight UI's window
@@ -1257,7 +1257,7 @@ Window.pickButton = pickBtn
 
 -- Single / All: one click flips the view. Both words show, the current one lit and the
 -- other greyed beside it.
-Window.VIEW_WORDS = { one = "Single", all = "All" }
+Window.VIEW_WORDS = { one = "단일", all = "전체" }
 
 local function ink(c, text)
     return ("|cff%02x%02x%02x%s|r"):format(math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5),
@@ -1283,8 +1283,8 @@ Window.switchButton = switchBtn
 -- Daylight UI's header icon buttons (Style.IconButton), ours without it.
 Window.GATHER_ICONS = { daylight = "ui-data-location.png", own = CP.GatherList.ROUTE_ICON }
 Window.ATTACH_ICONS = { daylight = "ui-swap.png", own = CP.MEDIA .. "SideArrow" }
-Window.GATHER_LABEL = "Gathering window"
-Window.ATTACH_LABELS = { attach = "Attach to the guide", detach = "Detach from the guide" }
+Window.GATHER_LABEL = "채집 창"
+Window.ATTACH_LABELS = { attach = "가이드에 부착", detach = "가이드에서 분리" }
 
 function Window.AttachLabel()
     return GP.Attached() and Window.ATTACH_LABELS.detach or Window.ATTACH_LABELS.attach
@@ -1412,7 +1412,7 @@ function Window.Menu(owner)
         if not (MenuUtil and MenuUtil.CreateContextMenu) then return end
         menu.frame = MenuUtil.CreateContextMenu(owner, function(_, root)
             if type(root[MENU.radio]) ~= "function" then return end
-            root[MENU.title](root, "Profession")
+            root[MENU.title](root, "전문 기술")
             for _, e in ipairs(list) do
                 root[MENU.radio](root, ("%s  %s"):format(e.name, skillText(e)),
                     function(id) return id == chosen end, function(id) Window.Pick(id) end, e.id)
@@ -1435,7 +1435,7 @@ end
 -- Every name the dropdown can show: each guide's and each gathering skill's.
 local function pickNames()
     local out = {}
-    for _, guide in pairs(CP.Guides or {}) do out[#out + 1] = guide.name end
+    for gid in pairs(CP.Guides or {}) do out[#out + 1] = CP.Shared.Name(gid) end
     for _, name in pairs(GATHER) do out[#out + 1] = name end
     return out
 end
@@ -1504,7 +1504,7 @@ function Window.Chrome()
         for _, e in ipairs(Window.Professions()) do
             if e.id == id then name = e.name end
         end
-        pickBtn.label:SetText(name or (CP.Guides and id and CP.Guides[id] and CP.Guides[id].name) or GATHER[id] or "None")
+        pickBtn.label:SetText(name or (CP.Guides and id and CP.Guides[id] and CP.Shared.Name(id)) or GATHER[id] or "없음")
     elseif Window.MenuOpen() then
         Window.CloseMenu()
     end
@@ -1571,7 +1571,7 @@ Window.drag = drag
 
 -- Over the logo and title, the drag handle also opens the settings on a right-click, and
 -- its tooltip says so. The left button still drags.
-Window.TITLE_TIP = "Right click to open settings"
+Window.TITLE_TIP = "오른쪽 클릭: 설정 열기"
 
 function Window.OverTitle()
     if Panel.logo:IsMouseOver() then return true end

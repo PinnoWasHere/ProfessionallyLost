@@ -45,8 +45,8 @@ GG.HOME_BEHIND = 0.2    -- the same, while the skill trails the player's level
 GG.HOME_SKILL = 50      -- a character under HOME_LEVEL stays on their continent below this skill
 GG.HOME_LEVEL = 20
 local LEVEL_STRETCH = 25 -- skill points the player's current level caps zones and creatures
-local RANK_NAMES = { [75] = "Journeyman", [150] = "Expert", [225] = "Artisan" }
-local VERB = { [182] = "Pick", [186] = "Mine", [393] = "Skin" }
+local RANK_NAMES = { [75] = "숙련", [150] = "전문", [225] = "장인" }
+local VERB = { [182] = "채집", [186] = "채광", [393] = "가죽 벗기기" }
 -- A zone's score by whose ground it is: the player's own side first, contested next,
 -- contested ground the other side levels on only when nothing else comes close. The other
 -- side's territory is never a zone (Gather.EnemyGround).
@@ -212,7 +212,7 @@ GG.WARM = {
     frameMs = 4,        -- milliseconds of work in one frame at most
     clockEvery = 25,    -- steps between looks at the clock
     gap = 0.001,        -- seconds between slices; above 0, so each slice runs on a later frame
-    waiting = "finding zones",
+    waiting = "지역 찾는 중",
     signal = "ProfLost_GATHER_ZONES",
 }
 
@@ -255,7 +255,7 @@ local function slice(j)
     stats.longest = math.max(stats.longest, debugprofilestop() - j.start)
     if not ok then
         job = nil
-        CP:Print(("Couldn't find gathering zones. /proflost bug to report it (%s)."):format(tostring(err)))
+        CP:Print(("채집 지역을 찾을 수 없습니다. /proflost bug 로 신고해 주세요 (%s)."):format(tostring(err)))
     elseif coroutine.status(j.co) == "dead" then
         job = nil
         GG.lastWarm = stats
@@ -414,7 +414,7 @@ function GG.Ranks(line, maxRank)
     for _, r in ipairs(CP.GatherData.ranks and CP.GatherData.ranks[line] or {}) do
         if r.skill >= maxRank then
             out[#out + 1] = { skill = r.skill, at = r.skill - 25, level = r.level, npcs = r.npcs,
-                              name = RANK_NAMES[r.skill] or "Next rank" }
+                              name = RANK_NAMES[r.skill] or "다음 단계" }
         end
     end
     return out
@@ -696,7 +696,7 @@ function GG.TargetNames(targets, skill, n)
     table.sort(list, function(a, b) return a.req > b.req end)
     local names, seen = {}, {}
     if targets.level then
-        names[1] = ("reach level %d"):format(targets.level)
+        names[1] = ("레벨 %d 달성"):format(targets.level)
         if #list == 0 then return names end
     end
     local plain = #names
@@ -749,7 +749,7 @@ local function gatherRows(s)
                     gather = b, key = "g" .. from, from = from, to = to,
                     gathers = GG.GathersTo(from, to, b.targets), verb = VERB[s.line],
                     levelGate = b.level and { need = b.level, have = s.level,
-                        text = ("This stretch needs level %d (you're %d)"):format(b.level, s.level) },
+                        text = ("이 구간은 레벨 %d 필요 (현재 %d)"):format(b.level, s.level) },
                 }
                 -- The band's "or" zone, from the skill its lowest target needs.
                 local alt = b.alt
@@ -810,7 +810,7 @@ local function fishingRows(s)
         if pick then
             rows[#rows + 1] = {
                 fish = { zone = pick.zone, land = pick.land, feeds = pick.feeds, zones = list },
-                key = "f" .. a, from = a, to = b, gathers = F.CatchesTo(a, b), verb = "Fish",
+                key = "f" .. a, from = a, to = b, gathers = F.CatchesTo(a, b), verb = "낚시",
             }
         end
     end

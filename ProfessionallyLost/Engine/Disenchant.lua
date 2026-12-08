@@ -85,7 +85,7 @@ end
 -- A money text for an advice's disenchant value: "at least 1g 20s" when it is a floor.
 function Disenchant.Money(a, amount)
     local text = CP.Pricing.Format(amount or a.de)
-    return a.floor and ("at least " .. text) or text
+    return a.floor and ("최소 " .. text) or text
 end
 
 -- Disenchant or sell? `info` = { group, vendor, ah, name }: ah is what the item sells
@@ -99,8 +99,8 @@ function Disenchant.Advice(info, priceFn, nameOf)
     local fmt = CP.Pricing.Format
     if not de then
         out.verdict = "unknown"
-        out.text = info.vendor and info.vendor > 0 and ("No auction prices; vendor %s"):format(fmt(info.vendor))
-            or "No auction prices"
+        out.text = info.vendor and info.vendor > 0 and ("경매장 가격 없음; 상점 %s"):format(fmt(info.vendor))
+            or "경매장 가격 없음"
         return out
     end
     local sell = math.max(info.vendor or 0, info.ah or 0)
@@ -111,17 +111,17 @@ function Disenchant.Advice(info, priceFn, nameOf)
     if sell > de * Disenchant.SELL_MARGIN then
         out.verdict = "sell"
         local main = Disenchant.Yield(info.group)[1]
-        local mat = main and nameOf and nameOf(main.item) or "the materials"
+        local mat = main and nameOf and nameOf(main.item) or "재료"
         if (info.ah or 0) >= (info.vendor or 0) then
-            out.text = ("Sells for %s at auction; disenchanting gives %s. Sell it and buy %s."):format(
+            out.text = ("경매장에서 %s에 팔리고, 마력 추출하면 %s을(를) 얻습니다. 팔고 %s을(를) 구매하세요."):format(
                 fmt(info.ah), deText, mat)
         else
-            out.text = ("Vendor pays %s; disenchanting gives %s. Sell it and buy %s."):format(
+            out.text = ("상점에서 %s을(를) 주고, 마력 추출하면 %s을(를) 얻습니다. 팔고 %s을(를) 구매하세요."):format(
                 fmt(info.vendor), deText, mat)
         end
     else
         out.verdict = "de"
-        out.text = ("Disenchanting gives %s; selling %s."):format(deText, fmt(sell))
+        out.text = ("마력 추출 시 %s, 판매 시 %s."):format(deText, fmt(sell))
     end
     return out
 end
@@ -155,8 +155,8 @@ function Disenchant.ForDust(advice)
     local sell = math.max(advice.vendor or 0, advice.ah or 0)
     advice.sellBetter = advice.verdict == "sell"
     advice.verdict = "dust"
-    advice.text = advice.de and ("Made for Enchanting's dust. Disenchanting gives %s; selling %s."):format(
-        Disenchant.Money(advice), fmt(sell)) or "Made for Enchanting's dust."
+    advice.text = advice.de and ("마법부여용 가루로 만든 것입니다. 마력 추출 시 %s, 판매 시 %s."):format(
+        Disenchant.Money(advice), fmt(sell)) or "마법부여용 가루로 만든 것입니다."
     return advice
 end
 

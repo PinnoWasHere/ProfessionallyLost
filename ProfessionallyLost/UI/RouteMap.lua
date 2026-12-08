@@ -21,7 +21,7 @@ local RouteMap = {}
 CP.RouteMap = RouteMap
 
 RouteMap.DIM = 0.7           -- opacity of another zone's pins and lines
-RouteMap.ESTIMATED = "Chances estimated from its level"
+RouteMap.ESTIMATED = "레벨을 기준으로 추정한 확률"
 
 -- HereBeDragons-Pins show flags. Every pin shows only on the map it is registered on.
 -- A grind spot gets a second pin on its continent map, placed by Waypoint.OnContinent
@@ -96,11 +96,11 @@ end
 local function stopTip(self)
     local p = self.stop
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetText(p.name or "Stop", 1, 1, 1)
+    GameTooltip:SetText(p.name or "중지", 1, 1, 1)
     local names = {}
     for name in pairs(p.parts or {}) do names[#names + 1] = name end
     table.sort(names)
-    local line = p.prof == CP.Gather.MINING and "Mining" or p.prof == CP.Gather.HERBALISM and "Herbalism" or nil
+    local line = p.prof == CP.Gather.MINING and "채광" or p.prof == CP.Gather.HERBALISM and "약초채집" or nil
     -- One kind of node: its skill under the title. Several: each by name.
     for _, name in ipairs(names) do
         local about = p.about and p.about[name] or {}
@@ -114,7 +114,7 @@ local function stopTip(self)
     end
     local mixes = RouteMap.MixLines(p)
     if #mixes > 0 then
-        GameTooltip:AddLine("Spawns one of:", 0.6, 0.6, 0.6)
+        GameTooltip:AddLine("다음 중 하나가 생성됨:", 0.6, 0.6, 0.6)
         for _, text in ipairs(mixes) do GameTooltip:AddLine(text, 0.9, 0.9, 0.9, true) end
     end
     -- Farm names no guide need.
@@ -123,7 +123,7 @@ local function stopTip(self)
         if item > 0 then wants[#wants + 1] = CP.ItemName(item) or ("item " .. item) end
     end
     table.sort(wants)
-    if #wants > 0 then GameTooltip:AddLine("Your guides need: " .. table.concat(wants, ", "), 1, 0.82, 0, true) end
+    if #wants > 0 then GameTooltip:AddLine("가이드에 필요한 것: " .. table.concat(wants, ", "), 1, 0.82, 0, true) end
     GameTooltip:Show()
 end
 
@@ -204,10 +204,10 @@ end
 local function grindTip(self)
     local spot = self.spot
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetText(("Grind spot %d of %d"):format(spot.rank or 1, spot.of or self.of or 1), 1, 1, 1)
+    GameTooltip:SetText(("사냥터 %d/%d"):format(spot.rank or 1, spot.of or self.of or 1), 1, 1, 1)
     local mats = RouteMap.SpotFor(spot)
-    if mats ~= "" then GameTooltip:AddLine("For " .. mats, 1, 1, 1) end
-    GameTooltip:AddLine("Click: waypoint here", 0.6, 0.6, 0.6)
+    if mats ~= "" then GameTooltip:AddLine("용도: " .. mats, 1, 1, 1) end
+    GameTooltip:AddLine("클릭: 이곳에 경로 지점 설정", 0.6, 0.6, 0.6)
     local list = {}
     for name, v in pairs(spot.parts or {}) do list[#list + 1] = { name, v } end
     table.sort(list, function(a, b) return a[2] > b[2] end)
@@ -261,7 +261,7 @@ local function grindPin(kind, size, color, spot)
             if button ~= "LeftButton" or not self.zone then return end
             local spot = self.spot
             local mats = RouteMap.SpotFor(spot)
-            CP.Waypoint.PlaceOnMap(self.zone, spot.x, spot.y, ("Grind spot %d: %s"):format(spot.rank or 1,
+            CP.Waypoint.PlaceOnMap(self.zone, spot.x, spot.y, ("사냥터 %d: %s"):format(spot.rank or 1,
                 mats ~= "" and mats or spot.name or ""))
         end)
         pools[kind][used[kind]] = f
@@ -493,10 +493,10 @@ function RouteMap.Status()
     local r = current.result
     if not r then return nil end
     local parts = {}
-    if #r.loop > 1 then parts[#parts + 1] = ("%.1fk yd loop"):format(r.length / 1000) end
+    if #r.loop > 1 then parts[#parts + 1] = ("%.1fk yd 순회"):format(r.length / 1000) end
     local spots = #(r.spots or {})
-    if spots == 1 then parts[#parts + 1] = "1 grind spot" end
-    if spots > 1 then parts[#parts + 1] = ("%d grind spots"):format(spots) end
+    if spots == 1 then parts[#parts + 1] = "사냥터 1곳" end
+    if spots > 1 then parts[#parts + 1] = ("사냥터 %d곳"):format(spots) end
     return #parts > 0 and table.concat(parts, " · ") or nil
 end
 
@@ -540,7 +540,7 @@ runner:SetScript("OnUpdate", function(self)
         end
         -- The error goes to the bug report; chat gets a plain sentence.
         if CP.BugReport and CP.BugReport.Record then CP.BugReport.Record("route: " .. tostring(err)) end
-        CP:Print("Couldn't draw the gathering route here. /proflost bug to report it.")
+        CP:Print("여기서 채집 경로를 그릴 수 없습니다. /proflost bug 로 신고해 주세요.")
     elseif coroutine.status(job) == "dead" and jobs[name] == job then
         jobs[name] = nil
     end

@@ -100,12 +100,12 @@ local function locate(target)
     return mapID, pos, ("%s (%.1f, %.1f)"):format(info and info.name or "?", x * 100, y * 100)
 end
 
--- "Zone (x, y)" for a target, or "an unknown spot"; " · 1m 40s" after it when Mapzeroth
+-- "Zone (x, y)" for a target, or "알 수 없는 장소"; " · 1m 40s" after it when Mapzeroth
 -- timed the trip.
 function Waypoint.Describe(target)
     if target.roams then return "roams " .. target.roams end
     local _, _, where = locate(target)
-    where = where or "an unknown spot"
+    where = where or "알 수 없는 장소"
     if target.seconds then where = where .. " · " .. CP.Mapz.TimeText(target.seconds) end
     return where
 end
@@ -118,14 +118,14 @@ end
 local function place(target, quiet)
     local mapID, pos = locate(target)
     if not mapID or not pos then
-        CP:Print(("Couldn't place a waypoint for %s."):format(target.name))
+        CP:Print(("%s에 경로 지점을 둘 수 없습니다."):format(target.name))
         return
     end
     local x, y = pos:GetXY()
     local routed = not quiet and CP.Mapz.Route(mapID, x, y, target.name)
     if not routed then
         if not C_Map.CanSetUserWaypointOnMap(mapID) then
-            CP:Print(("%s is on a map that can't hold a waypoint."):format(target.name))
+            CP:Print(("%s은(는) 경로 지점을 둘 수 없는 지도에 있습니다."):format(target.name))
             return
         end
         C_Map.SetUserWaypoint({ uiMapID = mapID, position = CreateVector2D(x, y) })
@@ -134,10 +134,10 @@ local function place(target, quiet)
     local info = C_Map.GetMapInfo(mapID)
     if quiet then return true end
     if not routed then
-        CP:Print(("Waypoint set: %s, %s (%.1f, %.1f)."):format(target.name, info and info.name or "?", x * 100, y * 100))
+        CP:Print(("경로 지점 설정: %s, %s (%.1f, %.1f)."):format(target.name, info and info.name or "?", x * 100, y * 100))
     end
     if target.roams then
-        CP:Print(("%s roams %s. The waypoint marks the zone's middle; look along the roads."):format(target.name, target.roams))
+        CP:Print(("%s은(는) %s을(를) 돌아다닙니다. 경로 지점은 지역 중앙에 표시되니 길을 따라 찾아보세요."):format(target.name, target.roams))
     end
     return true
 end
@@ -369,7 +369,7 @@ function Waypoint.PlaceOnMap(zone, x, y, name)
     C_Map.SetUserWaypoint({ uiMapID = zone, position = CreateVector2D(x, y) })
     C_SuperTrack.SetSuperTrackedUserWaypoint(true)
     local info = C_Map.GetMapInfo(zone)
-    CP:Print(("Waypoint set: %s, %s (%.1f, %.1f)."):format(name, info and info.name or "?", x * 100, y * 100))
+    CP:Print(("경로 지점 설정: %s, %s (%.1f, %.1f)."):format(name, info and info.name or "?", x * 100, y * 100))
 end
 
 Waypoint.ZoneOf = zoneOf   -- map id -> the zone map at or above it, or nil
@@ -443,7 +443,7 @@ end
 function Waypoint.ToRecipe(guide, recipe)
     local target = Waypoint.NearestFor(guide, recipe)
     if not target then
-        CP:Print(("No known trainer or vendor location for %s."):format(recipe.name))
+        CP:Print(("%s의 알려진 교관 또는 상인 위치가 없습니다."):format(recipe.name))
         return
     end
     place(target)

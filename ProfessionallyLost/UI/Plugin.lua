@@ -14,7 +14,7 @@ CP.Plugin = Plugin
 
 -- The plugin and module name; the addon folder is CP.name.
 local NAME = "ProfLost"
-local LABEL = "Professionally Lost"
+local LABEL = "프로페셔널리 로스트"
 
 -- The options rail's icon: white on clear, tinted with the plugin colour (the trail glyph).
 Plugin.ICON = CP.MEDIA .. "Trail"
@@ -33,7 +33,7 @@ Plugin.GATHER_FADE_PATH = "gatherFade"
 function Plugin.RegisterMovers(me)
     local win, gp = CP.Window, CP.GatherPanel
     win.SizeAnchor()
-    win.managed.mover = me.RegisterMover(win.anchor, "checklist", "Guide window",
+    win.managed.mover = me.RegisterMover(win.anchor, "checklist", "가이드 창",
         win.DefaultPoint()) == true
     gp.SizeAnchor()
     gp.managed.mover = me.RegisterMover(gp.anchor, gp.MOVER, gp.MOVER_LABEL, gp.Beside()) == true
@@ -102,7 +102,7 @@ function Plugin.Pages(API)
         if #items > 0 then groups[#groups + 1] = { label = g.name, desc = g.desc, items = items } end
     end
     return { { id = "general", label = LABEL,
-               desc = "Leveling guides for each profession, what to buy for them, and what to gather where you are.", groups = groups } }
+               desc = "각 전문 기술별 레벨업 가이드, 필요한 구매 물품, 그리고 현재 위치에서 채집할 수 있는 재료에 대한 정보입니다.", groups = groups } }
 end
 
 -- The module's defaults: ProfLost's own.
@@ -234,7 +234,7 @@ function Plugin.Start()
         title = LABEL, needs = { 1, 1 }, color = CP.ACCENT[1], short = NAME, icon = Plugin.ICON,
         -- The folder differs from the plugin name, so Daylight UI reads the .toc through it.
         addon = CP.name,
-        blurb = "Profession leveling guides, a shopping list and a Gathering window.",
+        blurb = "전문 기술 숙련도 올리기 가이드, 쇼핑 목록, 그리고 채집 창.",
     })
     -- Its own section under Plugins in the options rail, as every plugin has.
     DUI[calls.module](DUI, NAME, { plugin = NAME, label = LABEL, defaults = Plugin.Defaults(),
@@ -260,7 +260,7 @@ function Plugin.Start()
         if addon == CP.name then Plugin.Sync(API) end
     end)
 
-    me.RegisterCommand("pl", function() CP.Panel:OpenSettings() end, "Professionally Lost settings")
+    me.RegisterCommand("pl", function() CP.Panel:OpenSettings() end, "프로페셔널리 로스트 설정")
 
     -- Every list scrolls with Daylight UI's own bar (Widgets.Scroll), Skins module or not.
     CP.Style.AdoptScrolls()

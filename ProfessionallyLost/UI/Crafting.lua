@@ -24,7 +24,7 @@ end
 -- The step a batch started on, set by the step card while the batch runs: its end skill, its
 -- count and whether later steps keep its crafts. Once the step is done, further crafts of it give
 -- no skill, so the card says to stop (decision 0008, rule 6).
-Crafting.OVERSHOOT = "This step is done (skill %d). Stop the batch."
+Crafting.OVERSHOOT = "이 단계가 끝났습니다 (숙련 %d). 일괄 제작을 중지하세요."
 
 -- Whether the running batch makes the step's recipe `spell` (or its `alias`). A batch whose
 -- recipe is unknown counts as the step's own.
@@ -251,7 +251,7 @@ function Crafting.Strip(parent, opts)
     strip:SetHeight(o.height)
     strip.stop = S.Button(strip, o.stop, o.height)
     strip.stop:SetPoint("RIGHT")
-    strip.stop.label:SetText("Stop")
+    strip.stop.label:SetText("중지")
     strip.stop:SetScript("OnClick", Crafting.StopRepeat)
     strip.text = S.Text(strip, o.text)
     strip.text:SetPoint("LEFT", 2, 0)
@@ -271,7 +271,7 @@ function Crafting.Strip(parent, opts)
         if now ~= self.now or total ~= self.total or r ~= self.r or g ~= self.g or b ~= self.b then
             self.now, self.total, self.r, self.g, self.b = now, total, r, g, b
             local hex = ("%02x%02x%02x"):format(r * 255, g * 255, b * 255)
-            self.text:SetText(("Making |cff%s%d|r of |cff%s%d|r"):format(hex, now, hex, total))
+            self.text:SetText(("제작 중 |cff%s%d|r / |cff%s%d|r"):format(hex, now, hex, total))
         end
         self.bar:SetValue(total > 0 and (made + Crafting.CastShare()) / total or 0)
 

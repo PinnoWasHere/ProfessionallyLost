@@ -1,7 +1,7 @@
 local _, CP = ...
 if CP.stopped then return end
 
--- A recipe's pattern in the bags: the step card's button reads "Learn pattern" and a
+-- A recipe's pattern in the bags: the step card's button reads "도안 배우기" and a
 -- click uses the pattern. Using an item is protected, so the click lands on a secure
 -- "/use item:N" button laid over the visible one (Crafting.SecureOverlay: Daylight UI's
 -- Win.Caster, else our own), out of combat only. Learning is caught without the
@@ -12,8 +12,8 @@ if CP.stopped then return end
 local PL = {}
 CP.PatternLearn = PL
 
-PL.LABEL = "Learn pattern"
-PL.COMBAT_TIP = "Patterns can't be learned in combat."
+PL.LABEL = "도안 배우기"
+PL.COMBAT_TIP = "전투 중에는 도안을 배울 수 없습니다."
 PL.WAIT = 10   -- seconds a click waits for its pattern to leave the bags or the game to say so
 
 -- How many of `item` are in the bags (not the bank or the mail).
@@ -27,11 +27,11 @@ function PL.Gate(recipe, prof)
     local req = recipe.learn or 0
     local name = prof.name and (" " .. prof.name) or ""
     if req > prof.skill then
-        return { label = "At " .. req, tip = ("Learnable at%s %d"):format(name, req) }
+        return { label = req .. "부터", tip = ("%s %d에서 배울 수 있음"):format(name, req) }
     end
     local level = UnitLevel and UnitLevel("player") or nil
     if recipe.level and level and level < recipe.level then
-        return { label = "Level " .. recipe.level, tip = ("Needs character level %d"):format(recipe.level) }
+        return { label = "Level " .. recipe.level, tip = ("캐릭터 레벨 %d 필요"):format(recipe.level) }
     end
     return nil
 end

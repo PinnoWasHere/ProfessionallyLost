@@ -10,8 +10,8 @@ local UT = {}
 CP.UnitTooltip = UT
 
 local G = CP.Gather
-local LINES = { { G.SKINNING, "Skinning", "skin", "skins" }, { G.HERBALISM, "Herbalism", "herb", "herbings" },
-    { G.MINING, "Mining", "mine", "minings" } }
+local LINES = { { G.SKINNING, "무두질", "skin", "무두질" }, { G.HERBALISM, "약초채집", "herb", "약초채집" },
+    { G.MINING, "채광", "mine", "채광" } }
 
 -- The game's gathering colours: red below the skill needed, then orange, yellow and
 -- green for 25, 50 and 100 points over it, grey past that.
@@ -62,7 +62,7 @@ function UT.Blocks(id, skills, level)
             if list and how ~= "data" then
                 items = {}
                 for _, l in ipairs(list) do items[#items + 1] = { item = l[1], chance = l[2] } end
-                note = how == "recorded" and ("from %d of your %s"):format(skins, line[4]) or "estimated from level"
+                note = how == "recorded" and ("%d회 기록한 %s 기준"):format(skins, line[4]) or "레벨 기준 추정"
             end
         end
         if items and #items > 0 then
@@ -152,7 +152,7 @@ function UT.Add(tooltip, unit)
             if not name then C_Item.RequestLoadItemDataByID(it.item) end
             -- What the player's guides still need to 300, beyond bags, bank, mail and purchases on the way.
             local short = (needs[it.item] or 0) - CP.ItemTooltip.Have(it.item)
-            local want = short > 0 and ("  short x%d"):format(short) or ""
+            local want = short > 0 and ("  부족 x%d"):format(short) or ""
             -- An item the guides are short of takes the have / need ramp.
             local c = short > 0 and CP.Style.Ramp(CP.ItemTooltip.Have(it.item), needs[it.item]) or WHITE
             tooltip:AddDoubleLine("  " .. (name or ("item " .. it.item)) .. want, chanceText(it.chance),

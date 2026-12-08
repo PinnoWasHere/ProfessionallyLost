@@ -180,7 +180,7 @@ local function slice(j)
     if job ~= j then return end
     if not ok then
         job = nil
-        CP:Print(("Couldn't find farm zones. /proflost bug to report it (%s)."):format(tostring(err)))
+        CP:Print(("파밍 지역을 찾을 수 없습니다. /proflost bug 로 신고해 주세요 (%s)."):format(tostring(err)))
     elseif coroutine.status(j.co) == "dead" then
         job = nil
         local queued = wanted

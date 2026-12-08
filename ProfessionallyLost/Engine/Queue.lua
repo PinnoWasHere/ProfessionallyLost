@@ -55,8 +55,7 @@ end
 function Queue.Build(guide, skill, maxSkill, target, plan, learned)
     local crafts = {}
     for _, st in ipairs(plan) do
-        -- A specialization's turn-in craft (Specs.Lead) counts its crafts, grey or not.
-        if st.spell and (st.quest or (st.from < target and st.to > skill)) then
+        if st.spell and st.from < target and st.to > skill then
             local recipe = guide.recipes[st.spell]
             local from, to = math.max(skill, st.from), math.min(st.to, target)
             -- A current step an extra covers counts only its crafts left (Plan.SetCover). A committed

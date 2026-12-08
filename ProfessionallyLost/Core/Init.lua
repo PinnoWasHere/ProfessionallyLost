@@ -207,34 +207,11 @@ function CP.RequestItem(id)
     if C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
 end
 
--- Item `id`'s name: the client's, else the one Data/ItemNames.lua ships, else nil. A client miss
--- asks the game for the name, and ProfLost_ITEM_LOADED redraws once it arrives.
+-- Item `id`'s name, or nil while it loads. A miss asks for it.
 function CP.ItemName(id)
     local name = C_Item.GetItemNameByID(id)
-    if name then return name end
-    CP.RequestItem(id)
-    return CP.ItemNames and CP.ItemNames[id]
-end
-
--- The question-mark icon, by file id and by path. It counts as no icon, as do 0 and "".
-CP.QUESTION_ICONS = { [134400] = true, ["Interface\\Icons\\INV_Misc_QuestionMark"] = true }
-
-local function realIcon(icon)
-    if icon and icon ~= 0 and icon ~= "" and not CP.QUESTION_ICONS[icon] then return icon end
-end
-
--- Item `id`'s icon, from the calls that read the client's item tables first, so it shows before the
--- item's data loads: C_Item.GetItemIconByID, then GetItemInfoInstant, then the loaded item's
--- GetItemInfo. Nil when none knows it.
-function CP.ItemIcon(id)
-    if not id then return nil end
-    local real = realIcon
-    local icon = real(C_Item.GetItemIconByID(id))
-    if icon then return icon end
-    local instant = C_Item.GetItemInfoInstant or GetItemInfoInstant
-    icon = real(instant and select(5, instant(id)))
-    if icon then return icon end
-    return real(select(10, C_Item.GetItemInfo(id)))
+    if not name then CP.RequestItem(id) end
+    return name
 end
 
 CP:On("GET_ITEM_INFO_RECEIVED", function(_, id)
@@ -242,105 +219,6 @@ CP:On("GET_ITEM_INFO_RECEIVED", function(_, id)
     waiting[id] = nil
     CP:Emit("ProfLost_ITEM_LOADED", id)
 end)
-
--- Items Forever has not shown yet ---------------------------------------------------------
--- WoW Forever hides an item until a player discovers it. Until then the client has no
--- ItemSparse row for it, so C_Item.GetItemInfo stays nil. C_Item.GetItemInfoInstant still answers
--- from the client's Item table (class, icon), so it says nothing about discovery. A discovered item
--- the client has not loaded looks the same as a hidden one, so such an item is asked for, and reads
--- undiscovered only once the answer comes back empty (success false) or none comes within
--- CP.ITEM_ANSWER_WAIT seconds. A later answer with the item's data turns it known.
--- Verdicts last the session. ProfLost_ITEM_STATE (id, state) raises on each change.
-
-CP.ITEM_ANSWER_WAIT = 10
-
--- Item id -> "known", "asked" or "undiscovered".
-local itemState = {}
-
--- Asked item id -> the time its wait runs out, and the one timer that settles them.
-local deadline, sweep = {}, nil
-
--- True when the client describes item `id` now: Data/ItemNames.lua names it (the build read its
--- ItemSparse row, and a discovered item stays discovered) or GetItemInfo answers.
-local function describes(id)
-    if CP.ItemNames and CP.ItemNames[id] then return true end
-    return C_Item.GetItemInfo(id) ~= nil
-end
-
-local function setState(id, state)
-    deadline[id] = nil
-    if itemState[id] == state then return end
-    itemState[id] = state
-    CP:Emit("ProfLost_ITEM_STATE", id, state)
-end
-
--- Calls each asked item whose wait ran out undiscovered, then waits for the next one. A wait
--- within CP.ITEM_WAIT_SLACK seconds of its end counts as run out, so clock rounding never spins.
-CP.ITEM_WAIT_SLACK = 0.05
-
-local function settle()
-    sweep = nil
-    local now, due, nextDue = GetTime(), {}, nil
-    for id, at in pairs(deadline) do
-        if at <= now + CP.ITEM_WAIT_SLACK then
-            due[#due + 1] = id
-        elseif not nextDue or at < nextDue then
-            nextDue = at
-        end
-    end
-    for _, id in ipairs(due) do
-        if itemState[id] == "asked" then setState(id, "undiscovered") end
-        deadline[id] = nil
-    end
-    if nextDue and not sweep then sweep = C_Timer.NewTimer(nextDue - now, settle) end
-end
-
--- Item `id`'s state: "known", "asked" (waiting on the server) or "undiscovered". The first call
--- for an item the client can't describe asks the server for it.
-function CP.ItemState(id)
-    if not id then return "known" end
-    local state = itemState[id]
-    if state then return state end
-    if describes(id) then
-        itemState[id] = "known"
-        return "known"
-    end
-    itemState[id] = "asked"
-    deadline[id] = GetTime() + CP.ITEM_ANSWER_WAIT
-    CP.RequestItem(id)
-    if not sweep then sweep = C_Timer.NewTimer(CP.ITEM_ANSWER_WAIT, settle) end
-    return "asked"
-end
-
--- True only once the server's answer for item `id` came back empty.
-function CP.Undiscovered(id)
-    return CP.ItemState(id) == "undiscovered"
-end
-
--- True when recipe `r`'s made item and its pattern, if it has one, are known to exist.
-function CP.RecipeItemsKnown(r)
-    return CP.ItemState(r.makes) == "known" and CP.ItemState(r.pattern) == "known"
-end
-
--- Forgets every verdict (tests).
-function CP.ForgetItems()
-    for id in pairs(itemState) do itemState[id] = nil end
-    for id in pairs(deadline) do deadline[id] = nil end
-    if sweep then sweep:Cancel() end
-    sweep = nil
-end
-
-local function answered(_, id, success)
-    local state = id and itemState[id]
-    if not state or state == "known" then return end
-    if describes(id) then
-        setState(id, "known")
-    elseif success == false and state == "asked" then
-        setState(id, "undiscovered")
-    end
-end
-CP:On("GET_ITEM_INFO_RECEIVED", answered)
-CP:On("ITEM_DATA_LOAD_RESULT", answered)
 
 -- The plugin's colours, teal to green to brass: the TOC title, the chat prefix and the
 -- Daylight UI sidebar colour.
@@ -356,9 +234,11 @@ function CP.Gradient(text)
     for i, hex in ipairs(CP.ACCENT) do
         stops[i] = { tonumber(hex:sub(1, 2), 16), tonumber(hex:sub(3, 4), 16), tonumber(hex:sub(5, 6), 16) }
     end
-    local letters = #(text:gsub(" ", ""))
+    local letters = 0
+    for _ in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do letters = letters + 1 end
+    letters = letters - select(2, text:gsub(" ", ""))
     local out, n = {}, 0
-    for c in text:gmatch(".") do
+    for c in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
         if c == " " then
             out[#out + 1] = c
         else
@@ -376,7 +256,7 @@ function CP.Gradient(text)
     return painted[text]
 end
 
-local PREFIX = CP.Gradient("Professionally Lost")
+local PREFIX = CP.Gradient("프로페셔널리 로스트")
 
 function CP:Print(msg)
     print(PREFIX .. ": " .. tostring(msg))
@@ -506,13 +386,13 @@ CP:On("ADDON_LOADED", function(_, name)
 end)
 
 -- The first time ProfLost loads, a short how-to in chat, once the chat window is up.
-CP.WELCOME_SETTINGS = "Settings: right-click the minimap button, /proflost settings, or /dui and pick ProfLost under Plugins."
+CP.WELCOME_SETTINGS = "설정: 미니맵 버튼을 오른쪽 클릭하거나, /proflost settings 를 입력하거나, /dui 에서 플러그인의 ProfLost를 선택하세요."
 
 function CP.Welcome()
-    CP:Print("ready. The guide window shows your professions' leveling guides, with craft buttons while a profession window is open.")
-    CP:Print("The tab on its edge slides out what to gather where you stand. The minimap button or /proflost shows or hides the window.")
+    CP:Print("준비 완료. 가이드 창에 전문 기술별 레벨링 가이드가 표시되며, 전문 기술 창이 열려 있으면 제작 버튼도 나타납니다.")
+    CP:Print("창 가장자리의 탭을 누르면 현재 위치에서 채집할 것이 펼쳐집니다. 미니맵 버튼이나 /proflost 로 창을 표시하거나 숨깁니다.")
     if CP.Settings and CP.Settings.Daylight and CP.Settings.Daylight() then
-        CP:Print("Add the Professionally Lost data text (/dui > Info Panel) for each profession's next step. "
+        CP:Print("정보 패널(/dui > 정보 패널)에 프로페셔널리 로스트 데이터 텍스트를 추가하면 각 전문 기술의 다음 단계를 볼 수 있습니다. "
             .. CP.WELCOME_SETTINGS)
     else
         CP:Print(CP.WELCOME_SETTINGS)
@@ -535,7 +415,7 @@ SlashCmdList.PROFLOST = function(rest)
     local share = rest:match("^share (%a+)$")
     if share == "off" or share == "on" then
         CP.db.shareOff = share == "off" or nil
-        CP:Print(share == "off" and "sharing with other players is off." or "sharing with other players is on.")
+        CP:Print(share == "off" and "다른 플레이어와의 공유가 꺼져 있습니다." or "다른 플레이어와의 공유가 켜져 있습니다.")
         return
     end
     -- Hidden: the memory count (CP.Mem).

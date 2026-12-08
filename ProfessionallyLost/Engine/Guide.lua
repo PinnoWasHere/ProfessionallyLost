@@ -322,10 +322,9 @@ end
 
 -- The trainer visit pending rank `p` (a PendingRanks entry) rides: the first of `visits`
 -- (TrainStops) from the rank's learn skill up to below its cap, at or before the step the rank
--- would stand before. Nil for a book or quest rank, the rank the character `level` must train past
--- `maxSkill` but can't yet (Guide.LevelLocked), or with no such visit.
-function Guide.RankVisit(p, visits, level, maxSkill)
-    if p.rank.kind ~= "trainer" or Guide.LevelLocked(p.rank, maxSkill, level) then return nil end
+-- would stand before. Nil for a book or quest rank, or with no such visit.
+function Guide.RankVisit(p, visits)
+    if p.rank.kind ~= "trainer" then return nil end
     for _, stop in ipairs(visits) do
         if not stop.pattern and stop.skill >= p.rank.skill and stop.skill < p.rank.cap and stop.before <= p.before then
             return stop
@@ -346,12 +345,11 @@ end
 -- saved step through that cap (cut nowhere by SplitAtCaps while the rank rode a visit) is
 -- drawn as two rows with the rank row between, unless it is the current step.
 -- A trainer rank joins the first trainer visit from its learn skill up to below its cap,
--- so one trip does both, and leads that visit's rows, unless `level` can't train it yet
--- (Guide.LevelLocked). The rank that holds the player at their cap gets `capped`; one the
--- player's skill has opened but their level can't train gets `levelShort` (Guide.LevelShort).
--- `learned` is a set of recipe ids; `maxSkill` the player's current cap; `level` the character
--- level, else the game's; `held` the made materials in the bags and bank (item -> count), else
--- Plan.Held's.
+-- so one trip does both, and leads that visit's rows. The rank that holds the player at their
+-- cap gets `capped`; one the player's skill has opened but their level can't train gets
+-- `levelShort` (Guide.LevelShort). `learned` is a set of recipe ids; `maxSkill` the
+-- player's current cap; `level` the character level, else the game's; `held` the made
+-- materials in the bags and bank (item -> count), else Plan.Held's.
 function Guide.WithStops(guide, steps, learned, skill, maxSkill, level, held)
     local at = {}
     local function add(before, row, first)
@@ -373,7 +371,7 @@ function Guide.WithStops(guide, steps, learned, skill, maxSkill, level, held)
     for i = #ranks, 1, -1 do
         local p = ranks[i]
         local before, where = p.before, p.at
-        local visit = Guide.RankVisit(p, visits, level, maxSkill)
+        local visit = Guide.RankVisit(p, visits)
         if visit then before, where = visit.before, visit.skill end
         local row = { key = "rank" .. p.rank.skill, rank = p.rank, at = where, capped = p.rank == held or nil,
                       levelShort = Guide.LevelShort(p.rank, skill, level) }
@@ -448,12 +446,6 @@ function Guide.JoinRuns(rows, alone)
     return out
 end
 
--- True when `rank` lifts the player's cap `maxSkill` and character `level` is below the level it
--- needs. False when the level is unknown. Later ranks wait until they hold the cap.
-function Guide.LevelLocked(rank, maxSkill, level)
-    return rank.cap == maxSkill and rank.level ~= nil and level ~= nil and level < rank.level
-end
-
 -- The character's level, nil where the game can't say.
 function Guide.PlayerLevel()
     local level = UnitLevel and UnitLevel("player")
@@ -465,7 +457,7 @@ end
 function Guide.LevelShort(rank, skill, level)
     if not (rank.level and level and skill) or level >= rank.level or skill < rank.skill then return nil end
     return { need = rank.level, have = level,
-             text = ("%s needs level %d (you're %d)"):format(rank.name, rank.level, level) }
+             text = ("%s: 레벨 %d 필요 (현재 %d)"):format(rank.name, rank.level, level) }
 end
 
 -- The first rank still to learn that `skill` has opened and `level` is too low for, as
@@ -601,32 +593,32 @@ function Guide.StopText(row, entry)
     local fmt = CP.Pricing and CP.Pricing.Format or tostring
     if row.rank then
         local r = row.rank
-        local level = r.level and ("  ·  level %d"):format(r.level) or ""
+        local level = r.level and ("  ·  레벨 %d"):format(r.level) or ""
         -- At the cap: no craft gives a point until this rank is learned.
-        local held = row.capped and ("Skill capped at %d. "):format(r.cap) or ""
+        local held = row.capped and ("숙련도 상한 %d. "):format(r.cap) or ""
         if row.levelShort then held = held .. row.levelShort.text .. ". " end
         if r.kind == "trainer" then
             local cost = (r.fee or 0) > 0 and ("  ·  " .. fmt(r.fee)) or ""
-            return "Train " .. r.name,
-                ("%sVisit a trainer at skill %d to train past %d%s%s"):format(held, r.skill, r.cap, cost, level)
+            return r.name .. " 배우기",
+                ("%s트레이너 방문: 숙련 %d에서 %d 이후 훈련%s%s"):format(held, r.skill, r.cap, cost, level)
         elseif r.kind == "quest" then
-            return r.name, ("%sQuest at skill %d to train past %d: %s%s"):format(held, r.skill, r.cap, r.quest or "?", level)
+            return r.name, ("%s퀘스트: 숙련 %d에서 %d 이후 훈련: %s%s"):format(held, r.skill, r.cap, r.quest or "?", level)
         end
-        return r.name, ("%sBuy and read at skill %d to train past %d  ·  %s from a vendor"):format(held, r.skill, r.cap,
+        return r.name, ("%s구매 후 읽기: 숙련 %d에서 %d 이후 훈련  ·  판매자에게서 %s"):format(held, r.skill, r.cap,
             fmt(r.price))
     end
     local t = row.train
     -- A schematic that makes a step's material: "Learn EZ-Thro Fireproof Fuse".
     if t.pattern then
         local r = t.recipes[1]
-        return "Learn " .. r.name, ("Get the pattern by skill %d: %s"):format(t.skill, Guide.LearnText(r))
+        return r.name .. " 배우기", ("숙련 %d까지 도안 입수: %s"):format(t.skill, Guide.LearnText(r))
     end
     local names = {}
     for i, r in ipairs(t.recipes) do names[i] = r.name end
-    local name = #names == 1 and ("Train " .. names[1]) or ("Train %d recipes"):format(#names)
+    local name = #names == 1 and (names[1] .. " 배우기") or ("%d개 제작법 배우기"):format(#names)
     local cost = t.fee > 0 and ("  ·  " .. visitCost(t, entry)) or ""
     local after = t.after and ("  ·  " .. t.after) or ""
-    return name, ("Visit a trainer at skill %d: %s%s%s"):format(t.skill, table.concat(names, ", "), cost, after)
+    return name, ("트레이너 방문: 숙련 %d: %s%s%s"):format(t.skill, table.concat(names, ", "), cost, after)
 end
 
 -- The NPC nearest the player that teaches or sells `target` (a recipe or rank), with its
@@ -637,7 +629,7 @@ end
 
 -- What the card adds after a trainer's name whose recipe's trainers are a guess (the data's
 -- `npcsUnconfirmed`).
-Guide.UNCONFIRMED = "trainer not confirmed"
+Guide.UNCONFIRMED = "교관 미확인"
 
 -- " from Shandrina, Ashenvale (50.2, 67.1)" for the NPC nearest the player for `target`,
 -- with "  ·  trainer not confirmed" for a guessed trainer, and that NPC; "" and nil when none.
@@ -654,7 +646,7 @@ function Guide.RankTag(rank)
     if rank.kind == "quest" then return "quest" end
     if rank.kind == "trainer" then
         local fmt = CP.Pricing and CP.Pricing.Format or tostring
-        return (rank.fee or 0) > 0 and fmt(rank.fee) or "train"
+        return (rank.fee or 0) > 0 and fmt(rank.fee) or "배우기"
     end
     return "buy"
 end
@@ -664,13 +656,13 @@ function Guide.AfterText(guide, recipe)
     if not recipe.after then return nil end
     for _, rank in ipairs(guide.ranks or {}) do
         if rank.spell == recipe.after then
-            return rank.quest and ("after the %s quest"):format(rank.quest) or ("after " .. rank.name)
+            return rank.quest and ("%s 퀘스트 이후"):format(rank.quest) or (rank.name .. " 이후")
         end
     end
     return nil
 end
 
-local STANDING = { "Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted" }
+local STANDING = { "증오", "적대", "약간 적대", "중립", "약간 우호", "우호", "매우 우호", "확고한 동맹" }
 
 local function secret(v)
     return issecretvalue ~= nil and issecretvalue(v) == true
@@ -736,7 +728,7 @@ function Guide.BuyNote(guide, itemID, name)
     local it = guide.items and guide.items[itemID]
     if not (it and it[2] and it.seller) then return nil end
     local article = it.seller:find("^[AEIOUaeiou]") and "an" or "a"
-    local text = ("Buy %s at %s %s vendor"):format(name, article, it.seller)
+    local text = ("%s 구매: %s 상인"):format(name, it.seller)
     local near = Guide.NearestSeller(guide, it.vendors)
     if near then text = ("%s: %s, %s"):format(text, near.name, CP.Waypoint.Describe(near)) end
     return text
@@ -748,8 +740,8 @@ end
 -- tool the bags lack, as { item, name, text }: "Take Blacksmith Hammer from the bank" when only
 -- the bank holds it or a stand-in (named: the one the bank holds), "Make Runed Copper Rod first"
 -- when a guide recipe makes it, else "Needs Blacksmith Hammer".
-Guide.TOOL_MAKE = "Make %s first"
-Guide.TOOL_BANK = "Take %s from the bank"
+Guide.TOOL_MAKE = "먼저 %s 제작"
+Guide.TOOL_BANK = "은행에서 %s 꺼내기"
 Guide.TOOL_NEEDS = "Needs %s"
 
 -- The tool or a stand-in the bags hold (with `bank`, bags and bank), or nil.
@@ -844,28 +836,26 @@ end
 
 -- What learning `rank` takes: "Train" at a trainer, "Read" for a book, else "Learn".
 function Guide.RankVerb(rank)
-    if rank.kind == "trainer" then return "Train" end
-    if rank.kind == "quest" then return "Learn" end
-    return "Read"
+    if rank.kind == "trainer" then return "배우기" end
+    if rank.kind == "quest" then return "배우기" end
+    return "읽기"
 end
 
 -- Why a step past the cap can't be crafted: "Skill capped at 150. Train Expert Leatherworking first."
 function Guide.CapText(rank)
-    return ("Skill capped at %d. %s %s first."):format(rank.cap, Guide.RankVerb(rank), rank.name)
+    return ("숙련도 상한 %d. 먼저 %s: %s."):format(rank.cap, Guide.RankVerb(rank), rank.name)
 end
 
 -- The pending trainer ranks of a solved plan (Solver.Plan's `steps`, which carry the solve's
 -- `learned`) that ride a trainer visit before their cap (Guide.RankVisit). A set of ranks.
--- `level` is the character level, else the game's.
-function Guide.RidingRanks(guide, steps, maxSkill, level)
+function Guide.RidingRanks(guide, steps, maxSkill)
     local out = {}
-    level = level or Guide.PlayerLevel()
     local learned, first = steps.learned, steps[1]
     if not (learned and first) then return out end
     local held = CP.Plan and CP.Plan.Held and CP.Plan.Held(guide) or {}
     local visits = Guide.TrainStops(guide, steps, learned, first.from, held)
     for _, p in ipairs(Guide.PendingRanks(guide, maxSkill, steps)) do
-        if Guide.RankVisit(p, visits, level, maxSkill) then out[p.rank] = true end
+        if Guide.RankVisit(p, visits) then out[p.rank] = true end
     end
     return out
 end
@@ -873,12 +863,11 @@ end
 -- `steps` with the step that climbs past a rank's cap cut at the cap, so the rank sits
 -- between its two parts. Only ranks the player still needs count (`maxSkill` at or below
 -- their cap). A rank that rides an earlier trainer visit (Guide.RidingRanks) sits there,
--- so its cap cuts nothing. The rank at the player's cap that the character `level` can't train
--- yet rides nothing, so its cap cuts the current step too. A cut step keeps its spell; crafts
--- and cost are counted again for each part.
-function Guide.SplitAtCaps(guide, steps, maxSkill, level)
+-- so its cap cuts nothing. A cut step keeps its spell; crafts and cost are counted again
+-- for each part.
+function Guide.SplitAtCaps(guide, steps, maxSkill)
     local out = steps
-    local riding = Guide.RidingRanks(guide, steps, maxSkill, level)
+    local riding = Guide.RidingRanks(guide, steps, maxSkill)
     for _, rank in ipairs(guide.ranks or {}) do
         if (maxSkill or 0) <= rank.cap and not riding[rank] then
             for i, st in ipairs(out) do
@@ -993,10 +982,10 @@ end
 -- Button label and tip phrase for taking a rank: train it, read its book or do its quest.
 local function rankStep(rank)
     if rank.kind == "trainer" then
-        return "Train " .. rank.name, rank.name
+        return rank.name .. " 배우기", rank.name
     elseif rank.kind == "quest" then
         local quest = rank.quest or rank.name
-        return "Do " .. quest, "the quest " .. quest
+        return "수행: " .. quest, "퀘스트 " .. quest
     end
     return "Read " .. rank.name, "the " .. rank.name
 end
@@ -1010,8 +999,8 @@ function Guide.LearnGate(recipe, prof)
     local name = prof.name and (" " .. prof.name) or ""
     if recipe.src == "vendor" or recipe.src == "reputation" then
         if req > prof.skill then
-            return { label = "Buy pattern", early = true,
-                     tip = ("Learnable at%s %d. The pattern can be bought now."):format(name, req) }
+            return { label = "도안 구매", early = true,
+                     tip = ("%s %d에서 배울 수 있음. 도안은 지금 구매할 수 있습니다."):format(name, req) }
         end
         return nil
     end
@@ -1021,17 +1010,17 @@ function Guide.LearnGate(recipe, prof)
             local rank = rankFor(guideOf(recipe, prof), prof.max)
             if rank then
                 local label, what = rankStep(rank)
-                local detail = rank.kind == "quest" and ("%s, skill %d"):format(rank.name, rank.skill)
-                    or ("skill %d"):format(rank.skill)
+                local detail = rank.kind == "quest" and ("%s, 숙련 %d"):format(rank.name, rank.skill)
+                    or ("숙련 %d"):format(rank.skill)
                 return { label = label,
-                         tip = ("Needs %s first (%s), then%s %d."):format(what, detail, name, req) }
+                         tip = ("먼저 %s 필요 (%s), 그 후 %s %d."):format(what, detail, name, req) }
             end
         end
-        return { label = "At " .. req, tip = ("Learnable at%s %d"):format(name, req) }
+        return { label = req .. "부터", tip = ("%s %d에서 배울 수 있음"):format(name, req) }
     end
     local level = UnitLevel and UnitLevel("player") or nil
     if recipe.level and level and level < recipe.level and Guide.SourceWord(recipe) == "trainer" then
-        return { label = "Level " .. recipe.level, tip = ("Needs character level %d"):format(recipe.level) }
+        return { label = "Level " .. recipe.level, tip = ("캐릭터 레벨 %d 필요"):format(recipe.level) }
     end
     return nil
 end
@@ -1054,17 +1043,17 @@ function Guide.LearnText(recipe, guide)
     if recipe.how and recipe.src ~= "trainer" then
         text = (recipe.how:gsub(": drops from", " drops from"))
     elseif recipe.src == "vendor" then
-        text = ("Buy the pattern from a vendor (skill %d)"):format(recipe.learn)
+        text = ("판매자에게서 도안 구매 (숙련 %d)"):format(recipe.learn)
     elseif recipe.src == "auto" then
-        return "Learned with the profession"
+        return "전문 기술과 함께 습득"
     elseif recipe.src == "reputation" then
-        text = ("Buy the pattern from a reputation vendor (skill %d)"):format(recipe.learn)
+        text = ("평판 판매자에게서 도안 구매 (숙련 %d)"):format(recipe.learn)
     elseif recipe.src == "pattern" then
-        text = ("Learn from a pattern (skill %d)"):format(recipe.learn)
+        text = ("도안으로 습득 (숙련 %d)"):format(recipe.learn)
     elseif recipe.src == "quest" then
-        text = ("Learn from a quest (skill %d)"):format(recipe.learn)
+        text = ("퀘스트로 습득 (숙련 %d)"):format(recipe.learn)
     else
-        text = ("Learn from a trainer (skill %d)"):format(recipe.learn)
+        text = ("트레이너에게서 습득 (숙련 %d)"):format(recipe.learn)
     end
     local needs = Guide.Needs(guide, recipe)
     return needs and (text .. "  ·  " .. needs) or text
@@ -1075,8 +1064,8 @@ end
 function Guide.NoGuideText(p)
     for _, id in ipairs(p and (p.ids or { p.id }) or {}) do
         if CP.GatherGuide and CP.GatherGuide.Has(id) then
-            return "Gathering has nothing to buy. See the Guide tab."
+            return "채집에는 구매할 것이 없습니다. 가이드 탭을 보세요."
         end
     end
-    return "No guide for this profession yet."
+    return "이 전문 기술의 가이드는 아직 없습니다."
 end
