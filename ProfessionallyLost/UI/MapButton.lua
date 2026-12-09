@@ -37,12 +37,12 @@ end
 -- The tooltip's title and line.
 function MapButton.Tip()
     if not RouteMap.HasRoute() then
-        return "Route: none here", "There is no route on the map here yet."
+        return "경로: 이곳에 없음", "이곳 지도에는 아직 경로가 없습니다."
     end
     if RouteMap.LineShown() then
-        return "Route: shown", "Click to hide the route's line and stops on the map."
+        return "경로: 표시 중", "클릭하면 지도에서 경로의 선과 정차 지점을 숨깁니다."
     end
-    return "Route: hidden", "Click to show the route's line and stops on the map."
+    return "경로: 숨김", "클릭하면 지도에서 경로의 선과 정차 지점을 표시합니다."
 end
 
 -- Where the button goes: `rects` are other buttons' { left, bottom, right, top } in the map

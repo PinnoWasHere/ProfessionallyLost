@@ -13,10 +13,10 @@ local PriceAsk = {}
 CP.PriceAsk = PriceAsk
 
 PriceAsk.KEY = "proflost:prices"
-PriceAsk.TITLE = "Auction prices"
-PriceAsk.TEXT = "The game lets one addon scan the auction house at a time. Pick the one Professionally Lost "
-    .. "takes its prices from. The others fill gaps. You can change it in its settings, under Prices."
-PriceAsk.YES = "Use this one"
+PriceAsk.TITLE = "경매장 가격"
+PriceAsk.TEXT = "게임에서는 한 번에 한 애드온만 경매장을 스캔할 수 있습니다. 프로페셔널리 로스트가 가격을 "
+    .. "가져올 애드온을 고르세요. 나머지는 빈틈을 채웁니다. 설정의 '가격'에서 바꿀 수 있습니다."
+PriceAsk.YES = "이것 사용"
 PriceAsk.DELAY = 6      -- seconds after login, after What's New's note
 PriceAsk.WIDTH = 420    -- the box's width (W.Ask `width`)
 PriceAsk.EDGE = 16      -- the box's side margin when Daylight UI's Win.EDGE is missing

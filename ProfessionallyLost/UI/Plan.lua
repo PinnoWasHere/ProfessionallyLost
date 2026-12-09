@@ -118,13 +118,11 @@ function Plan.Held(guide)
     return held
 end
 
--- A pattern sold only at a faction standing the game shows the player lacks, a recipe whose
--- trainers teach only a specialization the player lacks (`spec`), or one whose made item or pattern
--- is not known to exist on Forever yet (CP.RecipeItemsKnown). One whose standing can't be read
--- stays in, and its step names the standing it needs.
+-- A pattern sold only at a faction standing the game shows the player lacks, or a recipe whose
+-- trainers teach only a specialization the player lacks (`spec`). One whose standing can't be
+-- read stays in, and its step names the standing it needs.
 function Plan.Locked(_, r)
     if r.spec and not Prof.Holds(r.spec) then return true end
-    if not CP.RecipeItemsKnown(r) then return true end
     return r.faction ~= nil and CP.Guide.HasStanding(r) == false
 end
 
@@ -409,7 +407,7 @@ end
 -- drops it and every shut plan (skill, recipes, settings, prices).
 local cached, epoch = nil, 0
 local lastKey, nextKey = {}, {}
-local KEY_SIZE = 17
+local KEY_SIZE = 16
 
 -- Bumped with `epoch` by everything but a skill change. Every shut plan keys on it and on the
 -- skills a solve reads (enchantingKey) instead of `epoch`, so another profession's skill-up costs no
@@ -542,7 +540,6 @@ local function currentKey(key, p, recipes)
     key[14] = guide and Prof.SpecKey(guide) or ""
     key[15] = Prof.OvertimeRank()
     key[16] = guide and Plan.ReachKey(guide) or ""
-    key[17] = guide and CP.Specs.QuestKey(p.id) or ""
 end
 
 function Plan.Current()
@@ -576,12 +573,6 @@ end
 CP:On("NEW_RECIPE_LEARNED", Plan.Invalidate)
 CP:On("ProfLost_SKILLS", skillsMoved)            -- the open plan re-reads the skills
 CP:On("MERCHANT_SHOW", Plan.Invalidate)       -- a sold-out pattern drops out of the plan
--- An item turned known or undiscovered: its recipes join or leave the plan.
-local function itemStateChanged()
-    Plan.Invalidate()
-    if CP.Panel and CP.Panel.Changed then CP.Panel.Changed() end
-end
-CP:On("ProfLost_ITEM_STATE", itemStateChanged)
 -- A window's recipe list changed: the open plan re-reads it; a saved list that moved bumps readRev.
 CP:On("TRADE_SKILL_DATA_SOURCE_CHANGED", skillsMoved)
 
@@ -1115,47 +1106,11 @@ local function upgrade(id, guide, learned, skill)
     return pending
 end
 
--- Saved steps `steps` cut at cap `maxSkill` when the rank that lifts it needs a higher character
--- `level` (Guide.LevelLocked), as Guide.SplitAtCaps cuts a fresh solve. The current step's first
--- part counts its crafts from `skill`. The step's keeps (what later steps use of its product) are
--- split: the first part keeps what it makes, and the part past the cap keeps the rest.
-function Plan.CutLevelCaps(guide, steps, skill, maxSkill, level)
-    local locked
-    for _, rank in ipairs(guide.ranks or {}) do
-        if CP.Guide.LevelLocked(rank, maxSkill, level) then locked = true end
-    end
-    if not locked then return steps end
-    local out = {}
-    for _, f in ipairs(steps) do
-        local r = guide.recipes[f[3]]
-        local head = r and f[1] < maxSkill and f[2] > maxSkill and CP.Guide.Crafts(r, math.max(f[1], skill), maxSkill)
-        local tail = head and CP.Guide.Crafts(r, maxSkill, f[2])
-        if head and head < math.huge and tail < math.huge then
-            local each = (f[5] or 0) > 0 and (f[8] or 0) / f[5] or 0
-            local keep = f[6] or 0
-            local headKeep = math.min(keep, head * (r.yield or 1))
-            local tailKeep = keep - headKeep
-            out[#out + 1] = { f[1], maxSkill, f[3], f[4], head, headKeep > 0 and headKeep or nil,
-                              headKeep > 0 and f[7] or nil, each * head, head }
-            out[#out + 1] = { maxSkill, f[2], f[3], nil, tail, tailKeep > 0 and tailKeep or nil,
-                              tailKeep > 0 and f[7] or nil, each * tail, math.max(tail, CP.Guide.KeepCrafts(r, tailKeep)) }
-        else
-            out[#out + 1] = f
-        end
-    end
-    return out
-end
-
 -- Profession `p`'s saved plan before the solve: the one to hold to (or nil) and its locks.
 function Plan.Hold(p, guide, learned, dead, guess)
     local pending = upgrade(p.id, guide, learned, p.skill)
     local all = committedFor(p.id)
     local c = heldPlan(all, Plan.Context(p.id), p, learned, pending, guess)
-    if c then
-        local level = CP.Guide.PlayerLevel()
-        c.steps = Plan.CutLevelCaps(guide, c.steps, p.skill, p.max, level)
-        if c.plain then c.plain = Plan.CutLevelCaps(guide, c.plain, p.skill, p.max, level) end
-    end
     local locks = c and not c.resolve and Plan.Locks(c, guide, p.skill, learned, dead) or {}
     return c, locks
 end
@@ -1424,8 +1379,6 @@ function Plan.Supplement(live, step, held)
     if not (guide and p and live.plan) then return {} end
     local cur = currentStep(live)
     if not cur or (step and step ~= cur and not (step.spell == cur.spell and step.to == cur.to)) then return {} end
-    -- A specialization's turn-in craft is the current step; the plan's step waits behind it.
-    if #CP.Specs.QuestCrafts(live) > 0 then return {} end
     local main = guide.recipes[cur.spell]
     if not main or main.deskill or (CP.Deskill and CP.Deskill.Is(main)) then return {} end
     local skill = p.skill
@@ -1560,7 +1513,7 @@ end
 -- A plan picked before the cost fix (upgrade's `c.resolve`) is solved afresh once, its current step
 -- too. Owner, 2026-11-28: "I just want it to be a one-time patch." When the current step changes, the
 -- card says so until the next craft of it or a reload (Plan.CorrectedText).
-Plan.CORRECTED = "Guide updated: material costs were corrected"
+Plan.CORRECTED = "가이드가 갱신되었습니다: 재료 비용이 수정되었습니다"
 
 -- The current step's key per profession id while its card shows Plan.CORRECTED.
 Plan.Corrected = {}
@@ -1704,18 +1657,9 @@ local peeks = {}
 
 -- After a craft of profession `id`'s current step, its saved needs count the crafts left
 -- (Plan.StepCrafts) from the plan it shows, which a craft does not solve again.
--- `current`: the plan as its inputs stand now, from Plan.Current or Plan.Shut. A level-up asks
--- for it, since the level moves the gathering reach (Plan.ReachKey) and SaveNeeds marks the
--- needs with the reach of now.
-function Plan.ResaveNeeds(id, current)
+function Plan.ResaveNeeds(id)
     local p = Prof.Current()
-    local open = cached and p and guideKeyOf(p) == id
-    local live
-    if current then
-        live = open and Plan.Current() or (not open and shut[id] and Plan.Shut(id))
-    else
-        live = open and cached or (shut[id] and shut[id].live)
-    end
+    local live = cached and p and guideKeyOf(p) == id and cached or (shut[id] and shut[id].live)
     if not (live and live.guide and live.prof and live.plan) then return end
     CP.Gather.SaveNeeds({ guide = live.guide, prof = live.prof, plan = live.plan, learned = live.learned,
                           shapedBy = live.shapedBy })
@@ -1792,7 +1736,7 @@ end
 -- windows plan from it. Before any read, recipes the spellbook knows join the list, but
 -- only a read says a recipe is unknown: an unread profession offers nothing to buy.
 
-Plan.OPEN_ONCE = "Open %s once so ProfLost can read your recipes"
+Plan.OPEN_ONCE = "%s 창을 한 번 열어야 ProfLost가 제작법을 읽을 수 있습니다"
 
 function Plan.ForgetBook() booked = {} end
 
@@ -1807,7 +1751,7 @@ end
 -- "Open Cooking once so ProfLost can read your recipes" for an unread `live`, else nil.
 function Plan.OpenOnce(live)
     if not (live and live.unread) then return nil end
-    return Plan.OPEN_ONCE:format(live.prof and live.prof.name or "the profession")
+    return Plan.OPEN_ONCE:format(live.prof and live.prof.name or "전문 기술")
 end
 
 -- Saves `learned` (a set) as profession `key`'s known recipes, read from its list, and `grey`
@@ -1945,7 +1889,7 @@ function Plan.Shut(id, peek)
         tostring(CP.db.fishCook), tostring(CP.db.deEnchant), enchantingKey(),
         guide and Plan.HeldKey(guide, true) or "",
         guide and Plan.CreditKey(id) or "", guide and Prof.SpecKey(guide) or "", Prof.OvertimeRank(),
-        guide and Plan.ReachKey(guide) or "", guide and CP.Specs.QuestKey(id) or "" }, ":")
+        guide and Plan.ReachKey(guide) or "" }, ":")
     local hit = shut[id]
     if hit and hit.key == key then return hit.live end
     hit = peeks[id]
@@ -2000,7 +1944,7 @@ function Plan.Shut(id, peek)
     end
     local live, wrote
     if peek then live, wrote = apart(id, solve) else live = solve() end
-    live.prof.name = (guide and guide.name) or info.name or ""
+    live.prof.name = (guide and CP.Shared.Name(id)) or info.name or ""
     live.prof.ids = { id }
     live.recipes, live.alias, live.offline = recipes, {}, true
     live.sides, live.dead = live.sides or {}, live.dead or {}
@@ -2158,7 +2102,7 @@ local function fishOf(guide, r)
 end
 
 -- The step card's note for such a step: where its fish comes from. Nil for any other row.
-Plan.FISH_NOTE = "Buy the %s or fish it yourself"
+Plan.FISH_NOTE = "%s을(를) 구매하거나 직접 낚으세요"
 
 function Plan.FishNote(live, row)
     if not (live and live.guide and row and not row.side and withoutFishing(live.guide)) then return nil end
@@ -2299,10 +2243,10 @@ end
 -- patterns that can sell out. A pattern that can be traded adds the auction house, with the
 -- price the player sees. The card ends with when the vendor restocks.
 Plan.LIMITED_ORS = 'Limited stock. If it\'s sold out, craft an "or" row below.'
-Plan.LIMITED_NONE = "Limited stock. Nothing else covers this range."
-Plan.LIMITED_AH = "the auction house"
-Plan.RESTOCK = "Restocks over time."
-Plan.RESTOCK_EVERY = "Restocks every ~%s."
+Plan.LIMITED_NONE = "재고가 한정되어 있습니다. 이 구간을 대신할 다른 방법이 없습니다."
+Plan.LIMITED_AH = "경매장"
+Plan.RESTOCK = "시간이 지나면 재입고됩니다."
+Plan.RESTOCK_EVERY = "약 %s마다 재입고됩니다."
 
 -- 900 -> "15 min", 7200 -> "2 h", 9000 -> "2.5 h", 604800 -> "7 days": hours to the nearest half.
 local function span(secs)
@@ -2430,6 +2374,6 @@ function Plan.AlternativesText(live, step)
         return (out.any and Plan.LIMITED_ORS or Plan.LIMITED_NONE) .. " " .. restock
     end
     if out.auction then list[#list + 1] = #list > 0 and ("or " .. out.auction) or out.auction end
-    local lead = out.any and 'Limited stock. If it\'s sold out, craft an "or" row below, or ' or "Limited stock. If sold out: "
+    local lead = out.any and 'Limited stock. If it\'s sold out, craft an "or" row below, or ' or "재고가 한정되어 있습니다. 품절이면: "
     return lead .. table.concat(list, ", ") .. ". " .. restock
 end

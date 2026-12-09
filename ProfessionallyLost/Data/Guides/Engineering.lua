@@ -1,14 +1,14 @@
 local _, CP = ...
 if CP.stopped then return end
 
--- Generated from 1.60.1.71309 game data; do not edit by hand. Data fixes are welcome as a PR or a data-error issue.
+-- Generated from 1.60.1.71139 game data; do not edit by hand. Data fixes are welcome as a PR or a data-error issue.
 -- Forever learn levels from GUIDZ, MIT License, Copyright (c) 2026 Martin Pipal.
--- Data: ForeverDB.net (https://foreverdb.net), build 1.60.1.71309. Reuse requires this credit: see LICENSE.txt (GPL-3.0 section 7(b)).
+-- Data: ForeverDB.net (https://foreverdb.net), build 1.60.1.71037. Reuse requires this credit: see LICENSE.txt (GPL-3.0 section 7(b)).
 
 CP.Guides = CP.Guides or {}
 CP.Guides[202] = {
     name = "Engineering",
-    build = "1.60.1.71309",
+    build = "1.60.1.71139",
     steps = {
         { spell = 3918, from = 1, to = 37, crafts = 55, alt = { 3920, 3919 } },
         { spell = 3922, from = 37, to = 57, crafts = 31, alt = { 3920, 3919, 3923 } },
@@ -110,8 +110,8 @@ CP.Guides[202] = {
         [12621] = { name = "Mithril Gyro-Shot", src = "trainer", learn = 245, yellow = 245, grey = 285, ups = 1, reagents = { { 3860, 2 }, { 10505, 2 } }, npcs = { 8736 }, fee = 2800, tools = { 5956 }, focus = 1, makes = 10513, yield = 200, step = true },
         [12622] = { name = "Green Lens", src = "trainer", learn = 245, yellow = 265, grey = 285, ups = 1, reagents = { { 4304, 8 }, { 1529, 3 }, { 7909, 3 }, { 10286, 2 }, { 8153, 2 } }, npcs = { 8736 }, fee = 2800, tools = { 6219, 10498 }, makes = 10504, step = true },
         [12624] = { name = "Mithril Mechanical Dragonling", src = "vendor", learn = 250, yellow = 270, grey = 290, ups = 1, reagents = { { 3860, 14 }, { 7077, 4 }, { 6037, 4 }, { 9060, 2 }, { 9061, 2 }, { 7910, 2 } }, npcs = { 2688 }, pattern = 10609, limited = true, restock = 7200, tools = { 5956, 6219 }, focus = 1, makes = 10576, step = true },
-        [12754] = { name = "The Big One", src = "specialization", learn = 235, yellow = 235, grey = 275, ups = 1, reagents = { { 10561, 1 }, { 9061, 1 }, { 10507, 6 }, { 10560, 1 } }, npcs = { 8126, 8738 }, spec = 20222, fee = 2600, tools = { 5956, 6219 }, focus = 1, makes = 10586, yield = 2 },
-        [12760] = { name = "Goblin Sapper Charge", src = "specialization", learn = 205, yellow = 205, grey = 245, ups = 1, reagents = { { 4338, 1 }, { 10505, 3 }, { 10560, 1 } }, npcs = { 8126, 8738 }, spec = 20222, fee = 1500, makes = 10646 },
+        [12754] = { name = "The Big One", src = "specialization", learn = 235, yellow = 235, grey = 275, ups = 1, reagents = { { 10561, 1 }, { 9061, 1 }, { 10507, 6 }, { 10560, 1 } }, npcs = { 8126, 8738 }, fee = 2600, tools = { 5956, 6219 }, focus = 1, makes = 10586, yield = 2 },
+        [12760] = { name = "Goblin Sapper Charge", src = "specialization", learn = 205, yellow = 205, grey = 245, ups = 1, reagents = { { 4338, 1 }, { 10505, 3 }, { 10560, 1 } }, npcs = { 8126, 8738 }, fee = 1500, makes = 10646 },
         [15255] = { name = "Mechanical Repair Kit", src = "trainer", learn = 200, yellow = 200, grey = 240, ups = 1, reagents = { { 3860, 1 }, { 4338, 1 }, { 10505, 1 } }, npcs = { 5174, 8736, 11017 }, fee = 1500, tools = { 5956, 6219 }, focus = 1, makes = 11590, step = true },
         [19567] = { name = "Salt Shaker", src = "trainer", learn = 250, yellow = 270, grey = 290, ups = 1, reagents = { { 10561, 1 }, { 12359, 6 }, { 10558, 1 }, { 10560, 4 } }, npcs = { 8736 }, fee = 4000, tools = { 5956 }, focus = 1, makes = 15846, step = true },
         [19788] = { name = "Dense Blasting Powder", src = "trainer", learn = 250, yellow = 250, grey = 260, ups = 1, reagents = { { 12365, 2 } }, npcs = { 8736 }, fee = 4000, makes = 15992, step = true },

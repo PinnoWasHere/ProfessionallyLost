@@ -15,9 +15,9 @@ local News = {}
 CP.News = News
 
 News.KEY, News.NEWER_KEY = "proflost:news", "proflost:newer"
-News.TITLE = "What's New in Professionally Lost"
-News.NEWER_TITLE = "Professionally Lost"
-News.OKAY = "Okay"
+News.TITLE = "프로페셔널리 로스트 새 소식"
+News.NEWER_TITLE = "프로페셔널리 로스트"
+News.OKAY = "확인"
 News.SHOWN = 1          -- versions the What's New button shows
 News.AFTER_UPDATE = 3   -- most versions shown after an update
 News.HIGHLIGHTS = 5    -- change lines in a note
@@ -85,7 +85,7 @@ function News.Text(notes)
             if #all > 0 then lines[#lines + 1] = "" end
             for k = 1, math.min(#all, News.HIGHLIGHTS) do lines[#lines + 1] = accent .. "•|r  " .. all[k] end
             local more = #all - News.HIGHLIGHTS
-            if more > 0 then lines[#lines + 1] = muted .. "and " .. more .. " more change" .. (more == 1 and "" or "s") .. "|r" end
+            if more > 0 then lines[#lines + 1] = muted .. "외 " .. more .. "개 변경|r" end
         end
         parts[#parts + 1] = table.concat(lines, "\n")
     end

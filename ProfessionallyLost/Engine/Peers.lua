@@ -78,7 +78,7 @@ Peers.CONSENSUS = 2         -- senders needed to believe a spot or "not skinnabl
 Peers.COLLECT_SPOTS_PER_ZONE = 20000 -- the collector's caps
 Peers.COLLECT_SENDERS_PER_ZONE = 200
 
-Peers.NOTICE = "Professionally Lost %s is available (you have %s)"
+Peers.NOTICE = "프로페셔널리 로스트 %s 버전이 있습니다 (현재 %s)"
 Peers.NOTICE_COLOR = { 1, 1, 0 }   -- the game's system message yellow
 
 local SKINNING = 393

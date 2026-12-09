@@ -46,8 +46,8 @@ logo:SetPoint("TOPLEFT", f, "TOPLEFT", TITLE_INSET, -(S.HEADER.mid - LOGO / 2))
 logo:SetTexture(CP.MEDIA .. "Icon")
 title:SetPoint("TOPLEFT", f, "TOPLEFT", TITLE_LEFT, -S.HEADER.top)
 title:SetJustifyH("LEFT")
-title:SetText(CP.Gradient("Professionally Lost"))
-Panel.titleText = "Professionally Lost"
+title:SetText(CP.Gradient("프로페셔널리 로스트"))
+Panel.titleText = "프로페셔널리 로스트"
 Panel.logo, Panel.title = logo, title
 
 -- The TOC's version, as written there ("0.2.65-beta"), or nil.
@@ -153,7 +153,7 @@ local TAB_Y = TITLE_H
 
 -- The title text takes the room the controls leave: the full title when it fits, else
 -- TITLE_SHORT, else nothing. It never truncates.
-Panel.TITLE_FULL, Panel.TITLE_SHORT = "Professionally Lost", "ProfLost"
+Panel.TITLE_FULL, Panel.TITLE_SHORT = "프로페셔널리 로스트", "프로로스트"
 
 local function titleWidth(text)
     return Panel.TextWidth(title, CP.Gradient(text))
@@ -435,7 +435,7 @@ function Panel:OpenSettings()
     local dui = _G.DaylightUI
     local options = dui and dui.OptionsPanel
     if options and type(options.Show) == "function" and pcall(options.Show, Panel.SETTINGS_PAGE) then return end
-    CP:Print("Professionally Lost's settings are in Daylight UI's options: type /dui, then pick ProfLost under Plugins.")
+    CP:Print("프로페셔널리 로스트의 설정은 Daylight UI 설정에 있습니다: /dui를 입력하고 플러그인에서 ProfLost를 선택하세요.")
 end
 
 -- Profession, bag or item data changed: redraw the visible tab.

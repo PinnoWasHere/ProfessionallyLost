@@ -88,9 +88,9 @@ end
 -- "(40 ore held, mine 30)", "(mine 70 ore)" or "(70 ore held, smelt them)".
 function ItemTooltip.OreText(ore, mine)
     local held = ore - mine
-    if held <= 0 then return ("(mine %d ore)"):format(mine) end
-    if mine <= 0 then return ("(%d ore held, smelt them)"):format(ore) end
-    return ("(%d ore held, mine %d)"):format(held, mine)
+    if held <= 0 then return ("(광석 %d개 채광)"):format(mine) end
+    if mine <= 0 then return ("(광석 %d개 보유, 제련하세요)"):format(ore) end
+    return ("(광석 %d개 보유, %d개 채광)"):format(held, mine)
 end
 
 -- An ore's lines: for each bar it smelts into that a guide needs, who needs how many, the bars held,
@@ -104,19 +104,19 @@ local function smeltLines(item, lines, left)
         local bar = s.r.makes
         local need = ItemTooltip.BarNeed(bar)
         if need.total > 0 then
-            lines[#lines + 1] = { ("Smelts into %s"):format(CP.ItemName(bar) or "a bar"), nil, c.text }
+            lines[#lines + 1] = { ("%s(으)로 제련됨"):format(CP.ItemName(bar) or "주괴"), nil, c.text }
             for _, n in ipairs(need.needs) do
-                if not n.made then lines[#lines + 1] = { ("%s needs x%d"):format(n.name, n.need), nil, c.label } end
+                if not n.made then lines[#lines + 1] = { ("%s 필요 x%d"):format(n.name, n.need), nil, c.label } end
             end
             for _, ch in ipairs(need.chain) do
-                lines[#lines + 1] = { ("x%d more for %s"):format(ch.n, CP.ItemName(ch.item) or "another bar"), nil, c.label }
+                lines[#lines + 1] = { ("x%d 추가 (%s용)"):format(ch.n, CP.ItemName(ch.item) or "다른 주괴"), nil, c.label }
             end
             local ore, mine = ItemTooltip.OreShort(s, need.short, left)
             left = math.max(0, left - ore)
             lines[#lines + 1] = need.short > 0
-                and { ("Have %d · short x%d %s"):format(need.held, need.short, ItemTooltip.OreText(ore, mine)), nil,
+                and { ("보유 %d · 부족 x%d %s"):format(need.held, need.short, ItemTooltip.OreText(ore, mine)), nil,
                       S.Ramp(need.held, need.total) }
-                or { ("Have %d · enough"):format(need.held), nil, c.good }
+                or { ("보유 %d · 충분"):format(need.held), nil, c.good }
             mined = mined + mine
         end
     end
@@ -144,10 +144,10 @@ function ItemTooltip.StepNeeds(item)
     return out
 end
 
-ItemTooltip.CURRENT_STEP = "Current step"
-ItemTooltip.FARM = "Farm for profit"
-ItemTooltip.AUCTION = "Auction"
-ItemTooltip.MADE = "The guide makes these"
+ItemTooltip.CURRENT_STEP = "현재 단계"
+ItemTooltip.FARM = "수익용 파밍"
+ItemTooltip.AUCTION = "경매장"
+ItemTooltip.MADE = "가이드가 직접 만듭니다"
 
 -- The lines for `item`: { { left, right, leftColor, rightColor } }. A held material of a current
 -- step reads "Current step  6 / 30"; each guide that needs it, "Leatherworking  248 / 400". An ore
@@ -181,7 +181,7 @@ function ItemTooltip.Lines(item)
         if best then
             local info = C_Map.GetMapInfo(best.zone)
             local here = best.zone == G.PlayerZone()
-            lines[#lines + 1] = { ItemTooltip.FARM, here and "you're here" or (info and info.name or "?"),
+            lines[#lines + 1] = { ItemTooltip.FARM, here and "현재 위치" or (info and info.name or "?"),
                 c.text, here and c.good or c.label }
         elseif not known then
             lines[#lines + 1] = { ItemTooltip.FARM, CP.GatherGuide.WARM.waiting, c.text, c.muted }

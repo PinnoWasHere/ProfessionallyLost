@@ -22,8 +22,8 @@ if CP.stopped then return end
 local S, Scan = CP.Style, CP.Scan
 
 local ScanButton = {
-    LABEL = "Scan prices",
-    WITH = "Scan with %s",
+    LABEL = "가격 스캔",
+    WITH = "%s(으)로 스캔",
     MOGUL_WINDOW = "DaylightMogulMain",
     GAME_WINDOW = "AuctionHouseFrame",
     MOGUL_COMMAND = "DAYLIGHTMOGUL",   -- SlashCmdList key of /mogul
@@ -35,11 +35,11 @@ local ScanButton = {
 
     -- How to scan in each pick with no public start call, by choice key.
     HOW = {
-        tsm = "TSM's prices come from its desktop app",
-        auctioneer = "Scan in Auctioneer's own window",
-        auctionator = "Use Full Scan on Auctionator's tab",
-        daylight = "Use Daylight UI's Full scan link",
-        glowey = "Scan in Glowey's Recipes' window",
+        tsm = "TSM의 가격은 데스크톱 앱에서 가져옵니다",
+        auctioneer = "Auctioneer 자체 창에서 스캔하세요",
+        auctionator = "Auctionator 탭에서 전체 스캔을 사용하세요",
+        daylight = "Daylight UI의 전체 스캔 링크를 사용하세요",
+        glowey = "전문 기술 창에서 스캔하세요",
     },
 }
 CP.ScanButton = ScanButton
@@ -107,7 +107,7 @@ function ScanButton.Wants()
         and CP.Pricing.ScanChosen()
 end
 
-local CHANGE_LINE = "To scan with Professionally Lost, pick Professionally Lost's Own in its settings, under Prices."
+local CHANGE_LINE = "프로페셔널리 로스트로 스캔하려면 설정의 '가격'에서 '프로페셔널리 로스트 자체'를 선택하세요."
 
 -- The tooltip for another addon's scan.
 local function otherTooltip(mode, key)
@@ -115,12 +115,12 @@ local function otherTooltip(mode, key)
     local name = mode == "mogul" and names.mogul or CP.Pricing.ChoiceInfo(key).name
     GameTooltip:SetText(ScanButton.WITH:format(name), 1, 1, 1)
     if mode == "mogul" then
-        GameTooltip:AddLine("Starts DaylightMogul's full scan. ProfLost reads its prices when the scan ends.",
+        GameTooltip:AddLine("DaylightMogul의 전체 스캔을 시작합니다. 스캔이 끝나면 ProfLost가 그 가격을 읽습니다.",
             0.8, 0.8, 0.8, true)
     else
-        GameTooltip:AddLine(ScanButton.HOW[key] .. ". ProfLost reads its prices when they change.", 0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine(ScanButton.HOW[key] .. ". 가격이 바뀌면 ProfLost가 읽습니다.", 0.8, 0.8, 0.8, true)
     end
-    GameTooltip:AddLine("The game lets one addon scan the auction house at a time.", 0.6, 0.6, 0.6, true)
+    GameTooltip:AddLine("게임에서는 한 번에 한 애드온만 경매장을 스캔할 수 있습니다.", 0.6, 0.6, 0.6, true)
     GameTooltip:AddLine(CHANGE_LINE, 0.6, 0.6, 0.6, true)
 end
 
@@ -131,15 +131,15 @@ local function tooltip(self)
         otherTooltip(mode, key)
         return GameTooltip:Show()
     end
-    GameTooltip:SetText("Scan auction prices", 1, 1, 1)
+    GameTooltip:SetText("경매장 가격 스캔", 1, 1, 1)
     if Scan.Running() then
-        GameTooltip:AddLine(Scan.ProgressText() .. ". Click to stop.", 0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine(Scan.ProgressText() .. ". 클릭하면 중지합니다.", 0.8, 0.8, 0.8, true)
     elseif Scan.FullAvailable() then
-        GameTooltip:AddLine(("Reads the whole auction house at once and prices every item on it, not only the guides' materials (%s).")
+        GameTooltip:AddLine(("경매장 전체를 한 번에 읽어서 가이드 재료뿐 아니라 모든 아이템의 가격을 매깁니다 (%s).")
             :format(Scan.Thousands(Scan.InterestCount())), 0.8, 0.8, 0.8, true)
         local left = Scan.CooldownLeft()
         if left > 0 then
-            GameTooltip:AddLine(("Again in %d min: the game allows one full scan every %d min."):format(
+            GameTooltip:AddLine(("%d분 뒤에 다시 가능: 게임은 %d분마다 한 번의 전체 스캔만 허용합니다."):format(
                 math.max(1, math.ceil(left / 60)), math.floor(Scan.config.cooldown / 60)), 1, 0.5, 0.4, true)
         end
     else
@@ -147,12 +147,12 @@ local function tooltip(self)
     end
     local _, source = CP.Pricing.AddonSource()
     if source then
-        GameTooltip:AddLine(("Prices come from %s first; this scan fills the rest."):format(source), 0.6, 0.6, 0.6, true)
+        GameTooltip:AddLine(("%s의 가격을 우선 사용하고, 이 스캔은 나머지를 채웁니다."):format(source), 0.6, 0.6, 0.6, true)
     end
     local last = Scan.LastTime()
     if last then
         local now = GetServerTime and GetServerTime() or time()
-        GameTooltip:AddLine(("Last scan %s ago."):format(CP.Pricing.FormatAge(math.max(0, now - last))), 0.6, 0.6, 0.6)
+        GameTooltip:AddLine(("마지막 스캔: %s 전."):format(CP.Pricing.FormatAge(math.max(0, now - last))), 0.6, 0.6, 0.6)
     end
     GameTooltip:Show()
 end
@@ -163,7 +163,7 @@ function ScanButton.Click()
     local mode, key = ScanButton.Mode()
     if mode == "mogul" then
         local fn = mogulCommand()
-        if fn and not pcall(fn, ScanButton.MOGUL_SCAN) then CP:Print("DaylightMogul's scan didn't start.") end
+        if fn and not pcall(fn, ScanButton.MOGUL_SCAN) then CP:Print("DaylightMogul의 스캔이 시작되지 않았습니다.") end
         return
     elseif mode == "how" then
         return CP:Print(ScanButton.HOW[key] .. ".")

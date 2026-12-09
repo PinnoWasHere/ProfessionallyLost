@@ -13,7 +13,7 @@ BugReport.ROWS = 6
 
 -- Where reports go: the addon's forum thread on Daylight UI's Discord.
 BugReport.REPORT_URL = "https://discord.gg/eeSYZDd6ar"
-BugReport.SEND_TO = "Paste it in the Professionally Lost thread in Daylight UI's Discord forum:"
+BugReport.SEND_TO = "Daylight UI 디스코드 포럼의 Professionally Lost 스레드에 붙여넣으세요:"
 
 local errors = {}
 
@@ -456,19 +456,19 @@ local function build()
 
     local title = S.Text(frame, "head", S.color.title)
     title:SetPoint("TOPLEFT", 14, -12)
-    title:SetText("Report a bug")
+    title:SetText("버그 신고")
 
-    local l1 = label(frame, "What happened?", title, -12)
+    local l1 = label(frame, "무슨 일이 있었나요?", title, -12)
     frame.happened = textBox(frame, BOX_H)
     frame.happened:SetPoint("TOPLEFT", l1, "BOTTOMLEFT", 0, -4)
     frame.happened:SetPoint("RIGHT", -14, 0)
 
-    local l2 = label(frame, "What did you expect?", frame.happened, -10)
+    local l2 = label(frame, "어떻게 되길 기대했나요?", frame.happened, -10)
     frame.expected = textBox(frame, BOX_H)
     frame.expected:SetPoint("TOPLEFT", l2, "BOTTOMLEFT", 0, -4)
     frame.expected:SetPoint("RIGHT", -14, 0)
 
-    local l3 = label(frame, "Details (filled in for you)", frame.expected, -10)
+    local l3 = label(frame, "상세 정보 (자동 입력됨)", frame.expected, -10)
     frame.details = textBox(frame, 0)
     frame.details:SetPoint("TOPLEFT", l3, "BOTTOMLEFT", 0, -4)
     frame.details:SetPoint("BOTTOMRIGHT", -14, 48 + URL_H + 26)
@@ -497,17 +497,17 @@ local function build()
 
     local close = S.Button(frame, 80)
     close:SetPoint("BOTTOMRIGHT", -14, 12)
-    close.label:SetText("Close")
+    close.label:SetText("닫기")
     close:SetScript("OnClick", function() frame:Hide() end)
 
     frame.select = S.Button(frame, 120)
     frame.select:SetPoint("RIGHT", close, "LEFT", -8, 0)
-    frame.select.label:SetText("Select report")
+    frame.select.label:SetText("신고 내용 선택")
     frame.select:SetScript("OnClick", function() BugReport.Select() end)
 
     local clear = S.Button(frame, 70)
     clear:SetPoint("RIGHT", frame.select, "LEFT", -8, 0)
-    clear.label:SetText("Clear")
+    clear.label:SetText("지우기")
     clear:SetScript("OnClick", function() BugReport.Clear() end)
 end
 
@@ -560,6 +560,6 @@ function BugReport.Select()
     frame.copied = true
     frame.details.box:SetFocus()
     frame.details.box:HighlightText()
-    frame.hint:SetText("Selected: press Ctrl+C to copy")
+    frame.hint:SetText("선택됨: Ctrl+C로 복사하세요")
     return text
 end

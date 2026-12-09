@@ -15,14 +15,14 @@ local G = CP.Gather
 local S = CP.Style
 
 -- The game's gathering bands over a node's skill: orange, yellow and green end this far over it.
-local BANDS = { { 25, "orange" }, { 50, "yellow" }, { 100, "green" } }
+local BANDS = { { 25, "주황" }, { 50, "노랑" }, { 100, "초록" } }
 
 -- Fishing bites: the first skill that lands any sits this far under the water's level, and
 -- every bite lands this far over it (Gather.LandChance).
 local FIRST_BITE, ALL_BITES = 5, 95
 
 -- What each node is counted in, per profession.
-local UNIT = { [G.MINING] = "veins", [G.HERBALISM] = "herbs" }
+local UNIT = { [G.MINING] = "광맥", [G.HERBALISM] = "약초" }
 
 local function readable(v)
     return v ~= nil and not (issecretvalue and issecretvalue(v))
@@ -49,7 +49,7 @@ local function money(copper)
 end
 WT.Money = money
 
-WT.EACH, WT.SEEN_SEP = " each", " · "
+WT.EACH, WT.SEEN_SEP = " 개당", " · "
 
 -- An Auction line's price, as Daylight UI's tooltip shows it: "<coins> each", then
 -- " · Seen 22 h ago" when `seen` (Pricing.Seen) has its age.
@@ -160,7 +160,7 @@ local function skillUp(prof, rank, need)
     local cap = G.MaxRank(prof)
     if cap and rank >= cap then return nil end
     for _, band in ipairs(BANDS) do
-        if rank < need + band[1] then return ("%s until %d"):format(band[2], need + band[1]) end
+        if rank < need + band[1] then return ("%s %d까지"):format(band[2], need + band[1]) end
     end
     return nil
 end
@@ -192,11 +192,11 @@ function WT.Lines(entry)
 
     local head, out = {}, {}
     local up = can and not pool and skillUp(prof, rank, need)
-    if up then head[#head + 1] = { "Skill-up", up, c.warn, c.label } end
+    if up then head[#head + 1] = { "숙련도 상승", up, c.warn, c.label } end
 
     local _, price, _, source, age = CP.Pricing.SaleValue(top.item)
     local priced = readable(price) and price and price > 0
-    local unit = UNIT[prof] or "nodes"
+    local unit = UNIT[prof] or "노드"
 
     -- One block per item: the top one always, the rest only when a guide needs them.
     local guideLines = #head > 0 or land ~= nil
@@ -207,19 +207,19 @@ function WT.Lines(entry)
             for j, l in ipairs(g.lines) do
                 local last = j == #g.lines
                 if can then
-                    local left = l.of and ("%s needs %d %s"):format(l.name, l.need, itemName(l.of))
-                        or ("%s needs %d"):format(l.name, l.need)
+                    local left = l.of and ("%s 필요 %d (%s)"):format(l.name, l.need, itemName(l.of))
+                        or ("%s 필요 %d"):format(l.name, l.need)
                     local right
                     if last then
-                        right = ("have %d"):format(g.have)
+                        right = ("보유 %d"):format(g.have)
                         if not pool and g.gather > 0 then
                             right = right .. (" · ~%d %s"):format(math.ceil(g.gather / it.each - 1e-9), unit)
                         end
                     end
                     lines[#lines + 1] = { left, right or "", c.text, last and countColour(g.have, g.need) or c.label }
                 elseif not pool then
-                    lines[#lines + 1] = { ("%s needs %d %s"):format(l.name, l.need, itemName(l.of or it.item)),
-                        last and ("have %d"):format(g.have) or "", c.muted, c.muted }
+                    lines[#lines + 1] = { ("%s 필요 %d (%s)"):format(l.name, l.need, itemName(l.of or it.item)),
+                        last and ("보유 %d"):format(g.have) or "", c.muted, c.muted }
                 end
             end
         end
@@ -227,11 +227,11 @@ function WT.Lines(entry)
             guideLines = guideLines or #lines > 0
             local shows = i > 1 or #head > 0 or #lines > 0 or land ~= nil
             if shows and (can or pool) then
-                local right = pool and ("%d%%"):format(math.floor(it.chance + 0.5)) or ("~%.1f each"):format(it.each)
+                local right = pool and ("%d%%"):format(math.floor(it.chance + 0.5)) or ("개당 ~%.1f"):format(it.each)
                 out[#out + 1] = { itemName(it.item), right, can and c.text or c.muted, can and c.label or c.muted }
             end
             if i == 1 and priced then
-                out[#out + 1] = { "Auction", WT.Price(price, CP.Pricing.Seen(source, age)), c.label, c.text }
+                out[#out + 1] = { "경매장", WT.Price(price, CP.Pricing.Seen(source, age)), c.label, c.text }
             end
             for _, l in ipairs(lines) do out[#out + 1] = l end
         end
@@ -246,7 +246,7 @@ function WT.Lines(entry)
                 local short = total - CP.ItemTooltip.Have(it.item)
                 if short > 0 then
                     local casts = math.ceil(short / (land / 100 * it.each) - 1e-9)
-                    out[#out + 1] = { ("Casts for %d"):format(short), ("~%d"):format(casts), c.label, c.label }
+                    out[#out + 1] = { ("%d개를 위한 낚시 횟수"):format(short), ("~%d"):format(casts), c.label, c.label }
                 end
             end
         else

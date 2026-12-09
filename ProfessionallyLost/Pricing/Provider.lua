@@ -20,12 +20,12 @@ Pricing.config = {
     order = { "mogul", "daylight", "auctionator", "tsm", "auctioneer", "scan", "glowey" },
     names = {
         mogul = "DaylightMogul",
-        daylight = "Daylight UI's Auction House",
+        daylight = "Daylight UI 경매장",
         auctionator = "Auctionator",
         tsm = "TSM",
         auctioneer = "Auctioneer",
-        scan = "ProfLost's scan",
-        glowey = "Glowey's Recipes",
+        scan = "ProfLost 스캔",
+        glowey = "전문 기술",
     },
     mogulSource = "market",
     caller = "ProfessionallyLost",   -- Auctionator's callerID
@@ -38,8 +38,8 @@ Pricing.config = {
 
     -- Saved for Automatic: the order alone decides.
     automatic = "automatic",
-    automaticLabel = "Automatic",
-    notInstalled = "%s (not installed)",   -- a saved pick whose addon is gone
+    automaticLabel = "자동",
+    notInstalled = "%s (설치되지 않음)",   -- a saved pick whose addon is gone
 
     -- What the player picks from. The options list Automatic, ProfLost's scan, then the rest in
     -- this order. `reads`: the sources read first. `folders`: the addon folders that count it
@@ -52,9 +52,9 @@ Pricing.config = {
           folders = { "Auctionator" } },
         { key = "daylight", label = "Daylight UI", name = "Daylight UI", reads = { "mogul", "daylight" },
           folders = { "DaylightMogul", "DaylightUI_AuctionHouse" } },
-        { key = "glowey", label = "Glowey's Recipes", name = "Glowey's Recipes", reads = { "glowey" },
+        { key = "glowey", label = "전문 기술", name = "전문 기술", reads = { "glowey" },
           folders = { "DaylightRecipes" } },
-        { key = "scan", label = "Professionally Lost's Own", name = "ProfLost", reads = { "scan" } },
+        { key = "scan", label = "프로페셔널리 로스트 자체", name = "ProfLost", reads = { "scan" } },
     },
 
     -- The auction house's share of a sale while Daylight UI's AuctionPrices.CUT is absent.
@@ -62,7 +62,7 @@ Pricing.config = {
 
     -- Daylight UI's Auction House module (DaylightUI:GetModule) and its tooltip's age words.
     daylightModule = "AuctionHouse",
-    seen = "Seen %s ago",
+    seen = "%s 전에 확인됨",
 
     -- Staple materials: any one priced means a source with no count of its own has data.
     staples = { 2589, 2592, 4306, 2770, 2771, 2318, 2319, 2447, 765, 2835 },
@@ -434,15 +434,15 @@ function Pricing.ChoiceNote()
     local gone = Pricing.FellBack()
     if gone then
         local _, name = Pricing.AddonSource()
-        return ("%s isn't loaded, so prices come from %s first."):format(gone, name or config.names.scan)
+        return ("%s이(가) 로드되지 않아 %s의 가격을 우선 사용합니다."):format(gone, name or config.names.scan)
     end
     if not picked() then
         local _, name = Pricing.AddonSource()
-        return ("Automatic: prices come from %s first. Other addons' prices fill gaps."):format(name or config.names.scan)
+        return ("자동: %s의 가격을 우선 사용합니다. 다른 애드온의 가격이 빈틈을 채웁니다."):format(name or config.names.scan)
     end
     local c = choiceBy[picked()]
-    if c.key == "scan" then return "ProfLost scans at the auction house. Other addons' prices fill gaps." end
-    return ("Prices come from %s first. Other addons' prices fill gaps."):format(c.name)
+    if c.key == "scan" then return "ProfLost가 경매장에서 스캔합니다. 다른 애드온의 가격이 빈틈을 채웁니다." end
+    return ("%s의 가격을 우선 사용합니다. 다른 애드온의 가격이 빈틈을 채웁니다."):format(c.name)
 end
 
 -- Prices ---------------------------------------------------------------------------
@@ -649,22 +649,14 @@ local fishSet
 local POOL_CATCH = 80
 local ALSO_FROM_NODES = 20
 
--- Open water's loot is every item players fished up there. An item counts as a catch in a zone
--- where it is at least this percent of what is fished up. The rare finds sit at 3% or under (a
--- potion, Message in a Bottle, Battered Chest) and Gaffer Jack at 6%; the least common catch is
--- Big-mouth Clam at 8%.
-Pricing.OPEN_WATER_CATCH = 7
-
 -- True for an item the player can fish up reliably: a fish, or Stranglekelp. Rare finds
--- (crates, wreckage, a patch of Elemental Water, a potion in open water) are not.
+-- (crates, wreckage, a patch of Elemental Water) are not.
 function Pricing.IsFish(itemID)
     if not fishSet then
         fishSet = {}
         local D = CP.GatherData
         for _, z in pairs(D and D.zones or {}) do
-            for _, l in ipairs(z.fish and D.loot[z.fish.loot] or {}) do
-                if l[2] >= Pricing.OPEN_WATER_CATCH then fishSet[l[1]] = true end
-            end
+            for _, l in ipairs(z.fish and D.loot[z.fish.loot] or {}) do fishSet[l[1]] = true end
         end
         for _, n in pairs(D and D.nodes or {}) do
             if n[4] == FISHING then

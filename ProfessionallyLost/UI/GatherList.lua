@@ -35,8 +35,8 @@ local FEED_ARROW_X = 20   -- a feed line's arrow, under its "Fish in" heading's 
 local PULSE_ALPHA = 0.4  -- the pulsing header's fill at full
 
 local PROF_NAME = {
-    [Gather.SKINNING] = "Skinning", [Gather.MINING] = "Mining", [Gather.HERBALISM] = "Herbalism",
-    [Gather.COOKING] = "Cooking", [Gather.FISHING] = "Fishing",
+    [Gather.SKINNING] = "무두질", [Gather.MINING] = "채광", [Gather.HERBALISM] = "약초채집",
+    [Gather.COOKING] = "요리", [Gather.FISHING] = "낚시",
 }
 local PROF_ORDER = {
     [Gather.SKINNING] = 1, [Gather.MINING] = 2, [Gather.HERBALISM] = 3,
@@ -105,9 +105,9 @@ GatherList.head = head
 -- opens the zone menu (GatherList.ZoneMenu). While a picked zone is listed, a right click
 -- follows the player again (GatherList.SetZone). It covers the name's own width
 -- (GatherList.FitTitle).
-GatherList.ZONE_TIP = { "Plan another zone", "See what you can gather there before you go." }
-GatherList.BACK_LINE = "Right-click: back to %s"
-GatherList.BACK_HERE = "your zone"
+GatherList.ZONE_TIP = { "다른 지역 계획", "가기 전에 그곳에서 무엇을 채집할 수 있는지 확인하세요." }
+GatherList.BACK_LINE = "오른쪽 클릭: %s(으)로 돌아가기"
+GatherList.BACK_HERE = "현재 지역"
 local function zoneTip(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
     GameTooltip:SetText(GatherList.ZONE_TIP[1], 1, 1, 1)
@@ -164,7 +164,7 @@ end
 
 -- What the header's note says about the route.
 GatherList.ROUTE_NOTES = {
-    off = "Route is off", inside = "No route in a dungeon", none = "No route here", solving = "Finding a route",
+    off = "경로 꺼짐", inside = "던전에는 경로가 없습니다", none = "이곳에는 경로가 없습니다", solving = "경로를 찾는 중",
 }
 
 -- What the header shows past the zone's name: where the player really is, and whether
@@ -175,7 +175,7 @@ GatherList.place, GatherList.inside = nil, false
 -- The panel lists it in place of the player's zone, and the header's note names where the
 -- player is. Refresh sets `away` (true while it lists a picked zone), `here`
 -- (the player's own zone) and `hereName` (that zone's name, for the note).
-GatherList.YOU_IN = "You're in %s"
+GatherList.YOU_IN = "현재 위치: %s"
 GatherList.away, GatherList.here, GatherList.hereName = false, nil, nil
 
 -- The picked zone, or nil while the panel follows the player. A zone the data no longer
@@ -254,8 +254,8 @@ function GatherList.NoteTexts()
         out[#out + 1] = ""
     else
         if place then
-            for _, r in ipairs(parts) do out[#out + 1] = ("in %s · %s"):format(place, r) end
-            out[#out + 1] = "in " .. place
+            for _, r in ipairs(parts) do out[#out + 1] = ("%s에 있음 · %s"):format(place, r) end
+            out[#out + 1] = place .. "에 있음"
         end
         for _, r in ipairs(parts) do out[#out + 1] = r end
     end
@@ -348,10 +348,10 @@ GatherList.Dim = dim
 
 local function zoneName(zone)
     local info = C_Map.GetMapInfo(zone)
-    return info and info.name or "another zone"
+    return info and info.name or "다른 지역"
 end
 
-GatherList.MODE_LABEL = { level = "Follow the guide", farm = "Farm: pick what to gather" }
+GatherList.MODE_LABEL = { level = "가이드 따르기", farm = "파밍: 채집할 것 고르기" }
 GatherList.FOLLOW_MAX = 2      -- names on the Follow the guide line
 
 -- What a Follow the guide route follows in `zone`: the names of the herbs, ore, leathers and
@@ -381,8 +381,8 @@ local function followWidth()
     return w
 end
 
-GatherList.FOLLOW_HEAD = "Following the guide"
-GatherList.FOLLOW_NONE = "nothing to gather here"
+GatherList.FOLLOW_HEAD = "가이드 따르는 중"
+GatherList.FOLLOW_NONE = "여기엔 채집할 것이 없습니다"
 GatherList.FOLLOW_DROP = { "^Raw " }   -- words a name drops to stay short
 
 local function shortName(name)
@@ -396,7 +396,7 @@ local function fit(text, width)
     return text:sub(1, math.max(1, width - 3)) .. "..."
 end
 
--- The "Following the guide" lines: the heading, up to FOLLOW_MAX short names one per
+-- The "가이드 따르는 중" lines: the heading, up to FOLLOW_MAX short names one per
 -- line, then "+N more" on the last name's line, or its own when that would run long.
 -- No line is longer than the longest radio label.
 function GatherList.FollowLines(names)
@@ -429,8 +429,8 @@ end
 -- CP.charDB.panelProf (a skill line id; nil is All). The choices are the gathering
 -- professions the character has, then the guided crafting professions it has, whose
 -- vendor patterns belong to them.
-GatherList.ALL_LABEL = "All professions"
-GatherList.SHOW_HEADER = "Show"
+GatherList.ALL_LABEL = "모든 전문 기술"
+GatherList.SHOW_HEADER = "표시"
 
 function GatherList.PanelProfs()
     local out, seen, ids = {}, {}, {}
@@ -484,7 +484,7 @@ function GatherList.EmptyText()
         for _, p in ipairs(GatherList.PanelProfs()) do
             if p.id == pick then
                 local craft = GatherList.CraftPick() and GatherList.CraftEmptyText(pick, p.name)
-                return craft or ("Nothing for %s here."):format(p.name)
+                return craft or ("여기에는 %s에 필요한 것이 없습니다."):format(p.name)
             end
         end
     end
@@ -498,8 +498,8 @@ end
 -- The list's line with no rows and no profession picked. An outdoor zone always gives a
 -- gathering skill a line (its skill-ups, or why not), so EMPTY_NONE is for a dungeon or a
 -- zone with nothing to gather at all.
-GatherList.EMPTY_LEARN = "Learn Herbalism, Mining or Skinning to gather here."
-GatherList.EMPTY_NONE = "No herbs, ore or beasts to skin here."
+GatherList.EMPTY_LEARN = "이곳에서 채집하려면 약초학, 채광, 또는 무두질을 배우세요."
+GatherList.EMPTY_NONE = "이곳에는 약초도, 광석도, 가죽을 벗길 짐승도 없다."
 
 -- The panel's own entries at the top of its menu: one profession or all (radios), and the
 -- guide window's button when the panel stands alone.
@@ -530,21 +530,21 @@ end
 -- route follows; its ticks stay saved for Farm. Farm ticks this zone's herbs and ore and
 -- every leather this zone's beasts drop, and offers the reset. Each profession's section shows
 -- only when the player has it; with none, one line says to learn one.
-GatherList.ROUTE_LEARN = "No Mining, Herbalism or Skinning"
+GatherList.ROUTE_LEARN = "채광, 약초 채집, 무두질 불가"
 
 -- While the route pin is off, the menu's top line says so and every other entry is greyed.
-GatherList.ROUTE_OFF = "Route is off: click the pin to show it"
+GatherList.ROUTE_OFF = "경로가 벗어났습니다. 핀을 클릭하여 경로를 표시하세요."
 
 -- The dim header over the herb, ore and leather ticks: a tick is saved and holds in any zone
 -- that gives the item, though the menu lists only this zone's.
-GatherList.TICKS_HEADER = "Picks are kept for other zones"
+GatherList.TICKS_HEADER = "픽(선택 항목)은 다른 구역을 위해 보관됩니다."
 
 local function routeEntries(root)
     local zone = GatherList.PickedZone() or Gather.PlayerZone()
     local info = zone and C_Map.GetMapInfo(zone)
     local on = GatherList.RouteOn()
     if on then
-        root[MENU.title](root, info and info.name and ("Gathering route: " .. info.name) or "Gathering route")
+        root[MENU.title](root, info and info.name and ("수집 경로: " .. info.name) or "수집 경로")
     else
         root[MENU.title](root, GatherList.ROUTE_OFF)
     end
@@ -584,7 +584,7 @@ local function routeEntries(root)
     -- ticks are saved by name and item, so they hold when the player enters another zone.
     add("title", dim(GatherList.TICKS_HEADER))
     local any = false
-    for _, prof in ipairs({ { Gather.MINING, "Mining" }, { Gather.HERBALISM, "Herbalism" } }) do
+    for _, prof in ipairs({ { Gather.MINING, "채광" }, { Gather.HERBALISM, "약초채집" } }) do
         local nodes = skills[prof[1]] and zone and Gather.RouteNodes(prof[1], zone) or {}
         if #nodes > 0 then
             any = true
@@ -608,7 +608,7 @@ local function routeEntries(root)
         local mats = GatherList.FarmLeathers(zone, skills)
         if #mats > 0 then
             any = true
-            add("title", "Skinning")
+            add("title", "무두질")
             for _, mat in ipairs(mats) do
                 stay(add("check", mat.label,
                     function(item) return not Gather.SkinUnticked(item) end,
@@ -621,7 +621,7 @@ local function routeEntries(root)
             end
         end
     end
-    if not any then add("title", "Nothing to gather mapped here") end
+    if not any then add("title", "여기에는 지도에 표시된 채집물이 없습니다") end
     -- Worded by the professions the player has.
     local kind = Gather.ResetKind(skills)
     if kind then
@@ -635,7 +635,7 @@ end
 -- The menu: the route's entries, then the panel's own (profession filter, guide button).
 local function generate(_, root)
     if not menuReady(root) then
-        CP:Print("The route filter can't open on this client.")
+        CP:Print("이 클라이언트에서는 경로 필터를 열 수 없습니다.")
         return
     end
     routeEntries(root)
@@ -756,7 +756,7 @@ GatherList.Generate = generate
 -- zone's line carries a dim hint of what it holds for the player's gathering skills: the
 -- skill range its herbs, ore or beasts span ("Skinning 230-300"). A zone with nothing for
 -- those skills names its biggest gathering profession instead, so every line says something.
-GatherList.ZONE_HERE = "Where I am"
+GatherList.ZONE_HERE = "현재 위치"
 
 local ZONE_TYPE = 3   -- Enum.UIMapType.Zone
 
@@ -764,7 +764,7 @@ local ZONE_TYPE = 3   -- Enum.UIMapType.Zone
 local ZONE_PROFS = { Gather.SKINNING, Gather.MINING, Gather.HERBALISM }
 GatherList.ZONE_PROFS = ZONE_PROFS
 
--- "Skinning 230-300", or "Mining 65" when the zone's targets all need the same skill.
+-- "Skinning 230-300", or "채광 65" when the zone's targets all need the same skill.
 function GatherList.RangeText(zone, prof)
     local lo, hi = Gather.ZoneRange(zone, prof)
     if not lo then return nil end
@@ -1007,7 +1007,7 @@ local function itemTip(self)
         return
     end
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    S.ItemTip(GameTooltip, itemID)
+    GameTooltip:SetHyperlink("item:" .. itemID)
     -- A cloth row adds where to farm it under the item.
     for _, l in ipairs(line.kind == "item" and line.tip or {}) do tipLine(l) end
     GameTooltip:Show()
@@ -1279,7 +1279,7 @@ GatherList.Pct = pct   -- "20%", "4.5%": a chance as the panel shows it
 
 -- A source whose chances come from its level, not the data or the player's skins.
 GatherList.ESTIMATED = "estimated"
-GatherList.ESTIMATED_TIP = "Chances estimated from classic beasts of its level"
+GatherList.ESTIMATED_TIP = "같은 레벨 클래식 야수 기준으로 추정한 확률"
 
 -- `zone`'s water as ranks: `from` lands the first bite, `all` lands every bite, the player's
 -- lure or pole counted (Fishing.LandRange). Nil for a zone without fishing water.
@@ -1301,7 +1301,7 @@ end
 -- { label, value, color }.
 local function fishText(src, row, reach)
     if src.locked and reach then
-        return ("from Fishing %d"):format(reach.from),
+        return ("낚시 %d부터"):format(reach.from),
             { { CP.Fishing.CATCH_LABEL, CP.Fishing.CatchFrom(reach.from, reach.all), S.color.bad } }
     end
     local parts, tip = { pct(src.chance) }, {}
@@ -1311,8 +1311,8 @@ local function fishText(src, row, reach)
     local short = row and row.need and row.need - (row.have or 0) or 0
     if short > 0 and land > 0 then
         local casts = CP.Fishing.CastsFor(short, src.chance, land, src.avg)
-        parts[#parts + 1] = ("~%d %s"):format(casts, casts == 1 and "cast" or "casts")
-        tip[#tip + 1] = { ("Casts for %d"):format(short), ("~%d"):format(casts) }
+        parts[#parts + 1] = ("~%d회"):format(casts)
+        tip[#tip + 1] = { ("%d개를 위한 낚시 횟수"):format(short), ("~%d"):format(casts) }
     end
     return table.concat(parts, " · "), tip
 end
@@ -1327,22 +1327,22 @@ function GatherList.SourceText(src, row, reach)
         parts[#parts + 1] = src.minLevel == src.maxLevel and ("lvl %d"):format(src.minLevel)
             or ("lvl %d-%d"):format(src.minLevel, src.maxLevel)
         if src.skill and src.skillMax and src.skillMax > src.skill then
-            tip[#tip + 1] = ("Needs skill %d to %d to loot, by the corpse's level"):format(src.skill, src.skillMax)
+            tip[#tip + 1] = ("사체 레벨에 따라 약탈에 숙련 %d~%d 필요"):format(src.skill, src.skillMax)
         elseif src.skill and src.skill > 1 then
-            tip[#tip + 1] = ("Needs skill %d to loot"):format(src.skill)
+            tip[#tip + 1] = ("약탈에 숙련 %d 필요"):format(src.skill)
         end
     elseif src.kind == "node" then
-        parts[#parts + 1] = ("skill %d"):format(src.skill)
+        parts[#parts + 1] = ("숙련 %d"):format(src.skill)
     end
     parts[#parts + 1] = pct(src.chance)
     if src.how == "estimated" then
         parts[#parts + 1] = GatherList.ESTIMATED
         tip[#tip + 1] = GatherList.ESTIMATED_TIP
-    elseif src.how == "recorded" then
-        tip[#tip + 1] = ("From %d of your skins"):format(src.skins or 0)
+    elseif src.how == "기록된" then
+        tip[#tip + 1] = ("보유하신 스킨 %d개 중에서"):format(src.skins or 0)
     end
-    if src.avg and src.avg >= 1.5 then tip[#tip + 1] = ("About %.1f each time it drops"):format(src.avg) end
-    tip[#tip + 1] = ("%s chance per %s"):format(pct(src.chance), src.kind == "mob" and "corpse" or "node")
+    if src.avg and src.avg >= 1.5 then tip[#tip + 1] = ("드롭될 때마다 약 %.1f개"):format(src.avg) end
+    tip[#tip + 1] = ("%s 확률 (%s당)"):format(pct(src.chance), src.kind == "mob" and "corpse" or "node")
     return table.concat(parts, " · "), tip
 end
 
@@ -1353,7 +1353,7 @@ function GatherList.AddMixTip(tip, zone, src)
     if src.kind ~= "node" or not src.entry then return end
     local lines = Gather.MixLines(zone, src.entry)
     if #lines == 0 then return end
-    tip[#tip + 1] = "Some spots here spawn one of:"
+    tip[#tip + 1] = "이곳의 일부 지점에는 다음 중 하나가 나타납니다:"
     for i = 1, math.min(#lines, GatherList.MIX_LINES) do tip[#tip + 1] = lines[i].text end
 end
 
@@ -1385,7 +1385,7 @@ function GatherList.MarkOnMap(zone, x, y, name)
     C_Map.SetUserWaypoint({ uiMapID = zone, position = CreateVector2D(x, y) })
     C_SuperTrack.SetSuperTrackedUserWaypoint(false)
     local info = C_Map.GetMapInfo(zone)
-    CP:Print(("Marked on the map: %s, %s (%.1f, %.1f)."):format(name, info and info.name or "?", x * 100, y * 100))
+    CP:Print(("지도에 표시됨: %s, %s (%.1f, %.1f)."):format(name, info and info.name or "?", x * 100, y * 100))
 end
 
 -- A row's pin: a waypoint, or only a mark on the map when `mark` is set or the point lies in
@@ -1413,9 +1413,9 @@ local function toGrind(row, mark)
         local spot = CP.Route.GrindSpots(CP.Route.Points(zone, { row }, nil, "mob", level), z.w, z.h, nil, 1, from,
             zone)[1]
         if spot then
-            placeAt(zone, spot.x, spot.y, "Grind spot: " .. spot.name, mark)
+            placeAt(zone, spot.x, spot.y, "사냥터: " .. spot.name, mark)
         else
-            CP:Print("No grind spot for that here.")
+            CP:Print("여기에는 해당하는 사냥터가 없습니다.")
         end
     end
 end
@@ -1471,7 +1471,7 @@ end
 function GatherList.SpotLevels(spot)
     local _, low, high = spotCreatures(spot)
     local lv = span(low, high)
-    return lv and "Level " .. lv or "Grind spot"
+    return lv and "레벨 " .. lv or "사냥터"
 end
 
 -- An item's icon in a line of text, then `text`.
@@ -1544,64 +1544,14 @@ function GatherList.SpotDetail(zone, spot, head, chances)
     return out
 end
 
--- The materials crafting profession `pick` uses, { [item] = true }: every reagent its guide's
--- recipes take, in reach or not (guide.items), and what Mining smelts a used bar from,
--- SMELT_DEPTH deep. Nil for a gathering profession or a pick with no guide.
-GatherList.SMELT_DEPTH = 3
-local usesOf = {}
-
-function GatherList.CraftUses(pick)
-    local guide = pick and not PROF_ORDER[pick] and CP.Guides and CP.Guides[pick]
-    if not guide then return nil end
-    if usesOf[pick] then return usesOf[pick] end
-    local uses = {}
-    local function add(item, depth)
-        if uses[item] then return end
-        uses[item] = true
-        if depth >= GatherList.SMELT_DEPTH then return end
-        for _, smelt in ipairs(CP.Farm.SmeltsOf(item) or {}) do
-            for _, pair in ipairs(smelt.r.reagents or {}) do add(pair[1], depth + 1) end
-        end
-    end
-    for item in pairs(guide.items or {}) do add(item, 0) end
-    usesOf[pick] = uses
-    return uses
-end
-
--- True when grind spot `spot` drops an item in `uses`.
-local function spotUses(spot, uses)
-    for item in pairs(spot.items or {}) do
-        if uses[item] then return true end
-    end
-    return false
-end
-
--- True when node `entry` gives an item in `uses`.
-local function nodeUses(entry, uses)
-    local D = CP.GatherData
-    local n = D.nodes[entry]
-    for _, drop in ipairs(n and D.loot[n[3]] or {}) do
-        if uses[drop[1]] then return true end
-    end
-    return false
-end
-
 -- The map's grind spots for the player's zone, by profession: { [prof] = { line } },
 -- and a string that changes when they do. Each spot's first line carries its rank among
 -- its profession's spots shown here (best is "#1"), with the spot's levels and drop
--- chances; SpotDetail's lines follow it. With `uses` (CraftUses), only the spots that drop
--- one of its items list.
-function GatherList.SpotLines(zone, uses)
+-- chances; SpotDetail's lines follow it.
+function GatherList.SpotLines(zone)
     local spots, at = CP.RouteMap.Spots()
     local out, sig = {}, {}
     if not zone or at ~= zone then return out, "" end
-    if uses then
-        local kept = {}
-        for _, spot in ipairs(spots) do
-            if spotUses(spot, uses) then kept[#kept + 1] = spot end
-        end
-        spots = kept
-    end
     local shown = {}
     for i, spot in ipairs(spots) do
         local rank = spot.rank or i
@@ -1610,7 +1560,7 @@ function GatherList.SpotLines(zone, uses)
         shown[prof] = (shown[prof] or 0) + 1
         local head = { kind = "source", rank = ("#%d"):format(shown[prof]), src = { name = spot.name },
             text = GatherList.SpotLevels(spot), spot = spot,
-            pin = spotPin(zone, spot, ("Grind spot %d: %s"):format(shown[prof], CP.RouteMap.SpotFor(spot))) }
+            pin = spotPin(zone, spot, ("사냥터 %d: %s"):format(shown[prof], CP.RouteMap.SpotFor(spot))) }
         table.insert(out[prof], head)
         for _, l in ipairs(GatherList.SpotDetail(zone, spot, head, true)) do table.insert(out[prof], l) end
         sig[#sig + 1] = ("%d:%.4f,%.4f"):format(rank, spot.x, spot.y)
@@ -1721,23 +1671,20 @@ end
 -- "5 spawns" or "1 node": `n` rounded, with `word` pluralised.
 local function countWord(n, word)
     n = math.floor(n + 0.5)
-    return ("%d %s%s"):format(n, word, n == 1 and "" or "s")
+    return ("%d%s"):format(n, word)
 end
 
 -- Farm's herbs and ore: one line for each node kind the loop visits in `zone`, lowest
--- skill first, with how many stand there. With `uses` (CraftUses), only the nodes that give
--- one of its items.
-function GatherList.NodeLines(zone, skills, uses)
+-- skill first, with how many stand there.
+function GatherList.NodeLines(zone, skills)
     local out = {}
     for _, r in ipairs(zone and Gather.SkillRows(zone, skills) or {}) do
         local src = r.sources[1]
-        if not uses or nodeUses(src.entry, uses) then
-            local tip = { src.name, ("Needs %s %d"):format(PROF_NAME[src.prof] or "skill", src.skill) }
-            GatherList.AddMixTip(tip, zone, src)
-            out[#out + 1] = { kind = "source", prof = src.prof, src = src, text = src.name, skill = src.skill,
-                info = ("skill %d · %s"):format(src.skill, countWord(Gather.Spawns(zone, "nodes", src.entry), "node")),
-                tip = tip }
-        end
+        local tip = { src.name, ("Needs %s %d"):format(PROF_NAME[src.prof] or "skill", src.skill) }
+        GatherList.AddMixTip(tip, zone, src)
+        out[#out + 1] = { kind = "source", prof = src.prof, src = src, text = src.name, skill = src.skill,
+            info = ("숙련 %d · %s"):format(src.skill, countWord(Gather.Spawns(zone, "nodes", src.entry), " 노드")),
+            tip = tip }
     end
     table.sort(out, function(a, b)
         if a.skill ~= b.skill then return a.skill < b.skill end
@@ -1751,7 +1698,7 @@ end
 -- The Cloth section: one row per cloth the guides need that the player's zone gives at
 -- their level (Gather.Cloth).
 GatherList.CLOTH_KEY = "cloth"
-GatherList.CLOTH_TITLE = "Cloth"
+GatherList.CLOTH_TITLE = "옷감"
 
 -- The cloth the section lists, as Gather.ClothRows' `items`, and the needs behind its counts:
 -- items, needs, soon. Follow the guide lists what the guides need (one picked crafting
@@ -1785,22 +1732,22 @@ end
 
 -- "humanoids 36-47": what drops a cloth here and their levels.
 function GatherList.ClothWho(c)
-    local who = Gather.CLOTH_KINDS[c.kind] or "creatures"
+    local who = Gather.CLOTH_KINDS[c.kind] or "생물"
     return c.lo == c.hi and ("%s %d"):format(who, c.lo) or ("%s %d-%d"):format(who, c.lo, c.hi)
 end
 
 -- "#1 Bloodsail Warlock, level 40-45 (45, 61)": a cloth spot, its rank and where it is.
 function GatherList.ClothSpotText(i, s)
     local lv = s.lo == s.hi and tostring(s.lo) or ("%d-%d"):format(s.lo, s.hi)
-    return ("#%d %s, level %s (%d, %d)"):format(i, s.name, lv, math.floor(s.x * 100 + 0.5), math.floor(s.y * 100 + 0.5))
+    return ("#%d %s, 레벨 %s (%d, %d)"):format(i, s.name, lv, math.floor(s.x * 100 + 0.5), math.floor(s.y * 100 + 0.5))
 end
 
 -- The tooltip lines under a cloth row's item: the pool, then its best spots.
 function GatherList.ClothTip(c)
     local who = GatherList.ClothWho(c)
-    local rate = c.perKill >= 1 and ("about %.1f a kill"):format(c.perKill)
-        or ("about 1 in %d kills"):format(math.max(1, math.floor(1 / c.perKill + 0.5)))
-    local tip = { ("%s%s drop it here: %s"):format(who:sub(1, 1):upper(), who:sub(2), rate), "Best spots:" }
+    local rate = c.perKill >= 1 and ("처치당 약 %.1f개"):format(c.perKill)
+        or ("약 %d번 처치당 1개"):format(math.max(1, math.floor(1 / c.perKill + 0.5)))
+    local tip = { ("여기서 %s이(가) 떨어뜨립니다: %s"):format(who, rate), "추천 장소:" }
     for i, s in ipairs(c.spots) do tip[#tip + 1] = GatherList.ClothSpotText(i, s) end
     return tip
 end
@@ -1817,7 +1764,7 @@ function GatherList.ClothLines(zone, first)
     if #list == 0 then return out end
     local closed = (CP.db[GatherList.FoldKey()] or {})[GatherList.CLOTH_KEY]
     out[1] = { kind = "section", key = GatherList.CLOTH_KEY, closed = closed, text = GatherList.CLOTH_TITLE,
-               info = first and not farming and "have / need" or nil }
+               info = first and not farming and "보유 / 필요" or nil }
     if closed then return out end
     for _, c in ipairs(list) do
         local item, name = c.item, nameOf(c.item)
@@ -1854,19 +1801,19 @@ GatherList.CRAFT_TOP_RANK = 300
 -- The empty line for a picked crafting profession, by the gathering skill its unmet needs
 -- take; CRAFT_EMPTY_MIXED when they take more than one.
 GatherList.CRAFT_EMPTY = {
-    [Gather.HERBALISM] = "No herbs %s needs grow here.",
-    [Gather.MINING] = "No ore %s needs is mined here.",
-    [Gather.SKINNING] = "No leather %s needs drops here.",
+    [Gather.HERBALISM] = "%s에 필요한 약초는 여기서 자라지 않습니다.",
+    [Gather.MINING] = "%s에 필요한 광석은 여기서 캘 수 없습니다.",
+    [Gather.SKINNING] = "%s에 필요한 가죽은 여기서 얻을 수 없습니다.",
 }
-GatherList.CRAFT_EMPTY_MIXED = "Nothing %s needs to gather is here."
-GatherList.CRAFT_COLLECT_OFF = "Gather it yourself is off, so %s buys what it needs."
+GatherList.CRAFT_EMPTY_MIXED = "%s에 필요한 채집물이 여기에 없습니다."
+GatherList.CRAFT_COLLECT_OFF = "'직접 채집'이 꺼져 있어서 %s은(는) 필요한 것을 구매합니다."
 
 function GatherList.LacksText(prof)
-    return ("You don't have %s. Buy it, or gather it on another character."):format(prof)
+    return ("%s이(가) 없습니다. 구매하거나 다른 캐릭터로 채집하세요."):format(prof)
 end
 
 function GatherList.ShortText(prof, rank)
-    return ("Needs %s %d to gather here."):format(prof, rank)
+    return ("여기서 채집하려면 %s %d 필요"):format(prof, rank)
 end
 
 -- The picked profession when it is a guided crafting one, else nil.
@@ -1983,7 +1930,7 @@ function GatherList.CraftLines(zone, pick, first)
     end
     out[1] = { kind = "section", key = pick, closed = closed,
                text = ("%s %d"):format(name, info and info.rank or 0),
-               info = first and "have / need" or nil }
+               info = first and "보유 / 필요" or nil }
     if closed then return out end
     for _, row in ipairs(list) do
         local note, tip = itemInfo(row), nil
@@ -2019,8 +1966,8 @@ function GatherList.CraftEmptyText(pick, name)
     return (count == 1 and GatherList.CRAFT_EMPTY[kind] or GatherList.CRAFT_EMPTY_MIXED):format(name)
 end
 
-GatherList.SKILLUPS_HEAD = "Skill-ups"
-GatherList.GUIDE_HEAD = "For your guides"
+GatherList.SKILLUPS_HEAD = "숙련도 상승"
+GatherList.GUIDE_HEAD = "내 가이드용"
 
 local GATHER_PROFS = { [Gather.SKINNING] = true, [Gather.MINING] = true, [Gather.HERBALISM] = true }
 
@@ -2102,10 +2049,10 @@ function GatherList.SkillUpLines(zone, prof, rank)
         local lv = t.kind == "mob" and span(t.minLevel, t.maxLevel)
         local spot = biggestSpot(zone, t)
         out[#out + 1] = { kind = "source", prof = prof, src = { name = t.name }, text = t.name, skill = s.req,
-            info = ("skill %d · %s%s"):format(s.req, lv and ("lvl " .. lv .. " · ") or "",
-                countWord(t.spawns, t.kind == "mob" and "spawn" or "node")),
+            info = ("숙련 %d · %s%s"):format(s.req, lv and ("lvl " .. lv .. " · ") or "",
+                countWord(t.spawns, t.kind == "mob" and " 스폰" or " 노드")),
             infoColor = CP.RouteMap.SKILL_COLOR[s.color],
-            tip = { t.name, lv and ("Level %s · %s %d to %d"):format(lv, PROF_NAME[prof], t.req, t.reqHi)
+            tip = { t.name, lv and ("레벨 %s · %s %d~%d"):format(lv, PROF_NAME[prof], t.req, t.reqHi)
                 or ("Needs %s %d"):format(PROF_NAME[prof], t.req) },
             pin = spot and spotPin(zone, spot, t.name) }
     end
@@ -2114,13 +2061,13 @@ end
 
 -- Why a gathering skill gets nothing in a zone, and where the gathering guide sends it instead.
 GatherList.WHY_NONE = {
-    [Gather.SKINNING] = "%s: no beasts to skin here",
-    [Gather.MINING] = "%s: no ore here",
-    [Gather.HERBALISM] = "%s: no herbs here",
+    [Gather.SKINNING] = "%s: 여기에는 가죽을 벗길 짐승이 없습니다",
+    [Gather.MINING] = "%s: 여기에는 광석이 없습니다",
+    [Gather.HERBALISM] = "%s: 여기에는 약초가 없습니다",
 }
-GatherList.WHY_GREY = "%s: grey here at %d"
-GatherList.WHY_HIGH = "%s: needs %d here (you're %d)"
-GatherList.BETTER = "Better for you: %s"
+GatherList.WHY_GREY = "%s: %d부터 회색(숙련도 상승 없음)"
+GatherList.WHY_HIGH = "%s: 여기서는 %d 필요 (현재 %d)"
+GatherList.BETTER = "더 좋은 곳: %s"
 GatherList.BETTER_ZONES = 3   -- zones the Better for you line names at most
 
 -- Why `zone` gives `prof` no skill-ups at `rank`, or nil when it gives some.
@@ -2194,19 +2141,19 @@ end
 GatherList.FARM_MIN_CHANCE = 25      -- percent: a source this likely counts for a Best farm zone
 GatherList.FARM_CANDIDATES = 6       -- the most valuable materials looked up for better zones
 GatherList.FARM_SHOW = 3             -- materials and better zones named at most
-GatherList.FARM_HEAD_PROFIT = "Profit"
+GatherList.FARM_HEAD_PROFIT = "수익"
 GatherList.PROFIT_KEY = "profit"     -- the Profit section's fold key in farmClosed
-GatherList.FARM_HEAD_STALE = "Profit (Prices Stale - %dd old)"   -- the oldest shown auction price's age
+GatherList.FARM_HEAD_STALE = "수익 (가격 오래됨 - %d일 전)"   -- the oldest shown auction price's age
 GatherList.FARM_STALE_AGE = 86400    -- seconds: an auction price older than this is stale
 GatherList.FARM_AGE_UNIT = 86400     -- seconds in one unit of the stale heading's age
-GatherList.FARM_NONE = "No goods to sell here for your skills"
-GatherList.FARM_BETTER = "Best farm: %s"
+GatherList.FARM_NONE = "현재 숙련도로 여기서 팔 만한 물건이 없습니다"
+GatherList.FARM_BETTER = "최고의 파밍: %s"
 GatherList.FARM_BETTER_SHORT = "Best: %s"   -- the Best farm lead when the full text does not fit
 GatherList.FARM_EACH = "%s ea (%s)"
 -- A price's forms, longest first. A narrow row takes the first one that leaves its name room.
 GatherList.FARM_PRICE_FORMS = { "%s ea (%s)", "%s (%s)", "%s" }
-GatherList.TAG_AH, GatherList.TAG_VENDOR = "AH", "Vendor"
-GatherList.FARM_NO_PRICE = "no price yet"
+GatherList.TAG_AH, GatherList.TAG_VENDOR = "경매", "상점"
+GatherList.FARM_NO_PRICE = "가격 아직 없음"
 
 -- The forms of one price ("46s ea (AH)", "46s (AH)", "46s"), longest first.
 function GatherList.PriceForms(value, tag)
@@ -2231,7 +2178,7 @@ function GatherList.SalePrice(item)
     return nil, nil, false
 end
 
-GatherList.FARM_TIP_AH = "Auction"
+GatherList.FARM_TIP_AH = "경매장"
 
 -- The hover line of a Profit or Best farm row priced by Daylight UI's Auction House, in its
 -- tooltip's style: { "Auction", "<coins> each · Seen 22 h ago" } (WorldTips.Price).
@@ -2252,11 +2199,10 @@ end
 -- leaves after the cut (the order), `source` the auction source's key. The same goods Farm's sections
 -- list: leathers, herbs and ore the skills reach, Cooking's goods a creature here drops as a grind
 -- spot counts it (Gather.GrindSource, as the row's pin finds it), cloth and the fish in `items`.
--- With `uses` (CraftUses), only its items.
-function GatherList.FarmGoods(zone, items, skills, uses)
+function GatherList.FarmGoods(zone, items, skills)
     local seen, out = {}, {}
     local function add(item)
-        if item and item > 0 and not seen[item] and (not uses or uses[item]) then
+        if item and item > 0 and not seen[item] then
             seen[item] = true
             local value, tag, stale, age, net, source = GatherList.SalePrice(item)
             if not value then CP.ItemName(item) end
@@ -2305,15 +2251,11 @@ end
 -- for a Daylight UI price (SaleTip). The second value is true while a search
 -- still runs (Farm.FOUND then rebuilds the list). The third is the oldest auction price used, in
 -- seconds, or nil. A material whose item data has not loaded yet is asked for; its arrival
--- rebuilds the list with its vendor price. With `uses` (CraftUses), only its items.
-function GatherList.FarmBetter(zone, uses)
+-- rebuilds the list with its vendor price.
+function GatherList.FarmBetter(zone)
     local skills, level = Gather.Skills(), Gather.PlayerLevel()
     local cand = {}
-    local items = {}
     for _, item in ipairs(CP.Farm.Items(skills, level, GatherList.FARM_MIN_CHANCE)) do
-        if not uses or uses[item] then items[#items + 1] = item end
-    end
-    for _, item in ipairs(items) do
         local value, tag, _, age, net, source = GatherList.SalePrice(item)
         if value and value > 0 then
             cand[#cand + 1] = { item = item, value = value, tag = tag, age = age, net = net or value, source = source }
@@ -2345,7 +2287,7 @@ function GatherList.FarmBetter(zone, uses)
     return out, false, old
 end
 
--- Everything `zone` holds to gather, as each profession's range: "Skinning 1-95 · Mining 1-65".
+-- Everything `zone` holds to gather, as each profession's range: "무두질 1-95 · 채광 1-65".
 function GatherList.ZoneHas(zone)
     local parts = {}
     for _, prof in ipairs(ZONE_PROFS) do
@@ -2366,7 +2308,7 @@ function GatherList.FarmNav(item, zone)
 end
 
 -- Why Farm.Nearest found no spot for a row's `item` in `zone`: its `why`.
-GatherList.FARM_NAV_NONE = "No spot in %s has enough of it for you."
+GatherList.FARM_NAV_NONE = "%s에는 충분한 양이 있는 장소가 없습니다."
 function GatherList.FarmNavWhy(why, zone, item)
     if why and why.kind == "none" then return GatherList.FARM_NAV_NONE:format(zoneName(zone)) end
     return CP.GuideTab.NavWhy(why, item, zone)
@@ -2390,13 +2332,11 @@ end
 -- The lines Farm leads with in `zone`: the Profit section, in every outdoor zone. It lists the
 -- zone's dearest goods, or FARM_NONE when the skills gather nothing here to sell, then the
 -- other zones with the dearest materials (FarmBetter). Each row's pin goes to its material's
--- nearest spot in its zone (FarmNav). With `uses` (a picked crafting profession's CraftUses), it
--- lists only those items, and nothing when none is farmed here or elsewhere.
-function GatherList.WorthLines(zone, items, skills, uses)
+-- nearest spot in its zone (FarmNav).
+function GatherList.WorthLines(zone, items, skills)
     if not zone or Gather.IsInstance(zone) then return {} end
-    local goods = GatherList.FarmGoods(zone, items, skills, uses)
-    local better, waiting, old = GatherList.FarmBetter(zone, uses)
-    if uses and #goods == 0 and not (better and #better > 0) then return {} end
+    local goods = GatherList.FarmGoods(zone, items, skills)
+    local better, waiting, old = GatherList.FarmBetter(zone)
     local oldest = old
     for i = 1, math.min(#goods, GatherList.FARM_SHOW) do oldest = older(oldest, goods[i].age) end
     local stale = oldest and oldest > GatherList.FARM_STALE_AGE
@@ -2449,8 +2389,7 @@ end
 -- ore the loop visits and the fish the water gives. `fishLines`, the Fishing plan, opens the
 -- Fishing section, which shows even with no fish needed. The Cloth section sits after
 -- Skinning, Mining and Herbalism and before Cooking and Fishing (ClothLines). A picked
--- crafting profession's own section leads, above its Cloth (CraftLines). In Farm, a picked
--- crafting profession keeps Farm's sections, cut to the items it uses (CraftUses).
+-- crafting profession's own section leads, above its Cloth (CraftLines).
 function GatherList.Lines(items, skills, fishLines)
     local out, closed = {}, CP.db[GatherList.FoldKey()] or {}
     local sections, order = {}, {}
@@ -2461,11 +2400,8 @@ function GatherList.Lines(items, skills, fishLines)
         order[1] = Gather.FISHING
     end
     local farming = Gather.RouteFarming()
-    local pick = GatherList.PanelProf()
-    local uses = farming and GatherList.CraftUses(GatherList.CraftPick()) or nil
     for _, row in ipairs(items) do
-        if farming and row.prof == Gather.FISHING and GatherList.Listed(row) and CP.Pricing.IsFish(row.itemID)
-            and (not uses or uses[row.itemID]) then
+        if farming and row.prof == Gather.FISHING and GatherList.Listed(row) and CP.Pricing.IsFish(row.itemID) then
             -- Farm lists the real catches the water gives (Pricing.IsFish), as sellables with no guide need.
             row = setmetatable({ need = false, soon = false }, { __index = row })
         elseif not (row.need and not row.done and not farming and GatherList.Listed(row)) then
@@ -2480,8 +2416,8 @@ function GatherList.Lines(items, skills, fishLines)
         end
     end
     local spots
-    spots, GatherList.spotSig = GatherList.SpotLines(zone, uses)
-    for _, l in ipairs(farming and GatherList.NodeLines(zone, skills, uses) or {}) do
+    spots, GatherList.spotSig = GatherList.SpotLines(zone)
+    for _, l in ipairs(farming and GatherList.NodeLines(zone, skills) or {}) do
         spots[l.prof] = spots[l.prof] or {}
         table.insert(spots[l.prof], l)
     end
@@ -2508,15 +2444,16 @@ function GatherList.Lines(items, skills, fishLines)
         end
     end
     table.sort(order, function(a, b) return PROF_ORDER[a] < PROF_ORDER[b] end)
-    if pick and not uses then
+    local pick = GatherList.PanelProf()
+    if pick then
         local only = {}
         for _, key in ipairs(order) do
             if key == pick then only[#only + 1] = key end
         end
         order = only
     end
-    if farming and (not pick or uses) then
-        for _, l in ipairs(GatherList.WorthLines(zone, items, skills, uses)) do out[#out + 1] = l end
+    if farming and not pick then
+        for _, l in ipairs(GatherList.WorthLines(zone, items, skills)) do out[#out + 1] = l end
     end
     local clothDone = false
     local function addCloth()
@@ -2533,7 +2470,7 @@ function GatherList.Lines(items, skills, fishLines)
             -- (their rows, then their grind spots), each under a small heading; the column note
             -- sits on the guide-needs heading.
             local split = not farming and GATHER_PROFS[key] or false
-            local needInfo = i == 1 and #rows > 0 and (farming and "have" or "have / need") or nil
+            local needInfo = i == 1 and #rows > 0 and (farming and "have" or "보유 / 필요") or nil
             out[#out + 1] = { kind = "section", key = key, closed = closed[key],
                 text = ("%s %d"):format(PROF_NAME[key], skills[key] or 0),
                 info = not (split and #rows > 0) and needInfo
@@ -2600,7 +2537,7 @@ local function toNearest(rank, who)
         if target then
             CP.Waypoint.Place(target)
         else
-            CP:Print(("No known %s for %s."):format(who, CP.Fishing.RankName(rank)))
+            CP:Print(("알려진 %s이(가) 없습니다: %s."):format(who, CP.Fishing.RankName(rank)))
         end
     end
 end
@@ -2608,13 +2545,13 @@ end
 local function toSpot(zone)
     local spot = CP.Fishing.Spot(zone)
     if not spot then return nil end
-    return function() placeAt(zone, spot[1], spot[2], "Fishing pool") end
+    return function() placeAt(zone, spot[1], spot[2], "낚시 웅덩이") end
 end
 
 local RANK_TEXT = {
-    trainer = { "Train Journeyman Fishing", "trainer", "Any Fishing trainer teaches it." },
-    book = { "Buy Expert Fishing", "book vendor", "\"Expert Fishing - The Bass and You\" is sold in Booty Bay." },
-    quest = { "Artisan Fishing quest", "quest giver", "Nat Pagle in Dustwallow Marsh gives the quest." },
+    trainer = { "숙련 낚시 배우기", "trainer", "낚시 교관이라면 누구나 가르쳐 줍니다." },
+    book = { "전문 낚시 구매", "book vendor", "\"Expert Fishing - The Bass and You\"은(는) 무법항에서 판매합니다." },
+    quest = { "장인 낚시 퀘스트", "quest giver", "먼지진흙 습지의 내트 패글이 퀘스트를 줍니다." },
 }
 
 -- Plan lines for the Fishing section from Fishing.Plan's result.
@@ -2624,21 +2561,21 @@ function GatherList.FishLines(plan, zone, maxRank)
         return { { kind = "plan", text = t[1], info = ("at %d"):format(plan.rank.skill),
             tip = { t[3] }, pin = toNearest(plan.rank, t[2]) } }
     elseif plan.kind == "none" then
-        return { { kind = "plan", muted = true, text = "No water safe at your level to fish yet" } }
+        return { { kind = "plan", muted = true, text = "아직 레벨에 맞는 안전한 낚시터가 없습니다" } }
     end
     local out = {}
-    local where = plan.here and not GatherList.away and "Fish here" or ("Fish in %s"):format(zoneName(plan.zone))
-    local text = ("%s to %d"):format(where, maxRank)
+    local where = plan.here and not GatherList.away and "여기서 낚시" or ("%s에서 낚시"):format(zoneName(plan.zone))
+    local text = ("%s %d까지"):format(where, maxRank)
     local reach = plan.skill and { all = CP.Fishing.AllLandAt(plan.skill, plan.land) }
-    out[1] = { kind = "plan", text = text, info = ("~%d catches"):format(plan.catches),
-        tip = { text, { ("Catches to %d"):format(maxRank), ("~%d"):format(plan.catches) }, landTip(plan.land, reach) },
+    out[1] = { kind = "plan", text = text, info = ("~%d회"):format(plan.catches),
+        tip = { text, { ("%d까지 낚시 횟수"):format(maxRank), ("~%d"):format(plan.catches) }, landTip(plan.land, reach) },
         pin = toSpot(plan.zone) }
     -- What the fishing feeds, under the heading behind a down-right arrow (kind "feed").
     for i, feed in ipairs(plan.feeds or {}) do
         if i > 2 then break end
         local short = feed.need - feed.have
         out[#out + 1] = { kind = "feed",
-            text = short > 0 and ("%s x%d"):format(nameOf(feed.item), short) or (nameOf(feed.item) .. ": enough"),
+            text = short > 0 and ("%s x%d"):format(nameOf(feed.item), short) or (nameOf(feed.item) .. ": 충분"),
             textColor = short > 0 and S.color.warn or S.color.good }
     end
     return out
@@ -2756,7 +2693,7 @@ local function plainShown()
 end
 
 GatherList.scrolling = S.PagedScroll({
-    name = "Gathering window", list = f, plain = bar, step = WHEEL_ROWS,
+    name = "채집 창", list = f, plain = bar, step = WHEEL_ROWS,
     read = function()
         local shown = GatherList.shown or 0
         return offset, math.max(0, #lines - shown), shown
@@ -2869,7 +2806,7 @@ function GatherList.NextLines()
     end
     if #list + #gather == 0 then return {} end
     table.sort(list, function(a, b) return a.guide.name < b.guide.name end)
-    local out = { { kind = "section", key = "next", closed = not GatherList.nextOpen, text = "Next up",
+    local out = { { kind = "section", key = "next", closed = not GatherList.nextOpen, text = "다음 차례",
                     info = tostring(#list + #gather) } }
     if not GatherList.nextOpen then return out end
     for _, e in ipairs(list) do
@@ -2880,15 +2817,11 @@ function GatherList.NextLines()
         -- <item> xN" when only the bank covers it, "Ready to craft <recipe>", or the recipe to learn.
         local item = st.item and nameOf(st.item)
         local text, color, info
-        local tip = { ("%s, skill %d to %d"):format(st.name, st.skill, st.to) }
-        if st.specQuest then
-            -- A ready "Turn in and learn": the step's own words, its giver and where in the tip.
-            text, color = st.name, S.color.warn
-            tip = { text, (CP.GuideTab.QuestWhere(st.specQuest)) }
-        elseif st.rank then
+        local tip = { ("%s, 숙련 %d~%d"):format(st.name, st.skill, st.to) }
+        if st.rank then
             -- At the cap: the rank to learn, worded as the guide's rank row.
             text, color = ("%s %s"):format(CP.Guide.RankVerb(st.rank), st.name), S.color.warn
-            tip = { ("%s (skill capped at %d)"):format(text, st.max) }
+            tip = { ("%s (숙련도 상한 %d)"):format(text, st.max) }
         elseif not st.learned and not CP.Plan.Read(e.key) then
             text, color = CP.Plan.OPEN_ONCE:format(e.guide.name), S.color.warn
         elseif not st.learned then
@@ -2900,7 +2833,7 @@ function GatherList.NextLines()
             -- Ready only after a bank trip: say what to fetch, not "Ready".
             local name = nameOf(st.bank.item)
             text, color, info = ("Bank: %s x%d"):format(name, st.bank.count), S.color.warn, BANK_ICON
-            tip[#tip + 1] = ("Take %d %s from the bank, then it's ready"):format(st.bank.count, name)
+            tip[#tip + 1] = ("은행에서 %d개 %s을(를) 꺼내면 준비 완료"):format(st.bank.count, name)
         else
             local tool
             text, tool = Gather.ReadyText(st, e.guide)
@@ -2915,15 +2848,15 @@ function GatherList.NextLines()
         local tip = { ("%s %d"):format(g.name, g.skill) }
         local text
         if g.right == "maxed" then
-            text = "Maxed"
+            text = "최대 달성"
         elseif g.right == "gather" then
-            text = "Gather here"
+            text = "여기서 채집"
         elseif g.warn then
-            text = (g.right:gsub("^train", "Train"))
+            text = g.right
         elseif g.right == CP.GatherGuide.WARM.waiting then
             text = (g.right:gsub("^%l", string.upper)) .. "..."
         else
-            text = "Go to " .. g.right
+            text = "이동: " .. g.right
         end
         out[#out + 1] = { kind = "plan", text = g.name, muted = false, tip = tip }
         out[#out + 1] = { kind = "plan", text = text, textColor = g.warn and S.color.warn or S.color.label,
@@ -2981,7 +2914,7 @@ function GatherList.PatternLines(current)
     local pulsing = not away and GetTime() < GatherList.pulseUntil
     local out = { {
         kind = "section", key = "patterns", closed = not GatherList.patternsOpen,
-        text = "Patterns to buy here", info = tostring(#current.found),
+        text = "여기서 살 수 있는 도안", info = tostring(#current.found),
         pulse = pulsing, badge = not (pulsing or away) and GatherList.unseen > 0 and tostring(GatherList.unseen) or nil,
         pin = not away and function() VW.MarkAll(current.found, current.zone) end or nil,
     } }
@@ -2995,7 +2928,7 @@ function GatherList.PatternLines(current)
         for _, buy in ipairs(v.buys) do
             out[#out + 1] = { kind = "pattern", text = buy.name, limited = buy.limited, itemID = buy.item,
                 learnNow = GatherList.PatternLearnable(buy),
-                info = buy.limited and "limited" or ("skill %d"):format(buy.skill) }
+                info = buy.limited and "한정" or ("숙련 %d"):format(buy.skill) }
         end
     end
     return out
@@ -3440,7 +3373,7 @@ function GatherList.Refresh()
         local info = zone and C_Map.GetMapInfo(zone)
         name = info and info.name
     end
-    GatherList.FitTitle(name or "Gathering", name or "Gathering")
+    GatherList.FitTitle(name or "채집", name or "채집")
     draw()
     return #lines > 0
 end
@@ -3509,15 +3442,12 @@ CP:On("ProfLost_SKILLS", replan)
 
 -- A new level opens zones and lifts level rows and rank warnings. The client can answer
 -- UnitLevel with the old level during the event, so the level is read again a moment later.
--- Only a level that moved draws again. A held quest's learn step reads the level (Specs.Ready),
--- and so does the gathering reach a plan leans on (Plan.ReachKey), so each saved step and its
--- needs are saved again from the plan as it stands at the new level.
+-- Only a level that moved draws again; the crafting plan itself does not read it.
 local drawnLevel
 local function levelled()
     local level = CP.Gather.PlayerLevel()
     if level == drawnLevel then return end
     drawnLevel = level
-    for key in pairs(CP.charDB and CP.charDB.nextStep or {}) do CP.Plan.ResaveNeeds(key, true) end
     if CP.Panel then CP.Panel:Refresh() end
     if CP.Launcher then CP.Launcher.Update() end
     GatherList.Changed()

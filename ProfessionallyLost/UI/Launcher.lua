@@ -10,12 +10,12 @@ CP.Launcher = Launcher
 
 local ldb = LibStub and LibStub("LibDataBroker-1.1", true)
 local ICON = CP.MEDIA .. "Icon"
-local NAME = "Professionally Lost"
+local NAME = "프로페셔널리 로스트"
 
 -- "Cooking 5", or the addon's name before any profession was opened. Short, so it fits a
 -- narrow data-text slot; the tooltip has the next steps.
 -- Gathering skills shown by name: they have a window but no crafting guide.
-local GATHER_NAMES = { [393] = "Skinning", [186] = "Mining", [182] = "Herbalism", [356] = "Fishing" }
+local GATHER_NAMES = { [393] = "무두질", [186] = "채광", [182] = "약초채집", [356] = "낚시" }
 Launcher.GATHER_NAMES = GATHER_NAMES
 
 function Launcher.Text()
@@ -45,7 +45,7 @@ end
 -- Gathering skills have no craft window, so they come from the skill list: the rank,
 -- then where the gathering guide sends the player next, or the rank to train.
 -- { { name, skill, left = "Skinning 120", right = "Thousand Needles", warn } }.
-local GATHER = { { 393, "Skinning" }, { 186, "Mining" }, { 182, "Herbalism" }, { 356, "Fishing" } }
+local GATHER = { { 393, "무두질" }, { 186, "채광" }, { 182, "약초채집" }, { 356, "낚시" } }
 local MAX_SKILL = 300
 
 function Launcher.GatherLines()
@@ -66,15 +66,15 @@ function Launcher.GatherLines()
                 local nextUp = GG.Next(GG.PlayerRows(id, skill, max), skill, max)
                 local zone = nextUp and nextUp.zone and C_Map.GetMapInfo(nextUp.zone)
                 if nextUp and nextUp.train then
-                    right, warn = "train " .. nextUp.train, true
+                    right, warn = "배우기 " .. nextUp.train, true
                 elseif zone and nextUp.level and nextUp.level > (G.PlayerLevel() or 0) then
-                    right, warn = ("Level %d for %s"):format(nextUp.level, zone.name), true
+                    right, warn = ("레벨 %d 필요: %s"):format(nextUp.level, zone.name), true
                 elseif zone and nextUp.zone == G.PlayerZone() then
-                    right = "gather"
+                    right = "채집"
                 elseif zone then
                     right = zone.name
                 else
-                    right = "gather"
+                    right = "채집"
                 end
             end
             out[#out + 1] = { name = name, skill = skill, left = ("%s %d"):format(name, skill),
@@ -96,13 +96,10 @@ function Launcher.Steps(tooltip)
         if guide and st then
             any = true
             local need = CP.Gather.NeedText(st, itemName)
-            local info = need or (st.learned and (st.bank and "ready with bank" or CP.Gather.ReadyText(st, guide)) or "learn it")
+            local info = need or (st.learned and (st.bank and "은행에서 꺼내면 준비 완료" or CP.Gather.ReadyText(st, guide)) or "배우기")
             local what = ("%s to %d"):format(st.name, st.to)
             -- At the cap: the rank to learn, not a craft.
-            if st.rank then what, info = (CP.Guide.StopText({ rank = st.rank })), ("capped at %d"):format(st.max) end
-
-            -- A ready "Turn in and learn": the quest, then its giver and where.
-            if st.specQuest then what, info = st.name, (CP.GuideTab.QuestWhere(st.specQuest)) end
+            if st.rank then what, info = (CP.Guide.StopText({ rank = st.rank })), ("상한 %d"):format(st.max) end
             local warn = CP.Style.color.warn
             tooltip:AddDoubleLine(("%s %d: %s"):format(guide.name, st.skill, what), info,
                 1, 1, 1, warn[1], warn[2], warn[3])
@@ -118,16 +115,16 @@ function Launcher.Steps(tooltip)
     end
     if not any then
         local c = CP.Style.color.label
-        tooltip:AddLine("Open a profession window once to see its next step.", c[1], c[2], c[3])
+        tooltip:AddLine("전문 기술 창을 한 번 열면 다음 단계가 표시됩니다.", c[1], c[2], c[3])
     end
 end
 
 -- The same clicks on every launcher: left shows or hides the guide window, Shift-left
 -- the Gathering window, right opens the settings.
 Launcher.CLICK_LINES = {
-    "Left-click: show or hide the guide window.",
-    "Shift-click: show or hide the Gathering window.",
-    "Right-click: settings.",
+    "왼쪽 클릭: 가이드 창 표시/숨김",
+    "Shift-클릭: 채집 창 표시/숨김",
+    "오른쪽 클릭: 설정",
 }
 
 function Launcher.Click(button)
@@ -149,7 +146,7 @@ local object
 if ldb then
     object = ldb:NewDataObject("ProfLost", {
         type = "data source",
-        label = "Professionally Lost",
+        label = "프로페셔널리 로스트",
         text = NAME,
         icon = ICON,
         OnClick = function(_, button) Launcher.Click(button) end,
@@ -168,11 +165,11 @@ Launcher.ICON_NAME = "ProfLost"
 
 local minimapObject = ldb and ldb:NewDataObject("ProfLost Guide window", {
     type = "launcher",
-    label = "Professionally Lost guide window",
+    label = "프로페셔널리 로스트 가이드 창",
     icon = ICON,
     OnClick = function(_, button) Launcher.Click(button) end,
     OnTooltipShow = function(tooltip)
-        tooltip:AddLine(CP.Gradient("Professionally Lost"))
+        tooltip:AddLine(CP.Gradient("프로페셔널리 로스트"))
         Launcher.ClickHelp(tooltip)
     end,
 })
@@ -199,7 +196,7 @@ function Launcher.ShowMinimap()
         local ok, err = pcall(lib.Register, lib, Launcher.ICON_NAME, minimapObject, CP.db.minimap)
         if not ok then
             if CP.BugReport and CP.BugReport.Record then CP.BugReport.Record("minimap button: " .. tostring(err)) end
-            CP:Print("The minimap button isn't available. /proflost still opens the window.")
+            CP:Print("미니맵 버튼을 사용할 수 없습니다. /proflost 로 창을 열 수 있습니다.")
             return false
         end
     end
@@ -224,7 +221,7 @@ end
 
 function ProfLost_OnEnter(_, owner)
     GameTooltip:SetOwner(owner or UIParent, "ANCHOR_LEFT")
-    GameTooltip:SetText("Professionally Lost", 1, 1, 1)
+    GameTooltip:SetText("프로페셔널리 로스트", 1, 1, 1)
     Launcher.Steps(GameTooltip)
     Launcher.ClickHelp(GameTooltip)
     GameTooltip:Show()

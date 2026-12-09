@@ -32,8 +32,8 @@ Scan.config = {
     -- no call that names an auction house's faction, so the zone's UI map id stands in; each
     -- of these zones holds one auction house, the neutral one. Ids are the "forever" client's.
     neutralMaps = { [1434] = true, [1446] = true, [1452] = true },   -- Stranglethorn Vale, Tanaris, Winterspring
-    neutralLine = "Neutral auction house: prices not recorded",
-    noFullLine = "This game client can't read the whole auction house, so it can't scan prices.",
+    neutralLine = "중립 경매장: 가격이 기록되지 않습니다",
+    noFullLine = "이 게임 클라이언트는 경매장 전체를 읽을 수 없어서 가격을 스캔할 수 없습니다.",
 }
 
 Scan.open = false
@@ -291,7 +291,7 @@ end
 -- What the scan is doing, for the button and the Shop tab.
 function Scan.ProgressText()
     if not state then return nil end
-    if state.phase == "asking" then return "Asking the auction house" end
+    if state.phase == "asking" then return "경매장에 요청하는 중" end
     return ("Reading %s / %s"):format(Scan.Thousands(state.read), Scan.Thousands(state.total))
 end
 
@@ -308,24 +308,24 @@ local function pricesChanged()
 end
 
 local STOPPED = {
-    closed = "the auction house closed. Nothing was kept.",
-    timeout = "the auction house didn't answer. The game allows one full scan every %d min.",
-    empty = "the auction house sent no auctions. The game allows one full scan every %d min.",
-    error = "something went wrong. Try again in a moment.",
-    stopped = "stopped. Nothing was kept.",
+    closed = "경매장이 닫혔습니다. 저장된 것이 없습니다.",
+    timeout = "경매장이 응답하지 않았습니다. 게임은 %d분마다 한 번의 전체 스캔만 허용합니다.",
+    empty = "경매장이 경매 목록을 보내지 않았습니다. 게임은 %d분마다 한 번의 전체 스캔만 허용합니다.",
+    error = "문제가 발생했습니다. 잠시 후 다시 시도하세요.",
+    stopped = "중지되었습니다. 저장된 것이 없습니다.",
 }
 
 -- The chat line a finished scan prints.
 local function doneLine(s)
     if not s.complete then
-        return "Price scan stopped: " .. STOPPED[s.reason or "error"]:format(math.floor(Scan.config.cooldown / 60))
+        return "가격 스캔 중지: " .. STOPPED[s.reason or "error"]:format(math.floor(Scan.config.cooldown / 60))
     end
     local profession = 0
     local set = Scan.Interest()
     for id in pairs(s.best) do
         if set[id] then profession = profession + 1 end
     end
-    return ("Price scan done: %s items priced (%s profession items), %s auctions read in %d s."):format(
+    return ("가격 스캔 완료: 아이템 %s개 가격 책정 (전문 기술 아이템 %s개), 경매 %s건을 %d초에 읽음."):format(
         Scan.Thousands(s.stored), Scan.Thousands(profession), Scan.Thousands(s.read),
         math.floor(GetTime() - s.began + 0.5))
 end
@@ -522,19 +522,19 @@ end
 -- Starts a full scan. False and a sentence when it can't: the auction house is shut or
 -- neutral, a scan runs, the client has no full list, or the cooldown holds.
 function Scan.Start()
-    if not Scan.open then return false, "Open the auction house first." end
-    if state then return false, "A price scan is already running." end
-    if not CP.db then return false, "Not loaded yet." end
+    if not Scan.open then return false, "먼저 경매장을 여세요." end
+    if state then return false, "가격 스캔이 이미 실행 중입니다." end
+    if not CP.db then return false, "아직 로드되지 않았습니다." end
     if Scan.neutral then return false, Scan.config.neutralLine end
     local realm = Scan.RealmKey()
-    if not realm then return false, "Your realm isn't known yet; try again in a moment." end
+    if not realm then return false, "서버를 아직 알 수 없습니다. 잠시 후 다시 시도하세요." end
     if not Scan.FullAvailable() then
         trace("no full list in this client")
         return false, Scan.config.noFullLine
     end
     local left = Scan.CooldownLeft()
     if left > 0 then
-        return false, ("A full scan is allowed again in %d min."):format(math.max(1, math.ceil(left / 60)))
+        return false, ("%d분 뒤에 전체 스캔을 다시 할 수 있습니다."):format(math.max(1, math.ceil(left / 60)))
     end
     state = { phase = "asking", realm = realm, began = GetTime(), asked = GetTime(), best = {}, waiting = {},
               loading = {}, swept = 0, read = 0, total = 0, stored = 0, frames = 0, mostRows = 0, mostMs = 0 }

@@ -99,10 +99,10 @@ end
 -- A row's texts: its count, cost and tag columns.
 local function countText(m) return ("%d / %d"):format(math.min(m.have, m.need), m.need) end
 local function costText(m)
-    return m.left == 0 and "" or (m.price and CP.Pricing.Format(m.price * m.left) or "no price")
+    return m.left == 0 and "" or (m.price and CP.Pricing.Format(m.price * m.left) or "가격 없음")
 end
 local function tagText(m)
-    return m.vendor and "vendor" or (m.source == "auction" and "auction") or (m.mail > 0 and "in mail") or (m.others and #m.others > 0 and "shared") or ""
+    return m.vendor and "상점" or (m.source == "auction" and "경매장") or (m.mail > 0 and "우편함") or (m.others and #m.others > 0 and "공유") or ""
 end
 
 -- The row's pieces across, left to right: icon, name, tag, check, count, cost, with
@@ -112,7 +112,7 @@ ui.costW = 64
 ui.tagW = 40
 
 -- Every tag a row can carry, so the tag column fits the widest of them.
-local TAG_WORDS = { "vendor", "auction", "in mail", "shared" }
+local TAG_WORDS = { "상점", "경매장", "우편함", "공유" }
 
 -- Measures `rows` in the current font: the cost column takes its widest text.
 function ShopTab.Measure(rows)
@@ -149,7 +149,7 @@ local function initRow(r, m)
         r:SetScript("OnEnter", function(self)
             local row = self.row
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            S.ItemTip(GameTooltip, row.itemID, nil, nameOf(row.itemID))
+            GameTooltip:SetHyperlink("item:" .. row.itemID)
             GameTooltip:Show()
         end)
         r:SetScript("OnLeave", GameTooltip_Hide)
@@ -210,10 +210,10 @@ local function scanShown()
 end
 
 -- Said after the status line while the auction house is shut.
-ShopTab.SCAN_HINT = "scan at the auction house"
+ShopTab.SCAN_HINT = "경매장에서 스캔하세요"
 
 -- Said ahead of the line when the picked price addon isn't loaded.
-ShopTab.FELL_BACK = "%s isn't loaded"
+ShopTab.FELL_BACK = "%s이(가) 로드되지 않았습니다"
 
 -- The Shop tab's status line follows the scan. While another addon's prices come first it
 -- names that addon, with Daylight UI's last sighting, and asks for no scan of ProfLost's.
@@ -225,16 +225,16 @@ local function scanSaid()
     local lead = gone and ShopTab.FELL_BACK:format(gone) .. "  ·  " or ""
     local key, source = CP.Pricing.AddonSource()
     if source then
-        if not CP.Pricing.HoldsData(key) then return lead .. "No prices from " .. source .. " yet" end
+        if not CP.Pricing.HoldsData(key) then return lead .. source .. "의 가격이 아직 없습니다" end
         local seen = key == "daylight" and CP.Pricing.DaylightScannedAt()
         if seen then
-            return lead .. ("Prices from %s, updated %s ago"):format(source, CP.Pricing.FormatAge(math.max(0, now - seen)))
+            return lead .. ("%s의 가격 (%s 전 갱신)"):format(source, CP.Pricing.FormatAge(math.max(0, now - seen)))
         end
-        return lead .. "Prices from " .. source
+        return lead .. source .. "의 가격"
     end
     local last = Scan.LastTime()
-    local said = last and ("Last scan %s ago"):format(CP.Pricing.FormatAge(math.max(0, now - last)))
-        or "No price scan yet"
+    local said = last and ("마지막 스캔: %s 전"):format(CP.Pricing.FormatAge(math.max(0, now - last)))
+        or "아직 가격 스캔 없음"
     if not Scan.open then said = said .. "  ·  " .. ShopTab.SCAN_HINT end
     return lead .. said
 end
@@ -254,12 +254,11 @@ Scan.OnChange(scanRow)
 CP.Pricing.OnChange(scanRow)
 ShopTab.Changed = scanRow
 
--- One plan's rows to the current cap, the queue entries, and the target. A picked specialization's
--- turn-in crafts lead the plan (Specs.Lead), as in the saved needs.
+-- One plan's rows to the current cap, the queue entries, and the target.
 local function rowsFor(live)
     local guide, p = live.guide, live.prof
     local target = Queue.Target(guide, p.skill, nil, p.max)
-    local entries = target and Queue.Build(guide, p.skill, p.max, target, CP.Specs.Lead(live), live.learned) or {}
+    local entries = target and Queue.Build(guide, p.skill, p.max, target, live.plan, live.learned) or {}
     return ShopTab.Rows(guide, entries, CP.Pricing.Get), entries, target
 end
 ShopTab.RowsFor = rowsFor
@@ -284,12 +283,12 @@ local function refreshAll()
             if m.price then total = total + m.price * m.left else missing = true end
         end
     end
-    ui.summary:SetText("Shopping for every profession, each to its current cap")
-    local text = ("%s%s left  ·  %d of %d done"):format(missing and "over " or "~", CP.Pricing.Format(total),
+    ui.summary:SetText("모든 전문 기술, 각각 현재 상한까지 쇼핑")
+    local text = ("%s%s 남음  ·  %d/%d 완료"):format(missing and "over " or "~", CP.Pricing.Format(total),
         done, #rows)
     if training > 0 then text = text .. ("  ·  %s training"):format(CP.Pricing.Format(training)) end
     ui.total:SetText(#rows > 0 and text or "")
-    ui.empty:SetText(#rows == 0 and "Nothing to buy." or "")
+    ui.empty:SetText(#rows == 0 and "살 것이 없습니다." or "")
     ui.empty:SetShown(#rows == 0)
     ShopTab.Measure(rows)
     ui.scroll:SetDataProvider(CreateDataProvider(rows), true)
@@ -303,7 +302,7 @@ local function refresh()
     if not guide then
         ui.summary:SetText("")
         ui.total:SetText("")
-        ui.empty:SetText(live and CP.Guide.NoGuideText(live.prof) or "No profession to guide yet.")
+        ui.empty:SetText(live and CP.Guide.NoGuideText(live.prof) or "아직 안내할 전문 기술이 없습니다.")
         ui.empty:Show()
         ui.scroll:SetDataProvider(CreateDataProvider({}))
         return
@@ -317,12 +316,12 @@ local function refresh()
         if m.left == 0 then done = done + 1 else short = short + 1 end
     end
     local total, _, training, missing = Queue.Cost(guide, entries, rows, CP.Pricing.Get)
-    ui.summary:SetText(("Shopping for skill %d to %d"):format(p.skill, target or p.skill))
-    local text = ("%s%s left  ·  %d of %d done"):format(missing and "over " or "~", CP.Pricing.Format(total),
+    ui.summary:SetText(("숙련 %d~%d를 위한 쇼핑"):format(p.skill, target or p.skill))
+    local text = ("%s%s 남음  ·  %d/%d 완료"):format(missing and "over " or "~", CP.Pricing.Format(total),
         done, #rows)
     if training > 0 then text = text .. ("  ·  %s training"):format(CP.Pricing.Format(training)) end
     ui.total:SetText(#rows > 0 and text or "")
-    ui.empty:SetText(#rows == 0 and "Nothing to buy for this target." or "")
+    ui.empty:SetText(#rows == 0 and "이 목표에는 살 것이 없습니다." or "")
     ui.empty:SetShown(#rows == 0)
     ShopTab.Measure(rows)
     ui.scroll:SetDataProvider(CreateDataProvider(rows), true)  -- keep the scroll position
@@ -355,4 +354,4 @@ CP.Purchases.OnPurchase(function(itemID, quantity)
     CP:Soon("shopRefresh", function() CP.Panel:Refresh() end)
 end)
 
-CP.Panel:AddTab("shop", "Shop", build, refresh, function() return not CP.db or CP.db.collect == false end)
+CP.Panel:AddTab("shop", "쇼핑", build, refresh, function() return not CP.db or CP.db.collect == false end)

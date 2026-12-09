@@ -11,7 +11,7 @@ CP.Fishing = Fishing
 
 Fishing.SKILL = 356
 
-local RANK_NAME = { [75] = "Journeyman Fishing", [150] = "Expert Fishing", [225] = "Artisan Fishing" }
+local RANK_NAME = { [75] = "숙련 낚시", [150] = "전문 낚시", [225] = "장인 낚시" }
 local SIDE = { Alliance = "A", Horde = "H" }
 
 -- The rank that lifts cap `cap` for `side` ("Alliance" or "Horde"), or nil. Artisan has two:
@@ -74,17 +74,17 @@ function Fishing.AllLandAt(rank, land)
 end
 
 -- Tooltip wording for the share of bites that land, kept here so every surface reads alike.
-Fishing.CATCH_LABEL = "Catch chance"
+Fishing.CATCH_LABEL = "낚시 성공률"
 
 -- The right column for `land` percent landing, full at rank `full`; "100%" alone once all land.
 function Fishing.CatchValue(land, full)
     if land >= 100 or not full then return ("%d%%"):format(land) end
-    return ("%d%% \194\183 100%% at %d"):format(land, full)
+    return ("%d%% · %d에서 100%%"):format(land, full)
 end
 
 -- The right column below skill, from rank `from` to full at rank `full`.
 function Fishing.CatchFrom(from, full)
-    return ("from %d \194\183 100%% at %d"):format(from, full)
+    return ("%d부터 · %d에서 100%%"):format(from, full)
 end
 
 -- Casts for `count` of a fish that `chance` percent of landed bites give (`avg` each), when
@@ -128,7 +128,7 @@ function Fishing.RankStep(skill, maxRank, side)
 end
 
 function Fishing.RankName(rank)
-    return RANK_NAME[rank.skill] or "the next rank"
+    return RANK_NAME[rank.skill] or "다음 단계"
 end
 
 -- True when `zone`'s water is within reach: its low level is at most `margin` above `level`.

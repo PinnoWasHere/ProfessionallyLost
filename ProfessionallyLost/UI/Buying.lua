@@ -335,9 +335,9 @@ end
 -- A row as the trace and tooltip name it.
 function Buying.RowName(row)
     local r = row and row.recipe
-    if not r then return "no step" end
+    if not r then return "단계 없음" end
     local n = row.crafts or 0
-    return ("%s%s (%d craft%s)"):format(row.side and "or " or "", r.name or ("spell " .. tostring(row.spell)), n, n == 1 and "" or "s")
+    return ("%s%s (%d회 제작)"):format(row.side and "또는 " or "", r.name or ("주문 " .. tostring(row.spell)), n)
 end
 
 -- "For Dusky Bracers (6 crafts)", or with `bare` "For Dusky Bracers": the rows the offer buys
@@ -352,7 +352,7 @@ function Buying.ForText(bare)
             parts[#parts + 1] = bare and name or ("%s (%d craft%s)"):format(name, n, n == 1 and "" or "s")
         end
     end
-    return "For " .. (#parts > 0 and table.concat(parts, ", ") or "your guide step")
+    return "대상: " .. (#parts > 0 and table.concat(parts, ", ") or "가이드 단계")
 end
 
 -- What this merchant sells that the selected rows need, priced. Returns the material
@@ -432,7 +432,7 @@ end
 
 -- A pattern line with the skill it needs: "Name (learnable now)" or "Name (learnable at 160)".
 function Buying.PatternText(l)
-    local when = (l.skill or 0) > (l.have or 0) and ("learnable at %d"):format(l.skill) or "learnable now"
+    local when = (l.skill or 0) > (l.have or 0) and ("숙련 %d에서 배울 수 있음"):format(l.skill) or "지금 배울 수 있음"
     return ("%s (%s)"):format(l.name, when)
 end
 
@@ -474,7 +474,7 @@ local function popup()
     end)
     f.cancel = S.Button(f, 70)
     f.cancel:SetPoint("BOTTOMRIGHT", -pad, 10)
-    f.cancel.label:SetText("Cancel")
+    f.cancel.label:SetText("취소")
     -- Cancel skips this confirmation only: the patterns' confirmation still follows.
     f.cancel:SetScript("OnClick", function()
         trace("confirmation %s", f.kind == "patterns" and "Skip clicked" or "Cancel clicked")
@@ -497,11 +497,11 @@ function Buying.Confirm(lines, total, kind, after)
     for _, l in ipairs(lines) do
         text[#text + 1] = patterns and ("%s  %s"):format(Buying.PatternText(l), CP.Pricing.Format(l.cost)) or nil
     end
-    f.title:SetText((patterns and "Patterns here" or Buying.LABEL) .. "  ·  " .. CP.Pricing.Format(total))
+    f.title:SetText((patterns and "여기 있는 도안" or Buying.LABEL) .. "  ·  " .. CP.Pricing.Format(total))
     if patterns then
         f.lines[1]:SetText(table.concat(text, "\n"))
     else
-        f.lines[1]:SetText(Buying.ForText(true) .. ": " .. (#lines > 0 and summary(lines) or "none here"))
+        f.lines[1]:SetText(Buying.ForText(true) .. ": " .. (#lines > 0 and summary(lines) or "여기엔 없음"))
     end
     f.lines[2]:SetText("")
     f.lines[2]:SetShown(false)
@@ -510,8 +510,8 @@ function Buying.Confirm(lines, total, kind, after)
     title = type(title) == "number" and title > 0 and title or Buying.TITLE_H
     local h = 10 + title + Buying.TITLE_GAP + (f.lines[1]:GetStringHeight() or 14)
     f:SetHeight(math.max(110, h + 52))
-    f.all.label:SetText(("Buy  %s"):format(CP.Pricing.Format(total)))
-    f.cancel.label:SetText(patterns and "Skip" or "Cancel")
+    f.all.label:SetText(("구매  %s"):format(CP.Pricing.Format(total)))
+    f.cancel.label:SetText(patterns and "건너뛰기" or "취소")
     f.all.lines, f.all.after, f.kind, f.total = lines, after, kind or "materials", total
     local money = GetMoney and Buying.Money() or total
     S.SetEnabled(f.all, #lines > 0 and total <= money)
@@ -543,7 +543,7 @@ Buying.GAME_VENDOR = "MerchantFrame"
 Buying.GAME_PURSE = "MerchantMoneyFrame"   -- the money strip along the game window's bottom
 Buying.GAME_H, Buying.GAME_GAP, Buying.GAME_EDGE = 20, 6, 8
 Buying.CHECK_EVERY = 0.2
-Buying.LABEL = "Buy for guide"
+Buying.LABEL = "가이드용 구매"
 
 -- Where the Buy button goes: the window it belongs to, the frame it sits on and how.
 -- Nil while no vendor window shows the shop.
@@ -596,29 +596,29 @@ function Buying.SelectedText()
     for _, e in ipairs(Buying.selected or {}) do
         if e.row then parts[#parts + 1] = e.name end
     end
-    return #parts > 0 and table.concat(parts, ", ") or "your guide step"
+    return #parts > 0 and table.concat(parts, ", ") or "가이드 단계"
 end
 
 -- Why the button is off, or nil while it is on.
 function Buying.Reason()
-    if Buying.numItems == 0 then return "This vendor lists no items" end
+    if Buying.numItems == 0 then return "이 상인은 판매 품목이 없습니다" end
     if vendor.stockEmpty then
-        return Buying.unresolved and "Can't read this vendor's items yet" or "Nothing here you can buy with gold"
+        return Buying.unresolved and "아직 이 상인의 품목을 읽을 수 없습니다" or "골드로 살 수 있는 것이 없습니다"
     end
-    if (Buying.guided or 0) == 0 then return "No guided profession to buy for" end
+    if (Buying.guided or 0) == 0 then return "구매 대상 가이드 전문 기술이 없습니다" end
     if #vendor.lines == 0 and #vendor.patterns == 0 then
         if Buying.capped and #Buying.capped > 0 then return table.concat(Buying.capped, " ") end
         for _, n in ipairs(Buying.needs or {}) do
             if n.sold and n.left == 0 and not n.pattern then
-                return "You hold all this vendor sells for " .. Buying.SelectedText()
+                return "이 상인이 파는 것 중 필요한 건 이미 모두 가지고 있습니다: " .. Buying.SelectedText()
             end
         end
-        return "Nothing here " .. Buying.SelectedText() .. " needs"
+        return "여기에는 " .. Buying.SelectedText() .. "에 필요한 것이 없습니다"
     end
     local first = #vendor.lines > 0 and vendor.total or vendor.patternTotal
     local have = money()
     if have and first > have then
-        return ("Costs %s, you have %s"):format(CP.Pricing.Format(first), CP.Pricing.Format(have))
+        return ("비용 %s, 보유 %s"):format(CP.Pricing.Format(first), CP.Pricing.Format(have))
     end
     return nil
 end
@@ -637,16 +637,16 @@ local function tooltip(self)
         GameTooltip:AddDoubleLine(("%d %s"):format(l.count, l.name), CP.Pricing.Format(l.cost), 0.9, 0.9, 0.9, 1, 1, 1)
     end
     if #vendor.lines > 0 then
-        GameTooltip:AddDoubleLine("Total", CP.Pricing.Format(vendor.total), 1, 0.82, 0, 1, 1, 1)
+        GameTooltip:AddDoubleLine("합계", CP.Pricing.Format(vendor.total), 1, 0.82, 0, 1, 1, 1)
     end
     if #vendor.patterns > 0 then
-        GameTooltip:AddLine("Patterns here:", 1, 0.82, 0)
+        GameTooltip:AddLine("여기 있는 도안:", 1, 0.82, 0)
         for _, l in ipairs(vendor.patterns) do
             GameTooltip:AddDoubleLine(Buying.PatternText(l), CP.Pricing.Format(l.cost), 0.9, 0.9, 0.9, 1, 1, 1)
         end
     end
     if (#vendor.lines > 0 or #vendor.patterns > 0) and not reason then
-        GameTooltip:AddLine("Asks first.", 0.6, 0.6, 0.6)
+        GameTooltip:AddLine("먼저 확인합니다.", 0.6, 0.6, 0.6)
     end
     GameTooltip:Show()
 end

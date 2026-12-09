@@ -312,7 +312,7 @@ function Gather.MixText(spot)
     local parts = {}
     for i, e in ipairs(list) do parts[i] = ("%s %d%%"):format(e.name, math.floor(e.pct + 0.5)) end
     local text = table.concat(parts, " · ")
-    if spot.how == "even" then text = text .. " (odds unknown, split evenly)" end
+    if spot.how == "even" then text = text .. " (확률 미상, 균등 분배)" end
     return text
 end
 
@@ -917,7 +917,7 @@ function Gather.BuildZone(zone, skills, opts)
 
     if land and land > 0 then
         each(z.fish.loot, function(item, chance, avg)
-            add(item, Gather.FISHING, { kind = "water", name = "Fishing in open water",
+            add(item, Gather.FISHING, { kind = "water", name = "트인 물가에서 낚시",
                 chance = chance, avg = avg, land = land })
         end)
     end
@@ -1004,17 +1004,15 @@ function Gather.NextStep(guide, p, plan, learned)
                  levelShort = CP.Guide.LevelShort(held, p.skill, CP.Guide.PlayerLevel()) }
     end
     for i, st in ipairs(plan or {}) do
-        -- A specialization's turn-in craft (Specs.Lead) is a step while the quest asks for it,
-        -- grey or not.
-        if st.spell and (st.quest or st.to > p.skill) then
+        if st.spell and st.to > p.skill then
             local r = guide.recipes[st.spell]
             local from = math.max(st.from, p.skill)
-            local crafts = st.quest and st.crafts or CP.Guide.Crafts(r, from, st.to)
+            local crafts = CP.Guide.Crafts(r, from, st.to)
 
             -- A maker step makes at least what later steps keep from it, as its row and card
             -- count. A saved step carries its keep, since LiveStep sees no later steps.
             local keep = st.keep or st.keepCount
-            if not keep and plan[i + 1] and not st.quest then
+            if not keep and plan[i + 1] then
                 local k = CP.Guide.Keeps(guide, plan, CP.Plan and CP.Plan.Held(guide) or {})[i]
                 keep = k and k.count or 0
             end
@@ -1101,24 +1099,11 @@ function Gather.NextStep(guide, p, plan, learned)
                      short = short, bank = bank, make = make, buy = buy, needs = needs, target = target,
                      learned = r.deskill or (learned and learned[st.spell] == true),
                      deskill = r.deskill or nil,
-                     spell = st.spell, from = st.from, crafts = crafts, keep = keep or 0, left = st.left, quest = st.quest,
+                     spell = st.spell, from = st.from, crafts = crafts, keep = keep or 0, left = st.left,
                      levelShort = CP.Guide.LevelShortFor(guide, p.skill, p.max, CP.Guide.PlayerLevel()) }
         end
     end
     return nil
-end
-
--- `live`'s current step: its specialization's "Turn in and learn" once it is ready (Specs.Ready),
--- { specQuest = spell, name, skill, max, to, short = 0, learned = true }; else the plan's next step
--- with the turn-in crafts ahead of it (Specs.Lead).
-function Gather.StepOf(live)
-    local p, Specs = live.prof, CP.Specs
-    local q = Specs.Ready(live)
-    if q then
-        return { specQuest = q.specQuest.spell, name = Specs.TURN_IN:format(q.specQuest.name), skill = p.skill,
-                 max = p.max, to = q.at, short = 0, learned = true }
-    end
-    return Gather.NextStep(live.guide, p, Specs.Lead(live), live.learned)
 end
 
 -- What the plan still needs of the step's short material to its target: the plan's
@@ -1140,14 +1125,14 @@ function Gather.NeedText(st, nameOf)
 end
 
 -- What a step short of nothing says: "Ready to craft <recipe>", or "Ready to cast
--- <enchant>" for a recipe with no product. Plain "Ready" when the recipe is unknown.
+-- <enchant>" for a recipe with no product. Plain "준비 완료" when the recipe is unknown.
 -- With a tool the bags lack, its text instead ("Needs Blacksmith Hammer") and true.
 function Gather.ReadyText(st, guide)
     local r = st and st.spell and guide and guide.recipes and guide.recipes[st.spell]
-    if not (r and r.name) then return "Ready" end
+    if not (r and r.name) then return "준비 완료" end
     local tool = CP.Guide.MissingTool(guide, r)
     if tool then return tool.text, true end
-    return (r.makes and "Ready to craft %s" or "Ready to cast %s"):format(r.name)
+    return (r.makes and "%s 제작 준비 완료" or "%s 시전 준비 완료"):format(r.name)
 end
 
 -- Where to buy a vendor good the step lacks: "Enchanting Supplies vendors, 10c each", and
@@ -1155,7 +1140,7 @@ end
 function Gather.BuyTip(buy, guide)
     local out = {}
     local each = CP.Pricing.Format(buy.price or 0) .. " each"
-    out[1] = buy.seller and ("Sold by %s vendors, %s"):format(buy.seller, each) or ("Sold by vendors, %s"):format(each)
+    out[1] = buy.seller and ("%s 상인이 판매, %s"):format(buy.seller, each) or ("상인이 판매, %s"):format(each)
     local near = CP.Guide.NearestSeller(guide, buy.vendors)
     if near then out[2] = ("Nearest: %s, %s"):format(near.name, CP.Waypoint.Describe(near)) end
     return out
@@ -1165,11 +1150,11 @@ end
 -- of a vendor good.
 function Gather.NeedTip(st, nameOf, guide)
     if not (st and st.item and (st.short or 0) > 0) then return {} end
-    local out = { ("%d %s short for this step"):format(st.short, nameOf(st.item)) }
+    local out = { ("%d개 부족 (이 단계): %s"):format(st.short, nameOf(st.item)) }
     local left = stillToGet(st)
-    if left then out[#out + 1] = ("%d more by skill %d"):format(left, st.target) end
+    if left then out[#out + 1] = ("%d개 더 (숙련 %d까지)"):format(left, st.target) end
     if st.make then
-        out[#out + 1] = ("Made from %s: %d short"):format(nameOf(st.make.item), st.make.count)
+        out[#out + 1] = ("%s(으)로 제작: %d개 부족"):format(nameOf(st.make.item), st.make.count)
     end
     if st.buy then
         for _, line in ipairs(Gather.BuyTip(st.buy, guide)) do out[#out + 1] = line end
@@ -1194,11 +1179,11 @@ function Gather.LiveStep(key, st)
     local crafts = st.crafts
     local c = CP.Plan and CP.Plan.Committed(key)
     local f = c and c.steps and c.steps[c.current or 1]
-    if f and not st.quest and f[3] == st.spell and f[2] == st.to then crafts = math.max(1, (f[9] or f[5]) - (c.made or 0)) end
+    if f and f[3] == st.spell and f[2] == st.to then crafts = math.max(1, (f[9] or f[5]) - (c.made or 0)) end
     -- Saved while an extra covered the rest of the step, its needs count `st.left` (Plan.SetCover).
     local live = Gather.NextStep(guide, { skill = st.skill, max = st.max },
         { { spell = st.spell, from = st.from or st.skill, to = st.to, keep = st.keep, crafts = crafts, saved = true,
-            left = st.left, quest = st.quest } },
+            left = st.left } },
         learned)
     if not live then return st end
     -- The plan's needs to the cap were read from the whole plan when it was saved.
@@ -1262,9 +1247,7 @@ function Gather.SaveNeeds(live)
     if not key or not live.plan then return end
     needsReach[key] = CP.Plan.ReachKey(guide)
     local Q = CP.Queue
-    -- A picked specialization's turn-in crafts lead the plan its needs read.
-    local lead = { guide = guide, prof = p, plan = CP.Specs.Lead(live), learned = live.learned }
-    local function needsTo(target) return Gather.NeedsTo(lead, target) end
+    local function needsTo(target) return Gather.NeedsTo(live, target) end
     CP.charDB.gatherNeeds = CP.charDB.gatherNeeds or {}
     CP.charDB.gatherSoon = CP.charDB.gatherSoon or {}
     CP.charDB.gatherNeeds[key] = needsTo(Q.End(guide))
@@ -1273,7 +1256,7 @@ function Gather.SaveNeeds(live)
     CP.charDB.needsShapedBy = CP.charDB.needsShapedBy or {}
     CP.charDB.needsShapedBy[key] = live.shapedBy
     CP.charDB.nextStep = CP.charDB.nextStep or {}
-    CP.charDB.nextStep[key] = Gather.StepOf(live)
+    CP.charDB.nextStep[key] = Gather.NextStep(guide, p, live.plan, live.learned)
     if live.recipes then CP.charDB.lastProf = key end
     if CP.Launcher then CP.Launcher.Update() end
     CP.charDB.gatherSoon[key] = needsTo(Q.DefaultTarget(guide, p.skill, p.max))
@@ -2004,8 +1987,8 @@ end
 Gather.CLOTH = { 2589, 2592, 4306, 4338, 14047, 14256 }   -- Linen to Felcloth, lowest first
 Gather.CLOTH_MIN_KILLS = 8   -- dropper spawns a zone needs at the player's level to list a cloth
 Gather.CLOTH_SPOTS = 3       -- best spots named for a cloth
-Gather.CLOTH_KINDS = { [1] = "beasts", [2] = "dragonkin", [3] = "demons", [4] = "elementals", [5] = "giants",
-    [6] = "undead", [7] = "humanoids", [9] = "mechanicals" }   -- the client's plural creature types
+Gather.CLOTH_KINDS = { [1] = "야수", [2] = "용족", [3] = "악마", [4] = "정령", [5] = "거인",
+    [6] = "언데드", [7] = "인간형", [9] = "기계" }   -- the client's plural creature types
 
 local isCloth = {}
 for _, id in ipairs(Gather.CLOTH) do isCloth[id] = true end

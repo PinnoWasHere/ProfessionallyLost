@@ -19,8 +19,8 @@ local LIST_GAP = 8   -- between the step list and the details box
 
 local ui = {}
 -- Read by other tabs and tests: `ui.rows` holds the last step rows drawn, `ui.drawn` those rows with
--- the extras under the current step and the specialization rows (Specs.WithRows), `ui.shown` the list's own rows (`ui.drawn` and the
--- "No More Trainer Recipes" marker, which stands before `ui.markerRow`).
+-- the extras under the current step, `ui.shown` the list's own rows (`ui.drawn` and the
+-- "배울 교관 제작법이 더 없습니다" marker, which stands before `ui.markerRow`).
 CP.GuideTab = { ui = ui }
 
 -- px between a step card material's tag and the have / need count right of it.
@@ -50,10 +50,6 @@ local function pickOf(id) return id and picks()[id] or nil end
 -- off and on again re-plans without the picked step and then with it; at the same skill the
 -- pick comes back. The player's own pick clears it.
 local displaced = {}
-
--- The ready learn step's key per profession id when the list was last drawn (refreshOne).
-local readyWas = {}
-
 local function setPick(id, key)
     if not id then return end
     picks()[id] = key
@@ -72,7 +68,7 @@ local layoutCard   -- the step card's stacking, with its layout below
 -- Gathering guides ------------------------------------------------------------
 
 local GG = CP.GatherGuide
-local PROF_NAME = { [182] = "Herbalism", [186] = "Mining", [393] = "Skinning", [356] = "Fishing" }
+local PROF_NAME = { [182] = "약초채집", [186] = "채광", [393] = "무두질", [356] = "낚시" }
 
 local function zoneName(zone)
     local info = zone and C_Map.GetMapInfo(zone)
@@ -105,17 +101,17 @@ end
 local function rankText(row)
     if row.gatherRank then
         local r = row.gatherRank
-        return ("Train %s %s"):format(r.name, PROF_NAME[ui.line] or ""), ("at a trainer  ·  level %d"):format(r.level)
+        return ("%s %s 배우기"):format(r.name, PROF_NAME[ui.line] or ""), ("트레이너에게서  ·  레벨 %d"):format(r.level)
     end
     local r = row.fishRank
     -- What learning it needs: "Fishing 125  ·  level 20".
     local needs = {}
-    if r.at and r.at > 0 then needs[#needs + 1] = ("Fishing %d"):format(r.at) end
-    if r.level and r.level > 0 then needs[#needs + 1] = ("level %d"):format(r.level) end
+    if r.at and r.at > 0 then needs[#needs + 1] = ("낚시 %d"):format(r.at) end
+    if r.level and r.level > 0 then needs[#needs + 1] = ("레벨 %d"):format(r.level) end
     local tail = #needs > 0 and ("  ·  " .. table.concat(needs, "  ·  ")) or ""
-    if r.kind == "book" then return "Buy the " .. row.name .. " book", "from a vendor" .. tail end
-    if r.kind == "quest" then return row.name .. " quest", "from a quest giver" .. tail end
-    return "Train " .. row.name, "at a trainer" .. tail
+    if r.kind == "book" then return "판매자에게서 " .. row.name .. " 책을", "구매하세요" .. tail end
+    if r.kind == "quest" then return row.name .. "퀘스트", "퀘스트 제공자로부터" .. tail end
+    return row.name .. " 배우기", "트레이너에게서" .. tail
 end
 CP.GuideTab.RankText = rankText
 
@@ -127,7 +123,7 @@ local function gatherSpot(row)
     elseif row.fish then
         local spot = CP.Fishing.Spot(row.fish.zone)
         return { zone = row.fish.zone, x = spot and spot[1] or 0.5, y = spot and spot[2] or 0.5,
-                 name = spot and "Fishing pool" or "Fishing" }
+                 name = spot and "낚시 웅덩이" or "낚시" }
     end
 end
 
@@ -159,7 +155,7 @@ end
 
 -- Craft all crafts what the step still needs, not every craft the bags allow. Its hover
 -- text says so, or, while greyed, what is missing.
-CP.GuideTab.CRAFT_ALL_TIP = "Crafts %d, what this step still needs. Not every craft your materials allow."
+CP.GuideTab.CRAFT_ALL_TIP = "%d회 제작, 이 단계에 아직 필요한 만큼입니다. 재료로 가능한 모든 제작은 아닙니다."
 
 -- "Need 6 more Heavy Leather, 2 more Coarse Thread" for `crafts` crafts of `reagents`
 -- (Prof.Reagents' rows), or nil when the bags hold enough.
@@ -201,11 +197,11 @@ CP.GuideTab.LearnTip = learnTip
 
 -- The learn button's words for an unlearned recipe with nothing blocking it: where its
 -- waypoint goes.
-CP.GuideTab.LEARN_LABELS = { trainer = "Go to trainer", vendor = "Go to vendor", other = "Learn" }
+CP.GuideTab.LEARN_LABELS = { trainer = "교관에게 가기", vendor = "상인에게 가기", other = "배우기" }
 
 -- The All card button for a rank step, by who Guide.WaypointFor says to see.
-CP.GuideTab.GO_LABELS = { ["trainer"] = "Go to trainer", ["book vendor"] = "Go to vendor",
-                          ["quest giver"] = "Go to quest giver" }
+CP.GuideTab.GO_LABELS = { ["trainer"] = "교관에게 가기", ["book vendor"] = "상인에게 가기",
+                          ["quest giver"] = "퀘스트 NPC에게 가기" }
 
 function CP.GuideTab.LearnLabel(recipe)
     local L = CP.GuideTab.LEARN_LABELS
@@ -236,11 +232,11 @@ local function patternState(d, row, item)
 end
 
 -- The pattern is held in the bank or mail, not the bags: the button is greyed and says to fetch it.
-CP.GuideTab.FETCH_LABEL = "Fetch pattern"
-CP.GuideTab.FETCH_TIP = "Take the pattern out of your bank or mailbox, then use it."
+CP.GuideTab.FETCH_LABEL = "도안 꺼내기"
+CP.GuideTab.FETCH_TIP = "은행이나 우편함에서 도안을 꺼내서 사용하세요."
 
 -- Where a held pattern is, for the card's status line.
-CP.GuideTab.WHERE_LINE = { bags = "In your bags", bank = "In your bank", mail = "In your mail", bought = "Bought already" }
+CP.GuideTab.WHERE_LINE = { bags = "가방에 있음", bank = "은행에 있음", mail = "우편함에 있음", bought = "이미 구매함" }
 
 function CP.GuideTab.PatternWhere(item)
     if CP.PatternLearn.InBags(item) > 0 then return "bags" end
@@ -251,7 +247,7 @@ end
 
 -- "In your bank  ·  skill 100" for a recipe whose pattern the player holds.
 function CP.GuideTab.HeldLine(recipe)
-    return ("%s  ·  skill %d"):format(CP.GuideTab.WHERE_LINE[CP.GuideTab.PatternWhere(recipe.pattern)], recipe.learn or 1)
+    return ("%s  ·  숙련 %d"):format(CP.GuideTab.WHERE_LINE[CP.GuideTab.PatternWhere(recipe.pattern)], recipe.learn or 1)
 end
 
 local function fetchState(d, row)
@@ -293,7 +289,7 @@ local function openState(d, spell)
     b:Show()
     b.enchantRow, b.recipeID, b.count = nil, spell, 0
     b.openTo, b.tip = CP.Window.KeyOf(ui.live), why
-    b.label:SetText("Open")
+    b.label:SetText("열기")
     setEnabled(b, why == nil)
 end
 
@@ -311,7 +307,7 @@ local function gatherLines(row)
             local loot = CP.GatherData.loot[t.loot]
             lines[#lines + 1] = {
                 item = loot and loot[1] and loot[1][1], label = t.name,
-                count = t.level and ("lvl %d"):format(t.level) or ("skill %d"):format(t.req),
+                count = t.level and ("lvl %d"):format(t.level) or ("숙련 %d"):format(t.req),
                 color = diffColor(GG.Difficulty(math.max(skill, row.from), t.req)),
             }
         end
@@ -328,7 +324,7 @@ end
 -- A gathering stretch's status line: "101-125  ·  ~60 gathers", led by "This stretch needs
 -- level 50 (you're 35)" while the character's level caps it.
 function CP.GuideTab.GatherStatus(row)
-    local text = row.gathers and ("%d-%d  ·  ~%s gathers"):format(row.from, row.to, row.gathers)
+    local text = row.gathers and ("%d-%d  ·  ~%s회 채집"):format(row.from, row.to, row.gathers)
         or ("%d-%d"):format(row.from, row.to)
     local gate = row.levelGate
     if gate and gate.need > (gate.have or 0) then text = gate.text .. ".  " .. text end
@@ -337,7 +333,7 @@ end
 
 -- A fishing stretch's status line: "101-150  ·  ~120 catches".
 function CP.GuideTab.FishStatus(row)
-    return ("%d-%d  ·  ~%d catches"):format(row.from, row.to, row.gathers)
+    return ("%d-%d  ·  ~%d회"):format(row.from, row.to, row.gathers)
 end
 
 -- A fishing stretch's pin tooltip: its water, then { label, value } lines for the catches to
@@ -345,7 +341,7 @@ end
 function CP.GuideTab.FishTip(row)
     local f = row.fish
     local land = CP.Fishing.CatchValue(f.land, CP.Fishing.AllLandAt(row.from, f.land))
-    return { ("Fish in %s"):format(zoneName(f.zone)), { ("Catches to %d"):format(row.to), ("~%d"):format(row.gathers) },
+    return { ("%s에서 낚시"):format(zoneName(f.zone)), { ("%d까지 낚시 횟수"):format(row.to), ("~%d"):format(row.gathers) },
         { CP.Fishing.CATCH_LABEL, land } }
 end
 
@@ -375,22 +371,22 @@ local function fillGatherDetails(row)
         d.status:SetTextColor(unpack(S.color.label))
         local guide, target = rankTarget(row)
         local npc = CP.Waypoint.NearestFor(guide, target)
-        d.sale:SetText(npc and ("Nearest: %s, %s"):format(npc.name, CP.Waypoint.Describe(npc)) or "")
+        d.sale:SetText(npc and ("가장 가까운 곳: %s, %s"):format(npc.name, CP.Waypoint.Describe(npc)) or "")
     elseif row.fish then
         local f = row.fish
-        d.title:SetText(("Fish in %s"):format(zoneName(f.zone)))
+        d.title:SetText(("%s에서 낚시"):format(zoneName(f.zone)))
         d.status:SetText(CP.GuideTab.FishStatus(row))
         d.status:SetTextColor(unpack(S.color.label))
         for _, feed in ipairs(f.feeds or {}) do
             lines[#lines + 1] = { item = feed.item, count = ("%d / %d"):format(feed.have, feed.need),
-                countColor = S.Ramp(feed.have, feed.need), tag = "Cooking" }
+                countColor = S.Ramp(feed.have, feed.need), tag = "요리" }
         end
         local also = {}
         for i = 2, math.min(4, #(f.zones or {})) do also[#also + 1] = zoneName(f.zones[i].zone) end
-        d.sale:SetText(#also > 0 and ("Also: " .. table.concat(also, ", ")) or "Any water works once every bite lands.")
+        d.sale:SetText(#also > 0 and ("다른 곳: " .. table.concat(also, ", ")) or "모든 입질을 낚을 수 있다면 어느 낚시터든 괜찮습니다.")
     else
         local b = row.gather
-        d.title:SetText(("%s in %s"):format(row.verb or "Gather", zoneName(b.zone)))
+        d.title:SetText(("%s에서 %s"):format(zoneName(b.zone), row.verb or "채집"))
         d.status:SetText(CP.GuideTab.GatherStatus(row))
         d.status:SetTextColor(unpack(row.levelGate and S.color.warn or S.color.label))
         lines = gatherLines(row)
@@ -398,7 +394,7 @@ local function fillGatherDetails(row)
         for _, z in ipairs(b.zones) do
             if z.zone ~= b.zone then also[#also + 1] = zoneName(z.zone) end
         end
-        d.sale:SetText(#also > 0 and ("Also good: " .. table.concat(also, ", ")) or "")
+        d.sale:SetText(#also > 0 and ("다른 추천: " .. table.concat(also, ", ")) or "")
         -- The "Also good" line can wrap to two lines: keep the rows above it.
         if #also > 0 then
             for i = #lines, 6, -1 do lines[i] = nil end
@@ -440,7 +436,7 @@ end
 local function gatherTexts(row)
     if row.gatherRank or row.fishRank then
         local kind = row.fishRank and row.fishRank.kind
-        return tostring(row.from), (rankText(row)), kind == "book" and "buy" or kind == "quest" and "quest" or "train"
+        return tostring(row.from), (rankText(row)), kind == "book" and "구매" or kind == "quest" and "퀘스트" or "배우기"
     end
     local zone = row.gather and row.gather.zone or row.fish.zone
     local what = row.gather and table.concat(GG.TargetNames(row.gather.targets, row.from, 2), ", ")
@@ -468,11 +464,11 @@ end
 CP.GuideTab.NAV_MOB = "Level %s %s, %s, %s %s"     -- levels, creature, zone, chance, item
 CP.GuideTab.NAV_NODE = "%s, %s, %s %s"             -- node, zone, chance, item
 CP.GuideTab.NAV_CLOTH = "Level %s %s, %s, %s"      -- levels, creature, zone, cloth a kill
-CP.GuideTab.NAV_CLICK = "Click to set a waypoint there."
-CP.GuideTab.NAV_SKILL = "Needs %s %d for %s. You have %d."                     -- profession, skill, item
-CP.GuideTab.NAV_LEVEL = "No spot for %s at your level yet (needs level %d)."     -- item, level
-CP.GuideTab.NAV_LEVEL_IN = "No spot in %s for %s at your level yet (needs level %d)."   -- zone, item, level
-CP.GuideTab.NAV_NONE = "No place you can reach has enough of it."
+CP.GuideTab.NAV_CLICK = "클릭하면 그곳에 경로 지점을 설정합니다."
+CP.GuideTab.NAV_SKILL = "%s %d 필요 (%s). 현재 %d."                     -- profession, skill, item
+CP.GuideTab.NAV_LEVEL = "현재 레벨에서는 %s을(를) 얻을 곳이 아직 없습니다 (레벨 %d 필요)."     -- item, level
+CP.GuideTab.NAV_LEVEL_IN = "현재 레벨에서는 %s에서 %s을(를) 얻을 곳이 아직 없습니다 (레벨 %d 필요)."   -- zone, item, level
+CP.GuideTab.NAV_NONE = "갈 수 있는 곳 중에 충분한 양이 있는 곳이 없습니다."
 CP.GuideTab.NAV_LABEL = "%s: %s"                   -- item, creature or node
 
 local function levels(low, high)
@@ -486,8 +482,8 @@ function CP.GuideTab.NavText(place, item)
     local G, name = CP.GuideTab, CP.ItemName(item) or ("item " .. tostring(item))
     local zone = zoneName(place.zone)
     if place.perKill then
-        local rate = place.perKill >= 0.5 and ("about %.1f a kill"):format(place.perKill)
-            or ("about 1 in %d kills"):format(math.max(1, math.floor(1 / place.perKill + 0.5)))
+        local rate = place.perKill >= 0.5 and ("처치당 약 %.1f개"):format(place.perKill)
+            or ("약 %d번 처치당 1개"):format(math.max(1, math.floor(1 / place.perKill + 0.5)))
         return G.NAV_CLOTH:format(levels(place.low, place.high), place.name, zone, rate)
     end
     local chance = CP.GatherList.Pct(place.chance)
@@ -577,7 +573,7 @@ local function reagentRow(d, i)
     r:SetScript("OnEnter", function(self)
         if not self.itemID then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        S.ItemTip(GameTooltip, self.itemID, nil, self.name:GetText())
+        GameTooltip:SetHyperlink("item:" .. self.itemID)
         GameTooltip:Show()
     end)
     r:SetScript("OnLeave", GameTooltip_Hide)
@@ -616,15 +612,11 @@ local function buildDetails(c)
 
     -- Waypoint for the picked row: the nearest vendor or trainer it names.
     d.pin = S.PinButton(d, function(self)
-        if self.giver then return CP.Waypoint.Place(self.giver) end
         if self.gatherRow then return gatherPin(self.gatherRow) end
         if self.target and ui.guide then CP.Waypoint.ToRecipe(ui.guide, self.target) end
     end)
     d.pin:SetPoint("TOPRIGHT", d.title, "BOTTOMRIGHT", 0, -1)
-    d.pin:HookScript("OnEnter", function(self)
-        if self.giver then return CP.SpecPreview.TargetTip(self, self.giver) end
-        fishTip(self)
-    end)
+    d.pin:HookScript("OnEnter", fishTip)
     d.pin:HookScript("OnLeave", GameTooltip_Hide)
 
     d.status = S.Text(d, "small", S.color.label)
@@ -648,9 +640,6 @@ local function buildDetails(c)
 
     d.rows = {}
     for i = 1, REAGENT_ROWS do reagentRow(d, i) end
-
-    -- The specialization row's link to its preview window (specLink).
-    d.specs = {}
 
     -- Crafting happens on the player's click; works in any profession window.
     -- Open (craftAll with `openTo` set) opens the profession's window on the recipe instead.
@@ -692,7 +681,7 @@ local function buildDetails(c)
     d.making = CP.Crafting.Strip(d)
     d.making:SetPoint("BOTTOMLEFT", 8, 8)
     d.making:SetPoint("BOTTOMRIGHT", -8, 8)
-    d.craftOne.label:SetText("Craft 1")
+    d.craftOne.label:SetText("1개 제작")
 end
 
 local GOOD_HEX = "|cff8cd98c"
@@ -720,8 +709,8 @@ local function deText(row)
     if not best then return nil end
     local name = CP.ItemName(best.item) or "materials"
     local n = CP.Shared.DERound(best.count * row.crafts)
-    if row.forEnchanting then return ("For Enchanting: disenchant these for %s x%d"):format(name, n) end
-    return ("Disenchant: %s x%d for Enchanting"):format(name, n)
+    if row.forEnchanting then return ("마법부여용: 이것들을 마력 추출해서 %s x%d 얻기"):format(name, n) end
+    return ("마력 추출: 마법부여용 %s x%d"):format(name, n)
 end
 
 -- How many of made material `m` row must make first: its need less the bags and less what earlier
@@ -735,8 +724,8 @@ end
 
 -- The crafts the held materials of `reagents` ({ itemID, need per craft, held }) allow. Vendor goods
 -- are left out, since their buy tag covers them. A recipe of vendor goods alone gives `bags`, the
--- crafts the bags make. The count stops at `crafts`, the crafts the step still needs.
-function CP.GuideTab.HeldCrafts(guide, reagents, bags, crafts)
+-- crafts the bags make.
+function CP.GuideTab.HeldCrafts(guide, reagents, bags)
     local items, n = guide and guide.items or {}, nil
     for _, m in ipairs(reagents or {}) do
         local item = items[m.itemID]
@@ -744,8 +733,7 @@ function CP.GuideTab.HeldCrafts(guide, reagents, bags, crafts)
             n = math.min(n or math.huge, math.floor((m.held or m.have or 0) / m.need))
         end
     end
-    n = n or bags or 0
-    return crafts and math.min(n, crafts) or n
+    return n or bags or 0
 end
 
 -- A material's per-craft count on `line`: "(6 / 6)", what is held for one craft of `per`, good
@@ -758,10 +746,10 @@ end
 
 -- The card's status part for what the held materials make (HeldCrafts): "materials for 3", or,
 -- with none and a made material short (the card's "make N" tag), "make 6 Bolt of Linen Cloth first".
-CP.GuideTab.MATERIALS_FOR = "materials for %d"
-CP.GuideTab.MAKE_FIRST = "make %d %s first"
+CP.GuideTab.MATERIALS_FOR = "%d회분 재료"
+CP.GuideTab.MAKE_FIRST = "먼저 %d개 제작: %s"
 function CP.GuideTab.MaterialsText(guide, row, reagents)
-    local can = CP.GuideTab.HeldCrafts(guide, reagents, row.craftable, row.crafts)
+    local can = CP.GuideTab.HeldCrafts(guide, reagents, row.craftable)
     if can == 0 and guide and guide.prep then
         for _, m in ipairs(reagents or {}) do
             local short = CP.GuideTab.MakeShort(guide, row, m)
@@ -776,7 +764,7 @@ end
 -- A maker row whose count is more than its range needs says how many of its crafts give
 -- skill-ups (decision 0008, rule 6; owner: "if we left it with just a number, players will
 -- wonder why"). Nil for any other row.
-CP.GuideTab.SKILL_UPS = "%d for skill-ups"
+CP.GuideTab.SKILL_UPS = "숙련도 상승용 %d"
 function CP.GuideTab.SkillUpsText(row)
     if not (row.keep and row.recipe and row.from and row.to) then return nil end
     local ups = CP.Guide.Crafts(row.recipe, row.from, row.to)
@@ -787,9 +775,9 @@ end
 -- An Enchanting material another guide disenchants for: the tag counts what that guide's
 -- current step gives now, the note splits now from later (Shared.DEIncomingSplit).
 CP.GuideTab.DE_NOW_TAG = "~%d now"
-CP.GuideTab.DE_NOW = "~%d now from %s's %s (%d-%d)"
-CP.GuideTab.DE_NONE_NOW = "none now"
-CP.GuideTab.DE_LATER = "~%d later, from %s (%d-%d) on"
+CP.GuideTab.DE_NOW = "지금 ~%d (%s의 %s, %d-%d)"
+CP.GuideTab.DE_NONE_NOW = "지금은 없음"
+CP.GuideTab.DE_LATER = "이후 ~%d (%s, %d-%d부터)"
 function CP.GuideTab.DENote(name, split)
     local G = CP.GuideTab
     local now = split.nowStep and split.now > 0
@@ -822,7 +810,7 @@ local function saleText(row)
         parts[#parts + 1] = t
     end
     if vendor then
-        local t = CP.Pricing.FormatColored(vendor) .. " " .. label("vendor", not auctionWins)
+        local t = CP.Pricing.FormatColored(vendor) .. " " .. label("상점", not auctionWins)
         parts[#parts + 1] = t
     end
     local best = auctionWins and net or (vendor or 0)
@@ -831,7 +819,7 @@ local function saleText(row)
     if made > 1 then
         parts[#parts + 1] = ("x%d ~ %s"):format(made, CP.Pricing.FormatColored(best * made))
     end
-    return "Sells: " .. table.concat(parts, "  ·  ")
+    return "판매가: " .. table.concat(parts, "  ·  ")
 end
 
 local function hideReagents(d)
@@ -859,7 +847,7 @@ end
 
 -- Skill numbers in `text` stand out from the label ink around them.
 local function skillInk(text)
-    return (text:gsub("skill %d+", function(m) return ink("text", m) end))
+    return (text:gsub("숙련 %d+", function(m) return ink("text", m) end))
 end
 
 -- A source line ("Buy the pattern from ... · skill 130"): label ink, skill in text, and a
@@ -892,16 +880,16 @@ local function learnLine(row)
     if CP.GuideTab.PatternOwned(r, false) then return CP.GuideTab.HeldLine(r) end
     -- The skill number comes before the place, so a wrap never strands it on a line of its own.
     local where = from ~= "" and ("  ·  " .. from:gsub("^ ", "")) or ""
-    if word == "trainer" then return ("Train  ·  skill %d%s%s"):format(r.learn, where, needs) end
-    if word == "quest" then return ("Quest  ·  skill %d"):format(r.learn) end
+    if word == "trainer" then return ("배우기  ·  숙련 %d%s%s"):format(r.learn, where, needs) end
+    if word == "quest" then return ("퀘스트  ·  숙련 %d"):format(r.learn) end
     if r.src == "vendor" or r.src == "reputation" then
-        return ("Buy the pattern  ·  skill %d%s%s"):format(r.learn, where, needs)
+        return ("도안 구매  ·  숙련 %d%s%s"):format(r.learn, where, needs)
     end
     if word == "favor" or word == "seasonal" then
-        if r.how then return ("%s  ·  skill %d"):format(CP.Guide.LearnText(r, ui.guide), r.learn) end
-        return ("%s  ·  skill %d"):format(word == "favor" and "Buy for Merchant's Favor" or "Seasonal", r.learn)
+        if r.how then return ("%s  ·  숙련 %d"):format(CP.Guide.LearnText(r, ui.guide), r.learn) end
+        return ("%s  ·  숙련 %d"):format(word == "favor" and "상인의 호의로 구매" or "계절 한정", r.learn)
     end
-    return ("World drop  ·  skill %d"):format(r.learn)
+    return ("월드 드롭  ·  숙련 %d"):format(r.learn)
 end
 CP.GuideTab.LearnLine = learnLine
 
@@ -1019,9 +1007,9 @@ local function fillStopDetails(row)
         b.recipeID, b.count = nil, 0
         setEnabled(b, false)
     end
-    d.craftOne.label:SetText("Craft 1")
-    d.craftAvail.label:SetText("Available")
-    d.craftAll.label:SetText("Craft all")
+    d.craftOne.label:SetText("1개 제작")
+    d.craftAvail.label:SetText("가능")
+    d.craftAll.label:SetText("모두 제작")
     -- A schematic for a step's material: the step card's own Go to vendor or Learn pattern.
     local stop = row.train
     if stop and stop.pattern then
@@ -1051,20 +1039,20 @@ local function fillDeskillDetails(row)
         b.recipeID, b.count = nil, 0
         setEnabled(b, false)
     end
-    d.craftOne.label:SetText("Craft 1")
-    d.craftAvail.label:SetText("Available")
-    d.craftAll.label:SetText("Craft all")
+    d.craftOne.label:SetText("1개 제작")
+    d.craftAvail.label:SetText("가능")
+    d.craftAll.label:SetText("모두 제작")
     d.fish:Hide()
     layoutCard()
     d:Show()
 end
 CP.GuideTab.FillDeskillDetails = fillDeskillDetails
 
--- The worn item's name for the enchant card, or "your item" while the name is missing
+-- The worn item's name for the enchant card, or "내 아이템" while the name is missing
 -- or still loading (the game can answer an empty string then).
 function CP.GuideTab.WornName(itemID)
     local name = CP.ItemName(itemID)
-    if name == nil or name == "" then return "your item" end
+    if name == nil or name == "" then return "내 아이템" end
     return name
 end
 
@@ -1108,11 +1096,11 @@ local function enchantDetails(row, can, note)
     setEnabled(d.craftAll, CP.GuideTab.EnchantGate(row) and true or false)
     local text
     if not itemID then
-        text = ("Equip an item in your %s slot to enchant it."):format(EA.SlotName(slot))
+        text = ("마법부여하려면 %s 부위에 아이템을 착용하세요."):format(EA.SlotName(slot))
     else
         local name = CP.GuideTab.WornName(itemID)
-        text = ("On %s. Bind a key: Key Bindings, Professionally Lost."):format(name)
-        if not C_Item.IsBound(loc) then text = ("Enchanting binds %s to you."):format(name) end
+        text = ("%s에 마법부여합니다. 키 지정: 단축키 > 프로페셔널리 로스트."):format(name)
+        if not C_Item.IsBound(loc) then text = ("마법부여하면 %s이(가) 귀속됩니다."):format(name) end
     end
     if note then text = note .. "\n" .. text end
     d.sale:SetText(text)
@@ -1124,15 +1112,15 @@ end
 function CP.GuideTab.FishText(f)
     local info = CP.Professions.SkillLine(CP.Fishing.SKILL)
     local skill = info and info.rank or 0
-    if skill <= 0 then return ("Learn Fishing to catch %d"):format(f.short) end
+    if skill <= 0 then return ("%d개를 낚으려면 낚시를 배우세요"):format(f.short) end
     local water = CP.Fishing.WaterFor(f.item, skill, CP.Gather.PlayerLevel(), UnitFactionGroup("player"),
         CP.GatherList.Distance)
-    if not water then return ("Fish %d: no water lands it at your skill yet"):format(f.short) end
+    if not water then return ("낚시 %d: 현재 숙련도로 낚을 수 있는 낚시터가 아직 없습니다"):format(f.short) end
     local zone = C_Map.GetMapInfo(water.zone)
     -- The casts it takes, and the Fishing points they give on the way.
     local casts = math.ceil(f.short / (water.chance / 100) / (water.land / 100))
     local gain = CP.Fishing.GainFrom(skill, casts, info.maxRank)
-    local text = ("Fish %d in %s"):format(f.short, zone and zone.name or "?")
+    local text = ("낚시 %d: %s"):format(f.short, zone and zone.name or "?")
     return gain > 0 and ("%s · Fishing +%d"):format(text, gain) or text
 end
 
@@ -1146,9 +1134,6 @@ end
 -- Where the step card's material rows start: below the title, and the status line, either of
 -- which may wrap.
 CP.GuideTab.TITLE_TOP, CP.GuideTab.TITLE_H, CP.GuideTab.STATUS_GAP = 8, 15, 3
-
--- px above each specialization choice line on the card.
-CP.GuideTab.SPEC_GAP = 4
 function CP.GuideTab.MaterialsTop(d)
     local h = textHeight(d.status, 0)
     if h <= 0 then return LIST_TOP end
@@ -1208,13 +1193,6 @@ function layoutCard()
     d.fish:SetPoint("TOPLEFT", 8, y - 2)
     d.fish:SetPoint("RIGHT", -8, 0)
     if d.fish:IsShown() then y = y - 2 - textHeight(d.fish, 0) end
-    for _, link in ipairs(d.specs) do
-        if link:IsShown() then
-            link:ClearAllPoints()
-            link:SetPoint("TOPLEFT", 8, y - CP.GuideTab.SPEC_GAP)
-            y = y - CP.GuideTab.SPEC_GAP - math.max(link:GetHeight() or 0, textHeight(link.label, 0))
-        end
-    end
     local sale = d.sale:GetText() ~= nil and d.sale:GetText() ~= "" and textHeight(d.sale, 0) or 0
     d.need = math.max(DETAIL_H, -y + 4 + sale + 38)
     d:SetHeight(d.need)
@@ -1266,8 +1244,8 @@ function CP.GuideTab.OvershootNote(row, live)
     layoutCard()
 end
 
-CP.GuideTab.BANK_TAG = "%d in bank"
-CP.GuideTab.MAIL_TAG = "%d in mail"
+CP.GuideTab.BANK_TAG = "은행 %d개"
+CP.GuideTab.MAIL_TAG = "우편함 %d개"
 
 -- Items whose name the card waits on. The item event can come while the name still reads
 -- nil, and an item the game already holds raises no second one, so the card asks again on
@@ -1307,16 +1285,16 @@ CP.GuideTab.EXTRA_ICON, CP.GuideTab.EXTRA_GAP = 14, 4
 
 -- "1 craft" or "3 crafts"; `about` puts "~" in front.
 function CP.GuideTab.CraftsText(n, about)
-    return ("%s%d craft%s"):format(about and "~" or "", n, n == 1 and "" or "s")
+    return ("%s%d회 제작"):format(about and "~" or "", n)
 end
 
 -- "~3 crafts": the info column of extra `s` (Plan.Supplement's), as a step row reads it. Until a
 -- trainer recipe is learned it reads the fee, "train 18s", as a trainer visit's row does.
-CP.GuideTab.EXTRA_TRAIN = "train %s"
+CP.GuideTab.EXTRA_TRAIN = "배우기 %s"
 
 function CP.GuideTab.ExtraInfo(s)
     if s.train then
-        return s.train.fee > 0 and CP.GuideTab.EXTRA_TRAIN:format(CP.Pricing.Format(s.train.fee)) or "train"
+        return s.train.fee > 0 and CP.GuideTab.EXTRA_TRAIN:format(CP.Pricing.Format(s.train.fee)) or "배우기"
     end
     return CP.GuideTab.CraftsText(s.crafts, true)
 end
@@ -1326,7 +1304,7 @@ end
 function CP.GuideTab.ExtraStatus(row, reagents, guide)
     local s, G = row.supplement, CP.GuideTab
     return ("%d-%d  ·  %s  ·  %s"):format(row.from, row.to, G.CraftsText(s.crafts, true),
-        G.MATERIALS_FOR:format(G.HeldCrafts(guide, reagents, s.now, s.crafts)))
+        G.MATERIALS_FOR:format(G.HeldCrafts(guide, reagents, s.now)))
 end
 
 -- What the extra card's one button does for extra `s` of `live`: { label, enabled, tip, count,
@@ -1340,10 +1318,10 @@ function CP.GuideTab.ExtraAction(live, s, reagents)
         local count = math.min(s.now or 0, s.crafts)
         local short = count <= 0 and CP.GuideTab.MissingText(reagents, 1) or nil
         local busy = CP.Crafting.Busy()
-        return { label = "Craft", count = count, enabled = count > 0 and not busy, tip = short }
+        return { label = "제작", count = count, enabled = count > 0 and not busy, tip = short }
     end
     local why = CP.Window.OpenBlocked()
-    return { label = "Open", openTo = not here and id or nil, selectIn = here and id or nil,
+    return { label = "열기", openTo = not here and id or nil, selectIn = here and id or nil,
              enabled = why == nil, tip = why }
 end
 
@@ -1468,191 +1446,16 @@ local function fillExtraDetails(row)
 end
 CP.GuideTab.FillExtra = fillExtraDetails
 
--- The step list's info column and the card's words for a specialization's quest step.
-CP.GuideTab.QUEST_TAG = "quest"
-CP.GuideTab.QUEST_STATUS = "Quest · skill %d"
-CP.GuideTab.QUEST_LEVEL = "level %d"
-CP.GuideTab.QUEST_TURNINS = "Turn in what the steps above make."
-
--- Details for a specialization's quest step: the skill and level the quest asks, and the turn-ins
--- with what the bags, bank and mail hold. Nothing to craft here.
-local function fillQuestDetails(row)
-    local d = ui.details
-    local e = row.specQuest
-    noStrip()
-    d.pin.target = nil
-    d.pin:Hide()
-    d.title:SetText(CP.Specs.TURN_IN:format(e.name))
-    d.title:SetTextColor(unpack(S.color.title))
-    local status = CP.GuideTab.QUEST_STATUS:format(row.at)
-    if e.level then
-        local level = CP.GuideTab.QUEST_LEVEL:format(e.level)
-        local have = CP.Guide.PlayerLevel()
-        status = status .. "  ·  " .. ((have and have < e.level) and ink("warn", level) or level)
-    end
-    local giver = CP.GuideTab.GiverText(CP.Specs.Quest(e))
-    if giver then status = status .. "\n" .. giver end
-    CP.GuideTab.AimGiverPin(CP.Specs.Quest(e))
-    d.status:SetText(skillInk(status))
-    d.status:SetTextColor(unpack(S.color.label))
-    local turnins = CP.Specs.TurnIns(e)
-    for i = #d.rows + 1, #turnins do reagentRow(d, i) end
-    for i, line in ipairs(d.rows) do
-        local pair = turnins[i]
-        line:SetShown(pair ~= nil)
-        if pair then
-            local held = CP.Purchases.Have(pair[1])
-            line.itemID = pair[1]
-            line.icon:SetTexture(C_Item.GetItemIconByID(pair[1]))
-            line.name:SetText(CP.ItemName(pair[1]) or "…")
-            if not C_Item.GetItemNameByID(pair[1]) then watchName(pair[1]) end
-            line.count:SetText(("%d / %d"):format(held, pair[2]))
-            line.count:SetTextColor(unpack(S.Ramp(held, pair[2])))
-            line.per:SetText("")
-            line.tag:SetText("")
-            line.done:SetShown(held >= pair[2])
-        end
-    end
-    d.sale:SetText(#turnins > 0 and CP.GuideTab.QUEST_TURNINS or "")
-    d.sale:SetTextColor(unpack(S.color.label))
-    craftReset(d)
-    setCraftShown(false)
-    d.fish:Hide()
-    layoutCard()
-    d:Show()
-end
-CP.GuideTab.FillQuest = fillQuestDetails
-
--- The step list's specialization row: its info column and its card's words.
-CP.GuideTab.SPEC_INFO = "level %d"
-CP.GuideTab.SPEC_STATUS = "Opens at skill %d"
-CP.GuideTab.SPEC_QUEST = "%s · %s"
-CP.GuideTab.SPEC_GIVER = "from %s, %s"
-CP.GuideTab.SPEC_EACH = "Each specialization has its own quest. Compare what they unlock before you choose."
-CP.GuideTab.SPEC_LEARNED = "The guide plans with its recipes where they're cheaper."
-CP.GuideTab.SPEC_OPEN = "See what each specialization unlocks"
-CP.GuideTab.SPEC_OPEN_HELD = "See what %s unlocks"
-
--- The card's one link, which opens the preview window for `row` (none for nil).
-local function specLink(row)
-    local d = ui.details
-    local b = d.specs[1]
-    if row and not b then
-        b = S.LinkLit(S.Link(d, "small"))
-        b:SetScript("OnClick", function(self)
-            local at = self.specRow
-            if at then CP.Specs.OpenPreview(at.line, at.group, self) end
-        end)
-        d.specs[1] = b
-    end
-    if not b then return end
-    b.specRow = row
-    if not row then return b:Hide() end
-    local G = CP.GuideTab
-    b.SetLabel(row.state == "learned" and G.SPEC_OPEN_HELD:format(row.entry.name) or G.SPEC_OPEN)
-    b:Show()
-end
-CP.GuideTab.SpecLinks = function() return ui.details and ui.details.specs or {} end
-
--- Where `quest`'s giver nearest the player stands: "from Name, Zone (x, y)", or nil.
-function CP.GuideTab.GiverText(quest)
-    local target = CP.GuideTab.GiverTarget(quest)
-    if not target then return nil end
-    return CP.GuideTab.SPEC_GIVER:format(target.name, CP.Waypoint.Describe(target))
-end
-
--- The waypoint target of `quest`'s giver nearest the player, or nil.
-function CP.GuideTab.GiverTarget(quest)
-    local npcs = quest and quest.npcs
-    if not (npcs and #npcs > 0) then return nil end
-    return CP.Waypoint.NearestFor({ npcs = CP.Specs.Table("npcs") }, { npcs = npcs })
-end
-
--- Points the card's pin at `quest`'s giver, or hides it when no giver is placed.
-function CP.GuideTab.AimGiverPin(quest)
-    local pin = ui.details.pin
-    pin.giver = CP.GuideTab.GiverTarget(quest)
-    pin:SetShown(pin.giver ~= nil)
-end
-
--- Where a ready "Turn in and learn" step (Gather.StepOf's `specQuest`) is handed in: its giver and
--- where, or QUEST_HELD when the data places no giver. Also the quest, for a waypoint.
-CP.GuideTab.QUEST_HELD = "Every turn-in held"
-function CP.GuideTab.QuestWhere(spell)
-    local e = CP.Specs.Info(spell)
-    local quest = e and CP.Specs.Quest(e)
-    return CP.GuideTab.GiverText(quest) or CP.GuideTab.QUEST_HELD, quest
-end
-
--- Details for a specialization row: where it opens and its quest's level; with a pick, the quest,
--- its giver and the turn-ins with what the bags, bank and mail hold. The link under them opens
--- the preview window. Nothing to craft here.
-local function fillSpecDetails(row)
-    local d, G, Specs = ui.details, CP.GuideTab, CP.Specs
-    noStrip()
-    d.pin.target = nil
-    d.pin:Hide()
-    d.title:SetText(row.text)
-    d.title:SetTextColor(unpack(S.color.title))
-    local level = row.entry and row.entry.level or Specs.Level(row.line, row.group)
-    local status = G.SPEC_STATUS:format(Specs.Point(row.line, row.group) or row.at)
-    if level and row.state ~= "learned" then
-        local words = Specs.AT_LEVEL:format(level)
-        local have = CP.Guide.PlayerLevel()
-        status = status .. "  ·  " .. ((have and have < level) and ink("warn", words) or words)
-    end
-    local quest = row.state == "picked" and Specs.Quest(row.entry)
-    if quest and quest.name then
-        local giver = G.GiverText(quest)
-        status = status .. "\n" .. (giver and G.SPEC_QUEST:format(quest.name, giver) or quest.name)
-    end
-    G.AimGiverPin(quest and quest.name and quest or nil)
-    d.status:SetText(skillInk(status))
-    d.status:SetTextColor(unpack(S.color.label))
-    local turnins = quest and Specs.TurnIns(row.entry) or {}
-    for i = #d.rows + 1, #turnins do reagentRow(d, i) end
-    for i, line in ipairs(d.rows) do
-        local pair = turnins[i]
-        line:SetShown(pair ~= nil)
-        if pair then
-            local held = CP.Purchases.Have(pair[1])
-            line.itemID = pair[1]
-            line.icon:SetTexture(CP.ItemIcon(pair[1]))
-            line.name:SetText(CP.ItemName(pair[1]) or "…")
-            if not C_Item.GetItemNameByID(pair[1]) then watchName(pair[1]) end
-            line.count:SetText(("%d / %d"):format(held, pair[2]))
-            line.count:SetTextColor(unpack(S.Ramp(held, pair[2])))
-            line.per:SetText("")
-            line.tag:SetText("")
-            line.done:SetShown(held >= pair[2])
-        end
-    end
-    local sale = row.state == "available" and G.SPEC_EACH or row.state == "learned" and G.SPEC_LEARNED or ""
-    d.sale:SetText(sale)
-    d.sale:SetTextColor(unpack(S.color.label))
-    craftReset(d)
-    setCraftShown(false)
-    d.fish:Hide()
-    specLink(row)
-    layoutCard()
-    d:Show()
-end
-CP.GuideTab.FillSpec = fillSpecDetails
-
 local function fillDetails(row)
-    specLink(nil)
     ui.details.pin.gatherRow = nil
-    ui.details.pin.giver = nil
     for _, line in ipairs(ui.details.rows) do
         line.nav = nil
         line.pin:Hide()
     end
-    if row.specRow then return fillSpecDetails(row) end
     if isGatherRow(row) then return fillGatherDetails(row) end
     setCraftShown(true)
     if row.supplement then return fillExtraDetails(row) end
     if row.rank or row.train then return fillStopDetails(row) end
-    if row.specQuest then return fillQuestDetails(row) end
     if CP.Deskill.Is(row.recipe) then return fillDeskillDetails(row) end
     local d = ui.details
     local r = row.recipe
@@ -1674,15 +1477,15 @@ local function fillDetails(row)
     end
     local have = CP.GuideTab.MaterialsText(ui.guide, row, reagents)
     if row.side and row.learned then
-        local why = row.withFish and "With fishing" or row.noFish and "Without the fish"
-            or row.limited and "If the pattern above is sold out"
-            or row.fallback and "If you can't get the pattern above"
-            or "Or instead of the step above"
+        local why = row.withFish and "낚시 포함" or row.noFish and "물고기 없이"
+            or row.limited and "위 도안이 품절이면"
+            or row.fallback and "위 도안을 구할 수 없으면"
+            or "또는 위 단계 대신"
         d.status:SetText(("%s  ·  %s"):format(why, have))
         d.status:SetTextColor(unpack(S.color.label))
         d.pin:Hide()
     elseif row.learned then
-        local keep = row.keep and ("  ·  keep %d for later"):format(row.keep.count) or ""
+        local keep = row.keep and ("  ·  %d개는 나중용으로 보관"):format(row.keep.count) or ""
         local ups = CP.GuideTab.SkillUpsText(row)
         local crafts = CP.GuideTab.CraftsText(row.crafts, true)
         local line = ("%d-%d  ·  %s%s%s  ·  %s"):format(row.from, row.to, crafts,
@@ -1734,7 +1537,7 @@ local function fillDetails(row)
                 tag = "buy " .. buyFor[m.itemID]
                 buyNote = buyNote or CP.Guide.BuyNote(ui.guide, m.itemID, m.name)
             elseif CP.GuideTab.MakeShort(ui.guide, row, m) > 0 then
-                tag = "make " .. CP.GuideTab.MakeShort(ui.guide, row, m)
+                tag = "제작 " .. CP.GuideTab.MakeShort(ui.guide, row, m)
             else
                 -- Another guide wants the same material (cloth for First Aid and Tailoring),
                 -- or will make it by disenchanting its greens (dust for Enchanting).
@@ -1770,7 +1573,7 @@ local function fillDetails(row)
     -- a vendor good to buy whose data names its seller says where.
     local alt = ui.live and (CP.Plan.AlternativesText(ui.live, row) or CP.Plan.FishNote(ui.live, row))
     alt = alt or CP.Guide.PrepNote(ui.guide, r, ui.live and ui.live.learned or {}) or buyNote
-    local keep = row.keep and ("Keep %d for %s"):format(row.keep.count, table.concat(row.keep.names, ", "))
+    local keep = row.keep and ("%d개 보관: %s"):format(row.keep.count, table.concat(row.keep.names, ", "))
     local because = CP.GuideTab.CauseText(row)
     if keep and row.keepForEnchanting then
         keep = keep .. CP.GuideTab.KEEP_DE
@@ -1845,8 +1648,8 @@ local function fillDetails(row)
         d.making:Update()
     else
         local L = CP.GuideTab.CARD_LABELS
-        fitCraft(d, { "Craft 1", avail > 0 and ("Available [%d]"):format(avail) or "Available",
-                      ("Craft all [%d]"):format(row.crafts) },
+        fitCraft(d, { "1개 제작", avail > 0 and ("가능 [%d]"):format(avail) or "가능",
+                      ("모두 제작 [%d]"):format(row.crafts) },
             { L.one, avail > 0 and L.avail:format(avail) or L.availNone, L.all:format(row.crafts) })
         setEnabled(d.craftOne, can > 0 and not busy)
         setEnabled(d.craftAvail, avail > 0 and not busy)
@@ -1905,8 +1708,8 @@ end
 
 -- An unlearned pattern step's info word: where the held pattern is, else how to get it.
 CP.GuideTab.PATTERN_WORDS = {
-    bags = "in bags", bank = "in bank", mail = "in mail", bought = "bought",
-    buy = "buy pattern", drop = "world drop",
+    bags = "가방", bank = "은행", mail = "우편함", bought = "구매함",
+    buy = "도안 구매", drop = "월드 드롭",
 }
 
 -- True when `row`'s pattern is held, so its info word reads in the owned row's green.
@@ -1933,20 +1736,13 @@ local function rowTexts(row)
     if row.marker then return "", CP.GuideTab.NO_TRAINER.text, "" end
     if isGatherRow(row) then return gatherTexts(row) end
     if row.supplement then return "", row.supplement.name, CP.GuideTab.ExtraInfo(row.supplement) end
-    if row.specQuest then return tostring(row.at), CP.Specs.TURN_IN:format(row.specQuest.name), CP.GuideTab.QUEST_TAG end
-    if row.specRow then
-        local level = row.state ~= "learned" and (row.entry and row.entry.level or CP.Specs.Level(row.line, row.group))
-        return tostring(row.at), row.text, level and CP.GuideTab.SPEC_INFO:format(level) or ""
-    end
     local words = row.cause and CP.GuideTab.CauseWords(row.cause) or ""
     local mark = words ~= "" and (" · " .. words) or ""
     if row.rank or row.train then
         local stop = row.rank or row.train
-        -- A rank the level can't train yet names the level it needs.
-        local tag = row.levelShort and ("level %d"):format(row.levelShort.need)
-            or row.rank and CP.Guide.RankTag(row.rank)
+        local tag = row.rank and CP.Guide.RankTag(row.rank)
             or stop.pattern and CP.Guide.SourceWord(stop.recipes[1])
-            or (stop.fee > 0 and CP.Pricing.Format(stop.fee) or "train")
+            or (stop.fee > 0 and CP.Pricing.Format(stop.fee) or "배우기")
         return tostring(row.at or stop.skill), (CP.Guide.StopText(row)), tag .. mark
     end
     if CP.Deskill.Is(row.recipe) then
@@ -1977,20 +1773,20 @@ CP.GuideTab.RowTexts = rowTexts
 -- that uses its materials, so it is named once in the header ("with Herbalism · 1 / 75"), not
 -- in the info column or on the card.
 CP.GuideTab.DE_MARK = "disenchant"
-CP.GuideTab.KEEP_DE = ", made to disenchant for Enchanting"
-CP.GuideTab.CAUSE_HAVE = "Changed because you have %s"
-CP.GuideTab.CAUSE_MAKES = "Your %s makes the %s this uses"
-CP.GuideTab.CAUSE_FISH = "Your Fishing catches the %s this uses (Fish for Cooking)"
-CP.GuideTab.CAUSE_FISH_ANY = "Your Fishing catches the %s this uses"
-CP.GuideTab.CAUSE_GREENS = "Your %s greens disenchant into the %s this uses"
-CP.GuideTab.WITH = "with %s"
+CP.GuideTab.KEEP_DE = ", 마법부여용으로 마력 추출하려고 제작"
+CP.GuideTab.CAUSE_HAVE = "%s을(를) 가지고 있어서 변경됨"
+CP.GuideTab.CAUSE_MAKES = "%s이(가) 이 단계에 쓰이는 %s을(를) 만듭니다"
+CP.GuideTab.CAUSE_FISH = "낚시로 이 단계에 쓰이는 %s을(를) 낚습니다 (요리용 낚시)"
+CP.GuideTab.CAUSE_FISH_ANY = "낚시로 이 단계에 쓰이는 %s을(를) 낚습니다"
+CP.GuideTab.CAUSE_GREENS = "%s의 녹색 장비를 마력 추출하면 이 단계에 쓰이는 %s이(가) 나옵니다"
+CP.GuideTab.WITH = "%s 포함"
 
 -- The cause of a row that changed only because an earlier step moved: no profession of its own
 -- and no card line, but the header still names the couplings.
 function CP.GuideTab.ShiftedCause()
     return { lines = {}, shifted = true }
 end
-CP.GuideTab.WITHOUT = "without %s"
+CP.GuideTab.WITHOUT = "%s 제외"
 
 -- "disenchant", "Alchemy" or "Alchemy, Enchanting" for a row's cause; "" when only gathering
 -- professions changed it.
@@ -2038,7 +1834,7 @@ end
 
 -- The header's switch tooltip: what the setting does, that it is on or off, what a click does.
 CP.GuideTab.SWITCH_STATE = "%s: %s"
-CP.GuideTab.SWITCH_CLICK = "Click to plan %s %s %s."
+CP.GuideTab.SWITCH_CLICK = "클릭하면 %s 계획을 바꿉니다 (%s: %s)."
 function CP.GuideTab.SwitchLines(live)
     local G = CP.GuideTab
     local guide = live and live.guide
@@ -2048,7 +1844,7 @@ function CP.GuideTab.SwitchLines(live)
     return {
         { text = G.SWITCH_STATE:format(s.label, sw.on and "on" or "off"), color = S.color.title },
         { text = s.desc, color = S.color.label },
-        { text = G.SWITCH_CLICK:format(live.prof and live.prof.name or guide.name, sw.on and "without" or "with", who),
+        { text = G.SWITCH_CLICK:format(live.prof and live.prof.name or guide.name, sw.on and "제외" or "포함", who),
           color = S.color.muted },
     }, sw
 end
@@ -2066,27 +1862,6 @@ local function switchTip(self)
         end
     end
     GameTooltip:Show()
-end
-
--- The first held specialization of the header's profession, or nil.
-local function headerSpec()
-    local p = ui.live and ui.live.prof
-    return p and CP.Specs.Learned(p.id)[1], p
-end
-
-local function specTip(self)
-    local e = headerSpec()
-    if not e then return end
-    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-    GameTooltip:SetText(CP.GuideTab.SPEC_OPEN_HELD:format(e.name), 1, 1, 1)
-    GameTooltip:Show()
-end
-
--- A click on the header's learned specialization opens its preview, read only.
-function CP.GuideTab.SpecHeaderClick()
-    local e, p = headerSpec()
-    if not e then return false end
-    return CP.Specs.OpenPreview(p.id, e.group, ui.specSwitch)
 end
 
 -- A click on the header's "with Enchanting" turns its setting over.
@@ -2137,7 +1912,7 @@ ui.rangeW, ui.infoW = 56, 40
 
 -- The marker row: a line in the step list, never a step. It stands before the first main or stop
 -- row after which no row needs a trainer. `sources` are the recipe sources a trainer teaches.
-CP.GuideTab.NO_TRAINER = { text = "No More Trainer Recipes", key = "notrainer",
+CP.GuideTab.NO_TRAINER = { text = "배울 교관 제작법이 더 없습니다", key = "notrainer",
                            sources = { trainer = true, auto = true } }
 
 -- True when `row` needs a trainer: a trainer visit, a trainer's rank, or a trainer recipe.
@@ -2229,8 +2004,6 @@ local function initRow(btn, row)
     end
 
     btn.row = row
-    -- A specialization row shines while it offers a choice not yet taken.
-    S.Shine(btn, btn.name, row.specRow == true and row.state == "available")
     if row.marker then
         extraLayout(btn, nil)
         markerLayout(btn, true)
@@ -2274,21 +2047,9 @@ local function initRow(btn, row)
     local target = CP.Guide.WaypointFor(row, ui.live and ui.live.prof)
     btn.pin:SetShown(target ~= nil and row.key ~= pickOf(profID))
     btn.mark:SetShown(row.current)
-    -- A specialization row's name is in ProfLost's gradient.
-    if row.specRow then
-        btn.name:SetText(CP.Gradient(name))
-        btn.name:SetTextColor(unpack(S.color.text))
-        btn.info:SetTextColor(unpack(S.color.label))
-        return
-    end
-    if row.specQuest then
-        btn.name:SetTextColor(unpack(S.color.title))
-        btn.info:SetTextColor(unpack(S.color.label))
-        return
-    end
     if row.rank or row.train then
         btn.name:SetTextColor(unpack(S.color.title))
-        local fee = row.levelShort and 0 or row.rank and row.rank.kind == "trainer" and (row.rank.fee or 0)
+        local fee = row.rank and row.rank.kind == "trainer" and (row.rank.fee or 0)
             or (not row.rank and not row.train.pattern and row.train.fee) or 0
         -- A price reads in text ink, a source word (pattern, trainer, quest) in label.
         btn.info:SetTextColor(unpack(fee > 0 and S.color.text or S.color.label))
@@ -2336,9 +2097,6 @@ function CP.GuideTab.Measure(rows)
     if ui.prof and ui.skillText then
         header = CP.Panel.TextWidth(ui.prof) + C.gap * 4 + CP.Panel.TextWidth(ui.skillText) + 2 * CP.Panel.BODY_PAD
     end
-    if ui.spec and ui.spec:IsShown() then
-        header = math.max(header, CP.Panel.TextWidth(ui.spec) + 2 * CP.Panel.BODY_PAD)
-    end
     return math.max(list, math.ceil(header), math.ceil(marker))
 end
 
@@ -2366,8 +2124,7 @@ local function fitHeader(with, count)
     local measure = function(text) return CP.Panel.TextWidth(ui.skillText, text) end
     local lines = CP.GuideTab.HeaderLines(with, count, math.max(1, room), measure)
     ui.skillText:SetText(table.concat(lines, "\n"))
-    local spec = ui.spec:IsShown() and 1 or 0
-    ui.headerExtra = math.max(#lines - 1, spec) * S.LineHeight("body")
+    ui.headerExtra = (#lines - 1) * S.LineHeight("body")
     ui.bar:SetPoint("TOPLEFT", 0, BAR_TOP - ui.headerExtra)
     ui.empty:SetPoint("TOPLEFT", 0, LIST_TOP - 4 - ui.headerExtra)
     ui.scroll:SetPoint("TOPLEFT", 0, LIST_TOP - ui.headerExtra)
@@ -2404,7 +2161,6 @@ function CP.GuideTab.PaintRow(btn, row)
         if btn.spawn then CP.Supplements.Paint(btn.spawn, btn, nil) end
         btn.name:SetAlpha(1)
         btn.range:SetAlpha(1)
-        btn.info:SetAlpha(1)
         if not btn.markerGlow then
             btn.markerGlow = true
             S.Glow(btn, true, "shine")
@@ -2421,25 +2177,14 @@ function CP.GuideTab.PaintRow(btn, row)
     if row.supplement or btn.spawn then CP.Supplements.Paint(btn.spawn or btn, btn, row.supplement and row.key) end
 
     -- Unlearned recipes can't be picked in the profession window: their name is muted, their range dimmed.
-    -- Rows past a rank the level can't train yet are dimmed whole.
-    local unlearned = row.spell and row.learned == false and not (row.rank or row.train)
-    local whole = row.levelLocked and S.UNLEARNED_ALPHA or 1
-    btn.name:SetAlpha(whole)
-    btn.info:SetAlpha(whole)
-    btn.range:SetAlpha((unlearned or row.levelLocked) and S.UNLEARNED_ALPHA or 1)
+    local alpha = row.spell and row.learned == false and not (row.rank or row.train) and S.UNLEARNED_ALPHA or 1
+    btn.name:SetAlpha(1)
+    btn.range:SetAlpha(alpha)
 end
 
 local function buildOne(c)
     ui.prof = S.Text(c, "title", S.color.title)
     ui.prof:SetPoint("TOPLEFT", 0, -2)
-
-    -- The learned specialization under the profession's name, in the card's secondary ink.
-    ui.spec = S.Text(c, "body", S.color.label)
-    ui.spec:SetPoint("TOPLEFT", ui.prof, "BOTTOMLEFT", 0, -1)
-    ui.spec:Hide()
-
-    -- The line opens the preview of the first held specialization, read only.
-    ui.specSwitch = S.TextSwitch(c, ui.spec, function() CP.GuideTab.SpecHeaderClick() end, specTip)
 
     ui.skillText = S.Text(c, "body", S.color.label)
     ui.skillText:SetPoint("TOPRIGHT", 0, -2)
@@ -2551,8 +2296,6 @@ local function stepMarks(rows, alias, marks)
     marks = marks or {}
     local first = true
     for _, row in ipairs(rows) do
-        -- A ready learn step is the current step, so no recipe is.
-        if row.specQuest and row.current then first = false end
         if row.spell and row.learned and not (row.rank or row.train) then
             local id = alias and alias[row.spell] or row.spell
             if marks[id] == nil then marks[id] = first and "current" or "step" end
@@ -2713,13 +2456,7 @@ local function guideRows(live)
     local alone = aloneKeys(live, main)
     local all = withSides(joinedStops(live, main, alone), live.sides or {}, craftable)
     markCauses(live, main, all, alone)
-    -- Rows past a rank the level can't train yet wait on the level.
-    local out, waiting = CP.Specs.WithQuest(live, all), false
-    for _, row in ipairs(out) do
-        if waiting then row.levelLocked = true end
-        if row.rank and row.levelShort then waiting = true end
-    end
-    return out
+    return all
 end
 
 -- The row the vendor Buy works from for `live`: the picked row while it belongs to this
@@ -2786,12 +2523,10 @@ local function refreshOne()
     ui.scrollBar:SetShown(not folded)
     if not live then
         ui.prof:SetText("")
-        ui.spec:Hide()
-        ui.specSwitch:Hide()
         fitHeader(nil, "")
         ui.switch:Hide()
         ui.bar:SetValue(0)
-        ui.empty:SetText("No profession to guide yet. Learn one at a trainer.")
+        ui.empty:SetText("아직 안내할 전문 기술이 없습니다. 교관에게서 배우세요.")
         ui.empty:Show()
         ui.rows, ui.drawn, ui.shown, ui.markerRow, ui.extraCount = {}, {}, {}, nil, 0
         CP.Panel.SetNeed("guide", nil)
@@ -2817,48 +2552,31 @@ local function refreshOne()
     elseif guide then
         rows = guideRows(live)
     end
-    local specName = guide and not ui.line and CP.Specs.HeaderText(p.id)
-    ui.spec:SetText(specName or "")
-    ui.spec:SetTextColor(unpack(S.color.label))
-    ui.spec:SetShown(specName ~= nil and specName ~= false)
-    ui.specSwitch:SetShown(ui.spec:IsShown())
     -- The professions that changed this plan, once, beside the skill.
     local with = not ui.line and CP.GuideTab.WithText(live)
     local skillText = ("%d / %d"):format(p.skill, p.max)
     ui.skillText:SetText(with and (with .. " · " .. skillText) or skillText)
 
     if ui.line and not GG.Ready(ui.line) then
-        ui.empty:SetText("Finding the zones for this guide.")
+        ui.empty:SetText("이 가이드에 맞는 지역을 찾는 중입니다.")
     elseif ui.line then
-        ui.empty:SetText("Skill maxed. Nothing left to level.")
+        ui.empty:SetText("숙련도 최대. 더 올릴 것이 없습니다.")
     elseif not guide then
-        ui.empty:SetText("No guide for this profession yet.")
+        ui.empty:SetText("이 전문 기술의 가이드는 아직 없습니다.")
     else
-        ui.empty:SetText("Guide complete. No more steps above your skill.")
+        ui.empty:SetText("가이드 완료. 현재 숙련도 이상의 단계가 더 없습니다.")
     end
     ui.empty:SetShown(#rows == 0)
     if CP.CraftRows and not live.offline then CP.CraftRows.Set(stepMarks(rows, live.alias)) end
     ui.rows = rows
     local extraList = {}
-    if guide and not ui.line then
-        rows, extraList = withExtras(live, rows)
-        rows = CP.Specs.WithRows(p.id, p.skill, rows)
-    end
+    if guide and not ui.line then rows, extraList = withExtras(live, rows) end
     ui.drawn, ui.extraCount = rows, #extraList
     -- Only the list draws the marker: picks, counts, Next up and Buy read the rows without it.
     local shown = rows
     ui.markerRow = nil
     if guide and not ui.line then shown, ui.markerRow = CP.GuideTab.WithMarker(rows) end
     ui.shown = shown
-
-    -- A learn step that just became the current step (Specs.Ready) takes the card once; a later
-    -- pick of another row holds.
-    local ready
-    for _, row in ipairs(rows) do
-        if row.specQuest and row.current then ready = row.key end
-    end
-    if ready and readyWas[p.id] ~= ready then setPick(p.id, ready) end
-    readyWas[p.id] = ready
 
     local chosen
     local picked = pickOf(p.id)
@@ -2875,14 +2593,7 @@ local function refreshOne()
         end
     end
     if not chosen and rows[1] then
-        -- The current step, not a specialization row or a waiting learn step ahead of it.
-        for _, row in ipairs(rows) do
-            if not (row.specRow or (row.specQuest and not row.current)) then
-                chosen = row
-                break
-            end
-        end
-        chosen = chosen or rows[1]
+        chosen = rows[1]
         displaced[p.id] = picked ~= nil and { key = picked, skill = p.skill } or away
         picks()[p.id] = chosen.key
     end
@@ -2943,26 +2654,16 @@ local function baseCard(live)
     local card = { key = CP.Window.KeyOf(live), name = p.name or "", skill = ("%d / %d"):format(p.skill, p.max),
                    open = not live.offline }
     if guide then
-        local st = live.plan and CP.Gather.StepOf(live)
+        local st = live.plan and CP.Gather.NextStep(guide, p, live.plan, live.learned)
         if not st then
-            card.step, card.need, card.needColor = "Guide complete", "", S.color.good
-            return card
-        end
-
-        -- A ready "Turn in and learn": the button goes to the quest giver.
-        if st.specQuest then
-            local where, quest = CP.GuideTab.QuestWhere(st.specQuest)
-            local go = quest and quest.npcs and #quest.npcs > 0
-            card.step, card.need, card.needColor = st.name, where, S.color.label
-            card.go, card.goLabel = go and quest or nil, go and CP.GuideTab.GO_LABELS["quest giver"] or nil
-            card.guide = go and { npcs = CP.Specs.Table("npcs") } or nil
+            card.step, card.need, card.needColor = "가이드 완료", "", S.color.good
             return card
         end
         if st.rank then
             card.step = CP.Guide.StopText({ rank = st.rank })
             local target, who = CP.Guide.WaypointFor({ rank = st.rank }, p)
             card.go, card.goLabel, card.guide = target, target and CP.GuideTab.GO_LABELS[who], guide
-            card.need, card.needColor = ("Skill capped at %d"):format(p.max), S.color.warn
+            card.need, card.needColor = ("숙련도 상한 %d"):format(p.max), S.color.warn
             if st.levelShort then card.need = ("%s. %s"):format(card.need, st.levelShort.text) end
             return card
         end
@@ -2980,9 +2681,8 @@ local function baseCard(live)
         card.spell, card.learned = (live.alias and live.alias[st.spell]) or st.spell, st.learned
         -- Its crafts and what the bags make, as the One view's row for the step counts them.
         if not live.offline and live.recipes then
-            local rows = st.quest and CP.Specs.QuestCrafts(live) or stepRows(guide, live.plan, live.recipes, live.alias)
-            for _, row in ipairs(rows) do
-                if row.spell == st.spell and (st.quest or row.to > p.skill) then
+            for _, row in ipairs((stepRows(guide, live.plan, live.recipes, live.alias))) do
+                if row.spell == st.spell and row.to > p.skill then
                     card.crafts, card.craftable = row.crafts, row.craftable
                     card.reagents = Prof.Reagents(row.spell, row.recipe and row.recipe.reagents)
                     -- What Craft all's tooltip reads, as one comparable string.
@@ -3042,21 +2742,21 @@ local function baseCard(live)
     local ready = not line or GG.Ready(line)
     local nextUp = line and ready and GG.Next(GG.PlayerRows(line, p.skill, p.max), p.skill, p.max)
     if not line or p.skill >= 300 then
-        card.step, card.need, card.needColor = "Maxed", "", S.color.good
+        card.step, card.need, card.needColor = "최대 달성", "", S.color.good
     elseif not ready then
         GG.Warm(line)
         CP.GuideTab.waitingZones = true
-        card.step, card.need, card.needColor = "Gather", GG.WARM.waiting, S.color.label
+        card.step, card.need, card.needColor = "채집", GG.WARM.waiting, S.color.label
     elseif nextUp and nextUp.train then
-        card.step, card.need, card.needColor = "Train " .. nextUp.train, "at a trainer", S.color.warn
+        card.step, card.need, card.needColor = nextUp.train .. " 배우기", "트레이너에게서", S.color.warn
     elseif nextUp and nextUp.zone and nextUp.level and nextUp.level > (CP.Gather.PlayerLevel() or 0) then
-        card.step = "Gather in " .. zoneName(nextUp.zone)
-        card.need, card.needColor = ("Reach level %d first"):format(nextUp.level), S.color.warn
+        card.step = "채집: " .. zoneName(nextUp.zone)
+        card.need, card.needColor = ("먼저 레벨 %d 달성"):format(nextUp.level), S.color.warn
     elseif nextUp and nextUp.zone then
-        card.step = "Gather in " .. zoneName(nextUp.zone)
-        card.need, card.needColor = nextUp.zone == CP.Gather.PlayerZone() and "You're in this zone" or "", S.color.label
+        card.step = "채집: " .. zoneName(nextUp.zone)
+        card.need, card.needColor = nextUp.zone == CP.Gather.PlayerZone() and "현재 이 지역에 있습니다" or "", S.color.label
     else
-        card.step, card.need, card.needColor = "Gather", "", S.color.label
+        card.step, card.need, card.needColor = "채집", "", S.color.label
     end
     return card
 end
@@ -3082,7 +2782,7 @@ end
 
 -- Card craft buttons: the step card's Craft 1, Available and Craft all, with short
 -- labels so the three fit beside the card's need line.
-CP.GuideTab.CARD_LABELS = { one = "Craft 1", avail = "Avail %d", availNone = "Avail", all = "All %d" }
+CP.GuideTab.CARD_LABELS = { one = "1개 제작", avail = "가능 %d", availNone = "가능", all = "전체 %d" }
 local CARD_BTN_H, CARD_BTN_PAD, CARD_BTN_GAP = 18, 14, 4
 
 -- The room each extra's line takes at the foot of a card.
@@ -3156,7 +2856,7 @@ local function cardLabels(card)
         local avail = math.min(have, crafts)
         return { one = L.one, avail = avail > 0 and L.avail:format(avail) or L.availNone, craft = L.all:format(crafts) }, state
     end
-    if open then return { craft = "Open" }, state end
+    if open then return { craft = "열기" }, state end
     return {}, state
 end
 
@@ -3375,7 +3075,7 @@ local function buildAll(c)
     ui.allEmpty = S.Text(c, "body", S.color.muted)
     ui.allEmpty:SetPoint("TOPLEFT", 0, -4)
     ui.allEmpty:SetPoint("RIGHT")
-    ui.allEmpty:SetText("No profession to guide yet. Learn one at a trainer.")
+    ui.allEmpty:SetText("아직 안내할 전문 기술이 없습니다. 교관에게서 배우세요.")
 end
 
 local CARD_FIELDS = { "key", "name", "skill", "step", "need", "needColor", "spell", "learned", "unread", "open", "ready", "learn", "gateLabel",
@@ -3490,5 +3190,5 @@ function CP.GuideTab.OpenHeight()
     return -LIST_TOP + (ui.headerExtra or 0) + list + LIST_GAP + (ui.details and ui.details:IsShown() and cardHeight() or 0)
 end
 
-CP.Panel:AddTab("guide", "Guide", build, refresh)
+CP.Panel:AddTab("guide", "가이드", build, refresh)
 CP.Panel:SetTabNeed("guide", CP.GuideTab.OpenHeight)

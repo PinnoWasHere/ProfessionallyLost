@@ -44,10 +44,10 @@ function Mapz.TimeText(seconds)
     if s < 60 then return s .. "s" end
     if s < 3600 then
         local m, r = math.floor(s / 60), s % 60
-        return r > 0 and ("%dm %ds"):format(m, r) or ("%dm"):format(m)
+        return r > 0 and ("%d분 %d초"):format(m, r) or ("%d분"):format(m)
     end
     local h, m = math.floor(s / 3600), math.floor(s % 3600 / 60)
-    return m > 0 and ("%dh %dm"):format(h, m) or ("%dh"):format(h)
+    return m > 0 and ("%d시간 %d분"):format(h, m) or ("%d시간"):format(h)
 end
 
 -- Picks by candidate key, for one API, one TimeTo and one player zone. False is a list

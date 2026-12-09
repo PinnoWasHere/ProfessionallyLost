@@ -24,16 +24,16 @@ Deskill.QUALITY = 2   -- greens
 
 -- Disenchant on Enchanting's skill line: Forever's SkillLineAbility row 7316 (learned with the
 -- profession at 1, TrivialSkillLineRankLow 20, TrivialSkillLineRankHigh 60, NumSkillUps 1).
-Deskill.RECIPE = { name = "Disenchant", src = "deskill", deskill = true, learn = 1, yellow = 20, grey = 60, ups = 1,
+Deskill.RECIPE = { name = "마력 추출", src = "deskill", deskill = true, learn = 1, yellow = 20, grey = 60, ups = 1,
                    reagents = {} }
 
-Deskill.NAME = "Disenchant greens"
-Deskill.CARD = "Disenchant %d %s; the Disenchant tab lists them"
-Deskill.CARD_FROM = "Disenchant %d %s: %d in your bags, %s"
-Deskill.FROM = "%d from %s's crafts"
+Deskill.NAME = "고급 장비 마력 추출"
+Deskill.CARD = "%d개 %s 마력 추출: 마력 추출 탭에 목록이 있습니다"
+Deskill.CARD_FROM = "%d개 %s 마력 추출: 가방에 %d개, %s"
+Deskill.FROM = "%d개 (%s 제작품에서)"
 Deskill.GIVES = "Gives ~%s"
-Deskill.SKIPPED = "%s sell for more than crafting these points costs"
-Deskill.SKIPPED_ONE = "1 green sells for more than crafting these points costs"
+Deskill.SKIPPED = "%s은(는) 이 숙련도를 제작으로 올리는 비용보다 비싸게 팔립니다"
+Deskill.SKIPPED_ONE = "고급(녹색) 1개는 이 숙련도를 제작으로 올리는 비용보다 비싸게 팔립니다"
 
 local function greens(n) return n == 1 and "green" or "greens" end
 
