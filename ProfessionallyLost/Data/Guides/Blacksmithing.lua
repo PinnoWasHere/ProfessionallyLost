@@ -1,13 +1,13 @@
 local _, CP = ...
 if CP.stopped then return end
 
--- Generated from 1.60.1.71309 game data; do not edit by hand. Data fixes are welcome as a PR or a data-error issue.
+-- Generated from 1.60.1.71346 game data; do not edit by hand. Data fixes are welcome as a PR or a data-error issue.
 -- Forever learn levels from GUIDZ, MIT License, Copyright (c) 2026 Martin Pipal.
 
 CP.Guides = CP.Guides or {}
 CP.Guides[164] = {
     name = "Blacksmithing",
-    build = "1.60.1.71309",
+    build = "1.60.1.71346",
     steps = {
         { spell = 2660, from = 1, to = 38, crafts = 48, alt = { 3115, 2663, 12260 } },
         { spell = 3320, from = 38, to = 84, crafts = 139, alt = { 2662, 2661, 3319 } },
@@ -22,7 +22,7 @@ CP.Guides[164] = {
         { spell = 7223, from = 160, to = 175, crafts = 15, alt = { 9985, 12259, 3501 } },
         { spell = 9918, from = 175, to = 184, crafts = 20, alt = { 9921, 9920, 7223 } },
         { spell = 7223, from = 184, to = 200, crafts = 24, alt = { 9916, 7224, 3505 } },
-        { spell = 9935, from = 200, to = 225, crafts = 37, alt = { 9916, 1252316, 3497 } },
+        { spell = 9935, from = 200, to = 225, crafts = 37, alt = { 9916, 1252319, 1252316 } },
         { spell = 16640, from = 225, to = 235, crafts = 17, alt = { 16641, 16639, 9964 } },
         { spell = 9968, from = 235, to = 245, crafts = 21, alt = { 9964, 9957, 9961 } },
         { spell = 10001, from = 245, to = 247, crafts = 6, alt = { 9964, 9970, 9968 } },
@@ -78,7 +78,6 @@ CP.Guides[164] = {
         [3492] = { name = "Hardened Iron Shortsword", src = "vendor", learn = 135, yellow = 160, grey = 185, ups = 1, reagents = { { 3575, 6 }, { 3466, 2 }, { 3486, 1 }, { 1705, 2 }, { 4234, 3 } }, npcs = { 2843, 3356, 5512 }, pattern = 12162, limited = true, restock = 3600, restockMax = 7200, tools = { 5956 }, focus = 1, makes = 3849, step = true },
         [3494] = { name = "Solid Iron Maul", src = "vendor", learn = 130, yellow = 155, grey = 180, ups = 1, reagents = { { 3575, 8 }, { 3466, 2 }, { 3486, 1 }, { 2842, 4 }, { 4234, 2 } }, npcs = { 1471, 8878, 9179 }, pattern = 10858, limited = true, bound = true, restock = 7200, restockMax = 36600, tools = { 5956 }, focus = 1, makes = 3851, step = true },
         [3496] = { name = "Moonsteel Broadsword", src = "vendor", learn = 155, yellow = 180, grey = 205, ups = 1, reagents = { { 3859, 8 }, { 3466, 2 }, { 3486, 2 }, { 1705, 3 }, { 4234, 3 } }, npcs = { 2482 }, pattern = 12163, limited = true, bound = true, restock = 7200, tools = { 5956 }, focus = 1, makes = 3853, step = true },
-        [3497] = { name = "Frost Tiger Blade", src = "pattern", learn = 175, yellow = 200, grey = 225, ups = 1, reagents = { { 3859, 8 }, { 3466, 2 }, { 3486, 2 }, { 1529, 2 }, { 3829, 1 }, { 4234, 4 } }, pattern = 3868, how = "World drop from level 34-44 creatures", tools = { 5956 }, focus = 1, makes = 3854 },
         [3498] = { name = "Massive Iron Axe", src = "vendor", learn = 160, yellow = 185, grey = 210, ups = 1, reagents = { { 3575, 14 }, { 3466, 2 }, { 3486, 2 }, { 3577, 4 }, { 4234, 2 } }, npcs = { 1146, 2483 }, pattern = 12164, limited = true, bound = true, restock = 3600, tools = { 5956 }, focus = 1, makes = 3855, step = true },
         [3501] = { name = "Green Iron Bracers", src = "trainer", learn = 140, yellow = 165, grey = 190, ups = 1, reagents = { { 3575, 6 }, { 2605, 1 } }, npcs = { 2836, 3355, 4258 }, fee = 1000, tools = { 5956 }, focus = 1, makes = 3835, step = true },
         [3502] = { name = "Green Iron Helm", src = "trainer", learn = 145, yellow = 170, grey = 195, ups = 1, reagents = { { 3575, 12 }, { 3864, 1 }, { 2605, 1 } }, npcs = { 2836, 3355, 4258 }, fee = 1250, tools = { 5956 }, focus = 1, makes = 3836, step = true },
@@ -169,6 +168,7 @@ CP.Guides[164] = {
         [24399] = { name = "Dark Iron Boots", src = "reputation", learn = 300, yellow = 320, grey = 340, ups = 1, reagents = { { 17011, 3 }, { 17010, 3 }, { 17012, 4 }, { 11371, 6 } }, npcs = { 12944 }, spec = 9788, pattern = 20040, faction = 59, standing = 8, tools = { 5956 }, focus = 623, makes = 20039 },
         [1245287] = { name = "Copper Rod", src = "auto", learn = 1, yellow = 10, grey = 15, ups = 1, reagents = { { 2840, 1 } }, tools = { 5956 }, focus = 1, makes = 6217, step = true },
         [1252316] = { name = "Sentinel's Gauntlet", src = "favor", learn = 175, yellow = 200, grey = 225, ups = 1, reagents = { { 3859, 10 }, { 3486, 4 }, { 249432, 4 }, { 249410, 2 }, { 8831, 4 } }, pattern = 251419, how = "Plans for 60 Merchant's Favor: Stondry Darkhammer (A) or Gor'mak (H)", tools = { 5956 }, focus = 1, makes = 250567 },
+        [1252319] = { name = "Justicar's Gauntlet", src = "favor", learn = 175, yellow = 200, grey = 225, ups = 1, reagents = { { 3859, 10 }, { 3486, 4 }, { 249432, 4 }, { 249410, 2 }, { 7079, 2 } }, pattern = 251422, how = "Plans for 60 Merchant's Favor: Stondry Darkhammer (A) or Gor'mak (H)", tools = { 5956 }, focus = 1, makes = 250570 },
     },
     -- itemID = { vendor buy price in copper, sold by a vendor without limit, crafted by (skill lines),
     --            loots per unit when farmed (Level-as-you-go effort), planned from stock only,
@@ -200,7 +200,6 @@ CP.Guides[164] = {
         [3575] = { 800, false },
         [3577] = { 2400, false, { 171 }, 16.7 },
         [3823] = { 400, false, { 171 } },
-        [3829] = { 600, false, nil, nil, true },
         [3859] = { 240, false },
         [3860] = { 1600, false },
         [3864] = { 3200, false, nil, 100.0, src = "node 2776" },
@@ -215,6 +214,7 @@ CP.Guides[164] = {
         [7067] = { 1600, false, nil, 19.1 },
         [7075] = { 1600, false, nil, 22.7 },
         [7077] = { 1600, false, nil, 17.3 },
+        [7079] = { 1600, false, nil, 11.1 },
         [7081] = { 1600, false, nil, 8.1 },
         [7909] = { 4000, false, nil, 100.0, src = "node 3858" },
         [7910] = { 20000, false, nil, 100.0, src = "node 10620" },

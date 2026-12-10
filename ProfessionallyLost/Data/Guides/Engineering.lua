@@ -1,14 +1,14 @@
 local _, CP = ...
 if CP.stopped then return end
 
--- Generated from 1.60.1.71309 game data; do not edit by hand. Data fixes are welcome as a PR or a data-error issue.
+-- Generated from 1.60.1.71346 game data; do not edit by hand. Data fixes are welcome as a PR or a data-error issue.
 -- Forever learn levels from GUIDZ, MIT License, Copyright (c) 2026 Martin Pipal.
 -- Data: ForeverDB.net (https://foreverdb.net), build 1.60.1.71309. Reuse requires this credit: see LICENSE.txt (GPL-3.0 section 7(b)).
 
 CP.Guides = CP.Guides or {}
 CP.Guides[202] = {
     name = "Engineering",
-    build = "1.60.1.71309",
+    build = "1.60.1.71346",
     steps = {
         { spell = 3918, from = 1, to = 37, crafts = 55, alt = { 3920, 3919 } },
         { spell = 3922, from = 37, to = 57, crafts = 31, alt = { 3920, 3919, 3923 } },
@@ -147,7 +147,7 @@ CP.Guides[202] = {
         [1266917] = { name = "SAF-T Casing", src = "pattern", learn = 215, yellow = 215, grey = 220, ups = 1, reagents = { { 10561, 1 }, { 4234, 1 } }, pattern = 264214, tools = { 5956 }, focus = 1, makes = 260804 },
         [1266923] = { name = "SAF-T Disposable Parachute", src = "favor", learn = 250, yellow = 270, grey = 290, ups = 1, reagents = { { 10518, 1 }, { 260804, 1 } }, pattern = 264220, how = "Schematic for 270 Merchant's Favor: Fritz Fizzle (A) or Fizzlefuse (H)", tools = { 6219, 10498 }, makes = 260810 },
         [1266936] = { name = "Dimensional Transporter - Mt. Hyjal", src = "vendor", learn = 300, yellow = 320, grey = 340, ups = 1, reagents = { { 3860, 10 }, { 18631, 1 }, { 7075, 4 }, { 7082, 4 }, { 251290, 2 } }, pattern = 264233, how = "Schematic 10g: Pexmit, Mount Hyjal", tools = { 5956, 6219 }, focus = 1, makes = 260823, step = true },
-        [1317270] = { name = "Unsanctified Grenade", src = "pattern", learn = 260, yellow = 280, grey = 300, ups = 1, reagents = { { 18631, 1 }, { 12655, 2 }, { 15992, 3 }, { 14047, 2 } }, pattern = 284870, tools = { 5956 }, focus = 1, makes = 284869, yield = 3 },
+        [1317270] = { name = "Unsanctified Grenade", src = "pattern", learn = 260, yellow = 280, grey = 300, ups = 1, reagents = { { 18631, 1 }, { 12359, 1 }, { 15992, 3 }, { 14047, 2 } }, pattern = 284870, tools = { 5956 }, focus = 1, makes = 284869, yield = 3 },
     },
     -- itemID = { vendor buy price in copper, sold by a vendor without limit, crafted by (skill lines),
     --            loots per unit when farmed (Level-as-you-go effort), planned from stock only,
@@ -231,7 +231,6 @@ CP.Guides[202] = {
         [12360] = { 20000, false, { 171 }, 100.0, true, cooldown = true },
         [12361] = { 28000, false, nil, 100.0, src = "node 10620" },
         [12365] = { 1000, false, nil, 1.2, src = "node 10620" },
-        [12655] = { 2000, false, { 333 } },
         [12804] = { 8000, false, nil, 19.8 },
         [12810] = { 2000, false, { 333 } },
         [13467] = { 1000, false, nil, 0.5, src = "node 13467" },

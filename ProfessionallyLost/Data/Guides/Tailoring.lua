@@ -1,14 +1,14 @@
 local _, CP = ...
 if CP.stopped then return end
 
--- Generated from 1.60.1.71309 game data; do not edit by hand. Data fixes are welcome as a PR or a data-error issue.
+-- Generated from 1.60.1.71346 game data; do not edit by hand. Data fixes are welcome as a PR or a data-error issue.
 -- Forever learn levels from GUIDZ, MIT License, Copyright (c) 2026 Martin Pipal.
 -- Data: ForeverDB.net (https://foreverdb.net), build 1.60.1.71309. Reuse requires this credit: see LICENSE.txt (GPL-3.0 section 7(b)).
 
 CP.Guides = CP.Guides or {}
 CP.Guides[197] = {
     name = "Tailoring",
-    build = "1.60.1.71309",
+    build = "1.60.1.71346",
     steps = {
         { spell = 2963, from = 1, to = 31, crafts = 31, alt = { 2387, 3915, 12044 } },
         { spell = 2385, from = 31, to = 49, crafts = 19, alt = { 2963, 2387, 3915 } },
@@ -146,7 +146,7 @@ CP.Guides[197] = {
         [12093] = { name = "Tuxedo Jacket", src = "vendor", learn = 140, yellow = 155, grey = 185, ups = 1, reagents = { { 4339, 5 }, { 8343, 3 } }, npcs = { 4577, 8681 }, pattern = 10326, limited = true, restock = 3600, makes = 10036, step = true },
         [18401] = { name = "Bolt of Runecloth", src = "trainer", learn = 205, yellow = 210, grey = 215, ups = 1, reagents = { { 14047, 5 } }, npcs = { 2399, 11052, 11557 }, fee = 10000, makes = 14048, step = true },
         [18402] = { name = "Runecloth Belt", src = "trainer", learn = 210, yellow = 225, grey = 255, ups = 1, reagents = { { 14048, 3 }, { 14341, 1 } }, npcs = { 2399, 11052, 11557 }, fee = 10000, makes = 13856, step = true },
-        [18405] = { name = "Runecloth Bag", src = "vendor", learn = 215, yellow = 230, grey = 260, ups = 1, reagents = { { 14048, 5 }, { 8170, 2 }, { 14341, 1 }, { 249430, 4 }, { 249409, 2 } }, npcs = { 11189 }, pattern = 14468, limited = true, restock = 1200, makes = 14046, step = true },
+        [18405] = { name = "Runecloth Bag", src = "vendor", learn = 215, yellow = 230, grey = 260, ups = 1, reagents = { { 14048, 5 }, { 8170, 2 }, { 14341, 1 } }, npcs = { 11189 }, pattern = 14468, limited = true, restock = 1200, makes = 14046, step = true },
         [18406] = { name = "Runecloth Robe", src = "vendor", learn = 215, yellow = 230, grey = 260, ups = 1, reagents = { { 14048, 5 }, { 14227, 1 }, { 14341, 1 } }, npcs = { 7940 }, pattern = 14469, limited = true, bound = true, restock = 1200, makes = 13858, step = true },
         [18409] = { name = "Runecloth Cloak", src = "vendor", learn = 220, yellow = 240, grey = 270, ups = 1, reagents = { { 14048, 4 }, { 14227, 1 }, { 14341, 1 } }, npcs = { 7940 }, pattern = 14472, limited = true, bound = true, restock = 1200, makes = 13860, step = true },
         [18412] = { name = "Cindercloth Gloves", src = "pattern", learn = 225, yellow = 240, grey = 270, ups = 1, reagents = { { 14048, 4 }, { 7077, 3 }, { 14341, 1 } }, pattern = 14476, how = "Drops from Twilight Fire Guard (2.1%)", makes = 14043 },
@@ -247,8 +247,6 @@ CP.Guides[197] = {
         [17010] = { 8000, false, nil, 4.3 },
         [17011] = { 8000, false, nil, 7.1 },
         [19726] = { 2000, false, nil, 5.0, src = "node 8831" },
-        [249409] = { 300, false, { 171 } },
-        [249430] = { 1000, false, { 171 } },
     },
     -- crafted gear only an earlier step can supply
     craftOnly = {  },
