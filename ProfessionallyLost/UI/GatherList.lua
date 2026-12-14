@@ -3242,6 +3242,29 @@ function GatherList.RouteRows(zone, items, wide, opts)
     end
     for _, r in ipairs(Gather.SkillRows(zone, skills, wide)) do out[#out + 1] = r end
     for _, r in ipairs(Gather.SkinRows(zone, skills, items)) do out[#out + 1] = r end
+    return GatherList.Picked(out)
+end
+
+-- Route `rows` cut to the panel's picked profession, so the map shows what the list does: a
+-- gathering pick keeps its own sources, a crafting pick what its guide needs. All keeps every row.
+function GatherList.Picked(rows)
+    local pick = GatherList.PanelProf()
+    if not pick then return rows end
+    local craft = not PROF_ORDER[pick] and CP.Guides and CP.Guides[pick]
+    local wants = craft and (Gather.RouteFarming() and craft.items
+        or CP.charDB and CP.charDB.gatherNeeds and CP.charDB.gatherNeeds[pick]) or {}
+    local out = {}
+    for _, r in ipairs(rows) do
+        if craft then
+            if wants[r.itemID] then out[#out + 1] = r end
+        else
+            local kept = {}
+            for _, src in ipairs(r.sources or {}) do
+                if src.prof == pick then kept[#kept + 1] = src end
+            end
+            if #kept > 0 then out[#out + 1] = setmetatable({ sources = kept }, { __index = r }) end
+        end
+    end
     return out
 end
 
